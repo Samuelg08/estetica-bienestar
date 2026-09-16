@@ -1,0 +1,18 @@
+# IDEs JetBrains
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Librerías y dependencias
+node_modules/
+dist/
+build/
+target/
+__pycache__/
+
+# Variables de entorno y registros
+.env
+.env.local
+*.log

@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-aura-sand: #FAF8F5;
+  --color-aura-cream: #F3EFEB;
+  --color-aura-linen: #E6DED8;
+  --color-aura-border: #D8CCC3;
+  --color-aura-midnight: #0B1528;
+  --color-aura-midnight-dark: #060D1A;
+  --color-aura-midnight-light: #182A4A;
+  --color-aura-copper: #B8785E;
+  --color-aura-copper-hover: #9E6148;
+  --color-aura-gold: #DF9E7B;
+  --color-aura-charcoal: #151C28;
+  --color-aura-muted: #657082;
+}
+
+body {
+  background-color: var(--color-aura-sand);
+  color: var(--color-aura-charcoal);
+  font-family: var(--font-sans), sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-editorial {
+  font-family: var(--font-serif), serif;
+}

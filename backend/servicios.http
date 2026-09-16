@@ -1,0 +1,11 @@
+POST http://localhost:8080/api/services
+Content-Type: application/json
+
+{
+  "nombre": "Masaje Descontracturante",
+  "categoria": "Masajes Corporales",
+  "descripcion": "Terapia manual con aceites esenciales para alivio de tensión muscular",
+  "duracionMinutos": 60,
+  "precio": 85000.00,
+  "proveedorId": "prov-001"
+}

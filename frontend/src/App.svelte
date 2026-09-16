@@ -1,0 +1,49 @@
+<script lang="ts">
+  import ServiceForm from './lib/ServiceForm.svelte';
+</script>
+
+<div class="min-h-screen bg-[#FAF8F5] text-[#151C28] flex flex-col justify-between">
+  <div class="bg-[#0B1528] text-[#FAF8F5] text-xs font-medium py-2 px-4 border-b border-[#060D1A]">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-[11px] sm:text-xs tracking-wide">
+          Cobertura activa en <strong>Santiago de Cali</strong>: Zonas Sur, Norte, Oeste y Tequendama
+        </span>
+      </div>
+      <span class="text-[11px] text-[#E6DED8]/90 font-medium hidden sm:inline">
+        Protocolos de Bioseguridad Certificados • Especialistas Verificados
+      </span>
+    </div>
+  </div>
+
+  <header class="bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#D8CCC3] sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-[#0B1528] flex items-center justify-center text-[#DF9E7B] shadow-sm">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-editorial text-2xl font-extrabold text-[#0B1528] block leading-none">AURA</span>
+          <span class="text-[9px] tracking-[0.2em] uppercase text-[#B8785E] font-bold block mt-1">Portal Profesional • Cali</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 bg-[#F3EFEB] text-[#0B1528] border border-[#E6DED8] rounded-full">
+          HU-06 • Catálogo
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex items-center justify-center py-8">
+    <ServiceForm />
+  </main>
+
+  <footer class="text-center py-5 text-xs text-[#657082] border-t border-[#E6DED8]">
+    AURA Cali • Sistema Especializado en Estética y Bienestar a Domicilio
+  </footer>
+</div>

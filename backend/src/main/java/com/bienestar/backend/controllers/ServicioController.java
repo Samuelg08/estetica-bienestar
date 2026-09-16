@@ -1,0 +1,27 @@
+package com.bienestar.backend.controllers;
+
+import com.bienestar.backend.dto.ServicioRequestDTO;
+import com.bienestar.backend.dto.ServicioResponseDTO;
+import com.bienestar.backend.services.ServicioService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/services")
+@CrossOrigin(origins = "*")
+public class ServicioController {
+
+    private final ServicioService servicioService;
+
+    public ServicioController(ServicioService servicioService) {
+        this.servicioService = servicioService;
+    }
+
+    @PostMapping
+    public ResponseEntity<ServicioResponseDTO> crearServicio(@Valid @RequestBody ServicioRequestDTO request) {
+        ServicioResponseDTO creado = servicioService.registrarServicio(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creado);
+    }
+}

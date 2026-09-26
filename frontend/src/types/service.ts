@@ -4,7 +4,6 @@ export interface ServicioRequest {
     descripcion: string;
     duracionMinutos: number;
     precio: number;
-    proveedorId: string;
 }
 
 export interface ServicioResponse {

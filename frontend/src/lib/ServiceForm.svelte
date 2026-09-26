@@ -1,13 +1,14 @@
 <script lang="ts">
     import type { ServicioRequest, ServicioResponse } from '../types/service';
 
+    let { accessToken } = $props<{ accessToken: string }>();
+
     let formData: ServicioRequest = {
         nombre: '',
         categoria: '',
         descripcion: '',
         duracionMinutos: 60,
-        precio: 95000,
-        proveedorId: 'prov-001'
+        precio: 95000
     };
 
     let isLoading = false;
@@ -22,7 +23,8 @@
         'Terapias Holísticas'
     ];
 
-    async function handleSubmit() {
+    async function handleSubmit(event: SubmitEvent) {
+        event.preventDefault();
         mensajeExito = null;
         mensajeError = null;
 
@@ -42,7 +44,8 @@
             const response = await fetch('http://localhost:8080/api/services', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${accessToken}`
                 },
                 body: JSON.stringify(formData)
             });
@@ -59,8 +62,7 @@
                 categoria: '',
                 descripcion: '',
                 duracionMinutos: 60,
-                precio: 95000,
-                proveedorId: 'prov-001'
+                precio: 95000
             };
         } catch (err) {
             mensajeError = err instanceof Error ? err.message : 'No se pudo conectar con el servidor Spring Boot.';
@@ -83,7 +85,7 @@
                 Registrar Nuevo Servicio
             </h1>
             <p class="text-[#657082] text-xs sm:text-sm mt-1.5 leading-relaxed">
-                Define las especificaciones clínicas, la duración y la tarifa cerrada por sesión para incorporar el servicio a tu perfil profesional.
+                Define el servicio de bienestar, su duración y la tarifa para incorporarlo a tu perfil profesional.
             </p>
         </header>
 
@@ -107,17 +109,17 @@
             </div>
         {/if}
 
-        <form on:submit|preventDefault={handleSubmit} class="space-y-5" novalidate>
+        <form onsubmit={handleSubmit} class="space-y-5" novalidate>
             <div>
                 <label for="nombre" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">
-                    Nombre de la sesión o ritual <span class="text-[#B8785E]">*</span>
+                    Nombre del servicio <span class="text-[#B8785E]">*</span>
                 </label>
                 <input
                         id="nombre"
                         type="text"
                         bind:value={formData.nombre}
                         maxlength="30"
-                        placeholder="Ej. Ritual Descontracturante & Maderoterapia"
+                        placeholder="Ej. Masaje relajante"
                         required
                         class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm text-[#151C28] placeholder:text-[#657082]/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E] transition-all"
                 />
@@ -143,14 +145,14 @@
 
             <div>
                 <label for="descripcion" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">
-                    Descripción del procedimiento y protocolo
+                    Descripción del servicio
                 </label>
                 <textarea
                         id="descripcion"
                         bind:value={formData.descripcion}
                         maxlength="200"
                         rows="3"
-                        placeholder="Describe las maniobras, aceites botánicos o aparatología empleada..."
+                        placeholder="Describe la experiencia y los elementos utilizados..."
                         class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm text-[#151C28] placeholder:text-[#657082]/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E] transition-all resize-none"
                 ></textarea>
                 <span class="text-[10px] text-[#657082] mt-1 block">Máximo 200 caracteres.</span>

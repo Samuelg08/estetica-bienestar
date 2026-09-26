@@ -1,0 +1,63 @@
+import type { AuthResponse, UsuarioAutenticado } from '../types/auth';
+
+const AUTH_URL = 'http://localhost:8080/api/auth';
+
+function mensajeDeError(payload: unknown, status: number): string {
+    if (typeof payload === 'object' && payload !== null && 'message' in payload) {
+        const message = payload.message;
+        if (typeof message === 'string') return message;
+    }
+    return `No fue posible completar la solicitud (${status}).`;
+}
+
+export async function iniciarSesion(correo: string, contrasena: string): Promise<AuthResponse> {
+    const response = await fetch(`${AUTH_URL}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ correo, contrasena })
+    });
+    const payload: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) throw new Error(mensajeDeError(payload, response.status));
+    if (!esAuthResponse(payload)) throw new Error('El servidor devolvió una respuesta de acceso inválida.');
+    return payload;
+}
+
+export async function consultarSesion(accessToken: string): Promise<UsuarioAutenticado> {
+    const response = await fetch(`${AUTH_URL}/me`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    const payload: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) throw new Error(mensajeDeError(payload, response.status));
+    if (!esUsuarioAutenticado(payload)) throw new Error('El servidor devolvió una sesión inválida.');
+    return payload;
+}
+
+export async function cerrarSesion(accessToken: string): Promise<void> {
+    const response = await fetch(`${AUTH_URL}/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` }
+    });
+    const payload: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) throw new Error(mensajeDeError(payload, response.status));
+}
+
+function esAuthResponse(value: unknown): value is AuthResponse {
+    return esUsuarioAutenticado(value)
+        && typeof value.accessToken === 'string'
+        && value.tokenType === 'Bearer'
+        && typeof value.expiresIn === 'number';
+}
+
+function esUsuarioAutenticado(value: unknown): value is UsuarioAutenticado {
+    return typeof value === 'object'
+        && value !== null
+        && 'id' in value
+        && typeof value.id === 'string'
+        && 'correo' in value
+        && typeof value.correo === 'string'
+        && 'rol' in value
+        && (value.rol === 'CLIENTE' || value.rol === 'PROVEEDOR');
+}

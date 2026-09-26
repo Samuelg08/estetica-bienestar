@@ -1,0 +1,4 @@
+USE bienestar_en_casa;
+
+ALTER TABLE USUARIOS
+  ADD COLUMN version_sesion BIGINT NOT NULL DEFAULT 0;

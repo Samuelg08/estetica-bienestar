@@ -34,6 +34,4 @@ public class ServicioRequestDTO {
     @Positive(message = "El precio debe ser mayor a 0")
     private BigDecimal precio;
 
-    @NotBlank(message = "El identificador del proveedor es obligatorio")
-    private String proveedorId;
 }

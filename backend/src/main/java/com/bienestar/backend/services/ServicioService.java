@@ -19,7 +19,7 @@ public class ServicioService {
     }
 
     @Transactional
-    public ServicioResponseDTO registrarServicio(ServicioRequestDTO dto) {
+    public ServicioResponseDTO registrarServicio(ServicioRequestDTO dto, String proveedorId) {
         Servicio servicio = Servicio.builder()
                 .id(UUID.randomUUID().toString())
                 .nombre(dto.getNombre())
@@ -28,7 +28,7 @@ public class ServicioService {
                 .duracionMinutos(dto.getDuracionMinutos())
                 .precio(dto.getPrecio())
                 .estado("A")
-                .proveedorId(dto.getProveedorId())
+                .proveedorId(proveedorId)
                 .build();
 
         Servicio guardado = servicioRepository.save(servicio);

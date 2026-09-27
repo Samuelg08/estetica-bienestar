@@ -24,7 +24,7 @@ public class Servicio {
     @Column(name = "nombre", length = 30, nullable = false)
     private String nombre;
 
-    @Column(name = "categoria", length = 30, nullable = false)
+    @Column(name = "categoria", length = 50, nullable = false)
     private String categoria;
 
     @Column(name = "descripcion", length = 200)
@@ -36,7 +36,7 @@ public class Servicio {
     @Column(name = "precio", precision = 10, scale = 2, nullable = false)
     private BigDecimal precio;
 
-    @Column(name = "estado", length = 1, nullable = false)
+    @Column(name = "estado", length = 20, nullable = false)
     private String estado;
 
     @Column(name = "PROVEEDORES_USUARIO_id", length = 36, nullable = false)

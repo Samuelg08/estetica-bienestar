@@ -1,40 +1,53 @@
 <script lang="ts">
-    import type { ServicioRequest, ServicioResponse } from '../types/service';
+    import type { EstadoServicio, ServicioRequest, ServicioResponse } from '../types/service';
 
     let { accessToken } = $props<{ accessToken: string }>();
 
-    let formData: ServicioRequest = {
+    let formData: ServicioRequest = $state({
         nombre: '',
         categoria: '',
         descripcion: '',
         duracionMinutos: 60,
-        precio: 95000
-    };
+        precio: 95000,
+        estado: 'ACTIVO'
+    });
 
-    let isLoading = false;
-    let mensajeExito: string | null = null;
-    let mensajeError: string | null = null;
+    let isLoading = $state(false);
+    let mensajeExito = $state<string | null>(null);
+    let mensajeError = $state<string | null>(null);
+    let servicioCreado = $state<ServicioResponse | null>(null);
 
-    const categorias: string[] = [
+    const categorias = [
         'Masajes Corporales',
         'Cuidado Facial',
         'Manicura & Pedicura',
         'Depilación',
         'Terapias Holísticas'
+    ] as const;
+    const estados: { value: EstadoServicio; label: string }[] = [
+        { value: 'ACTIVO', label: 'Activo' },
+        { value: 'INACTIVO', label: 'Inactivo' }
     ];
+    const formatoPrecio = new Intl.NumberFormat('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        maximumFractionDigits: 2
+    });
 
     async function handleSubmit(event: SubmitEvent) {
         event.preventDefault();
         mensajeExito = null;
         mensajeError = null;
+        servicioCreado = null;
 
         if (!formData.nombre.trim() || !formData.categoria) {
             mensajeError = 'Por favor completa todos los campos requeridos (*).';
             return;
         }
 
-        if (formData.duracionMinutos <= 0 || formData.precio <= 0) {
-            mensajeError = 'La duración y la tarifa deben ser valores mayores a cero.';
+        if (!Number.isInteger(formData.duracionMinutos) || formData.duracionMinutos <= 0
+            || !Number.isFinite(formData.precio) || formData.precio <= 0) {
+            mensajeError = 'La duración debe ser un número entero positivo y la tarifa debe ser mayor que cero.';
             return;
         }
 
@@ -49,26 +62,60 @@
                 },
                 body: JSON.stringify(formData)
             });
+            const payload: unknown = await response.json().catch(() => null);
 
             if (!response.ok) {
-                throw new Error(`Error del servidor (${response.status})`);
+                throw new Error(mensajeErrorServidor(payload, response.status));
             }
 
-            const data: ServicioResponse = await response.json();
-            mensajeExito = `El servicio "${data.nombre}" ha sido publicado exitosamente en tu catálogo AURA.`;
+            if (!esServicioResponse(payload)) {
+                throw new Error('El servidor devolvió una respuesta de servicio inválida.');
+            }
+
+            servicioCreado = payload;
+            mensajeExito = `El servicio "${payload.nombre}" ha sido registrado exitosamente.`;
 
             formData = {
                 nombre: '',
                 categoria: '',
                 descripcion: '',
                 duracionMinutos: 60,
-                precio: 95000
+                precio: 95000,
+                estado: 'ACTIVO'
             };
         } catch (err) {
             mensajeError = err instanceof Error ? err.message : 'No se pudo conectar con el servidor Spring Boot.';
         } finally {
             isLoading = false;
         }
+    }
+
+    function mensajeErrorServidor(payload: unknown, status: number): string {
+        if (typeof payload !== 'object' || payload === null || !('message' in payload)
+            || typeof payload.message !== 'string') {
+            return `No fue posible registrar el servicio (${status}).`;
+        }
+
+        const message = payload.message;
+        if (!('errors' in payload) || typeof payload.errors !== 'object' || payload.errors === null) {
+            return message;
+        }
+
+        const detalles = Object.values(payload.errors)
+            .filter((error): error is string => typeof error === 'string');
+        return detalles.length > 0 ? `${message}: ${detalles.join('. ')}` : message;
+    }
+
+    function esServicioResponse(value: unknown): value is ServicioResponse {
+        return typeof value === 'object' && value !== null
+            && 'id' in value && typeof value.id === 'string'
+            && 'nombre' in value && typeof value.nombre === 'string'
+            && 'categoria' in value && typeof value.categoria === 'string'
+            && 'descripcion' in value && (typeof value.descripcion === 'string' || value.descripcion === null)
+            && 'duracionMinutos' in value && typeof value.duracionMinutos === 'number'
+            && 'precio' in value && typeof value.precio === 'number'
+            && 'estado' in value && (value.estado === 'ACTIVO' || value.estado === 'INACTIVO')
+            && 'proveedorId' in value && typeof value.proveedorId === 'string';
     }
 </script>
 
@@ -89,18 +136,22 @@
             </p>
         </header>
 
-        {#if mensajeExito}
-            <div class="mb-6 p-4 bg-[#FAF8F5] border border-emerald-300 rounded-2xl flex items-start gap-3 text-[#0B1528]">
-                <div class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">✓</div>
-                <div class="text-xs sm:text-sm">
-                    <strong class="font-bold block text-emerald-950">Servicio guardado con éxito</strong>
-                    <span class="text-[#657082]">{mensajeExito}</span>
-                </div>
+        {#if mensajeExito && servicioCreado}
+            <div class="mb-6 p-4 bg-[#FAF8F5] border border-emerald-300 rounded-2xl text-[#0B1528]" role="status">
+                <strong class="font-bold block text-emerald-950">Servicio guardado con éxito</strong>
+                <p class="text-sm text-[#657082] mt-1">{mensajeExito}</p>
+                <dl class="grid grid-cols-2 gap-x-4 gap-y-2 mt-3 text-xs">
+                    <dt class="font-semibold">Categoría</dt><dd>{servicioCreado.categoria}</dd>
+                    <dt class="font-semibold">Descripción</dt><dd>{servicioCreado.descripcion || 'Sin descripción'}</dd>
+                    <dt class="font-semibold">Duración</dt><dd>{servicioCreado.duracionMinutos} minutos</dd>
+                    <dt class="font-semibold">Precio</dt><dd>{formatoPrecio.format(servicioCreado.precio)}</dd>
+                    <dt class="font-semibold">Estado</dt><dd>{servicioCreado.estado === 'ACTIVO' ? 'Activo' : 'Inactivo'}</dd>
+                </dl>
             </div>
         {/if}
 
         {#if mensajeError}
-            <div class="mb-6 p-4 bg-[#FAF8F5] border border-rose-300 rounded-2xl flex items-start gap-3 text-[#0B1528]">
+            <div class="mb-6 p-4 bg-[#FAF8F5] border border-rose-300 rounded-2xl flex items-start gap-3 text-[#0B1528]" role="alert">
                 <div class="w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">!</div>
                 <div class="text-xs sm:text-sm">
                     <strong class="font-bold block text-rose-950">Validación requerida</strong>
@@ -144,6 +195,22 @@
             </div>
 
             <div>
+                <label for="estado" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">
+                    Estado del servicio <span class="text-[#B8785E">*</span>
+                </label>
+                <select
+                        id="estado"
+                        bind:value={formData.estado}
+                        required
+                        class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm text-[#151C28] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E] transition-all cursor-pointer"
+                >
+                    {#each estados as estado}
+                        <option value={estado.value}>{estado.label}</option>
+                    {/each}
+                </select>
+            </div>
+
+            <div>
                 <label for="descripcion" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">
                     Descripción del servicio
                 </label>
@@ -168,7 +235,7 @@
                             type="number"
                             bind:value={formData.duracionMinutos}
                             min="1"
-                            step="5"
+                            step="1"
                             required
                             class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm text-[#151C28] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E] transition-all"
                     />
@@ -182,8 +249,8 @@
                             id="precio"
                             type="number"
                             bind:value={formData.precio}
-                            min="1"
-                            step="5000"
+                            min="0.01"
+                            step="0.01"
                             required
                             class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm text-[#151C28] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E] transition-all"
                     />

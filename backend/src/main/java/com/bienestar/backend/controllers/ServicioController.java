@@ -2,7 +2,7 @@ package com.bienestar.backend.controllers;
 
 import com.bienestar.backend.dto.ServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
-import com.bienestar.backend.services.ServicioService;
+import com.bienestar.backend.services.IServicioService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,9 +15,9 @@ import org.springframework.web.bind.annotation.*;
 @CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}")
 public class ServicioController {
 
-    private final ServicioService servicioService;
+    private final IServicioService servicioService;
 
-    public ServicioController(ServicioService servicioService) {
+    public ServicioController(IServicioService servicioService) {
         this.servicioService = servicioService;
     }
 

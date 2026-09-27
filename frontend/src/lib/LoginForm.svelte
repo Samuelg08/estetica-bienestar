@@ -4,11 +4,11 @@
 
     let { onSuccess } = $props<{ onSuccess: (session: AuthResponse) => void }>();
 
-    let correo = '';
-    let contrasena = '';
-    let cargando = false;
-    let mensajeError: string | null = null;
-    let errores: Record<string, string> = {};
+    let correo = $state('');
+    let contrasena = $state('');
+    let cargando = $state(false);
+    let mensajeError = $state<string | null>(null);
+    let errores = $state<Record<string, string>>({});
 
     async function handleSubmit(event: SubmitEvent) {
         event.preventDefault();

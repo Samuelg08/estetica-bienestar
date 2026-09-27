@@ -3,6 +3,7 @@ package com.bienestar.backend.controllers;
 import com.bienestar.backend.services.UsuarioService.CorreoDuplicadoException;
 import com.bienestar.backend.services.UsuarioService.DatosRegistroInvalidosException;
 import com.bienestar.backend.services.impl.AuthServiceImpl.CredencialesInvalidasException;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -31,6 +32,23 @@ public class RegistroExceptionHandler {
         }
         return ResponseEntity.badRequest().body(Map.of(
                 "message", "Revisa los datos del registro",
+                "errors", errores
+        ));
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Map<String, Object>> manejarInvariantesServicio(ConstraintViolationException exception) {
+        Map<String, String> errores = new LinkedHashMap<>();
+        exception.getConstraintViolations().forEach(violacion -> {
+            String propiedad = violacion.getPropertyPath().toString();
+            int ultimaPropiedad = propiedad.lastIndexOf('.');
+            errores.putIfAbsent(
+                    ultimaPropiedad >= 0 ? propiedad.substring(ultimaPropiedad + 1) : propiedad,
+                    violacion.getMessage()
+            );
+        });
+        return ResponseEntity.badRequest().body(Map.of(
+                "message", "Revisa los datos del servicio",
                 "errors", errores
         ));
     }

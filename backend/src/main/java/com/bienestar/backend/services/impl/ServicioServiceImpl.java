@@ -5,12 +5,14 @@ import com.bienestar.backend.dto.ServicioResponseDTO;
 import com.bienestar.backend.entities.Servicio;
 import com.bienestar.backend.repositories.ServicioRepository;
 import com.bienestar.backend.services.IServicioService;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
 @Service
+@Validated
 public class ServicioServiceImpl implements IServicioService {
 
     private final ServicioRepository servicioRepository;

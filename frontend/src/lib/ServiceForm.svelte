@@ -45,9 +45,14 @@
             return;
         }
 
-        if (!Number.isInteger(formData.duracionMinutos) || formData.duracionMinutos <= 0
-            || !Number.isFinite(formData.precio) || formData.precio <= 0) {
-            mensajeError = 'La duración debe ser un número entero positivo y la tarifa debe ser mayor que cero.';
+        if (!Number.isInteger(formData.duracionMinutos) || formData.duracionMinutos <= 0) {
+            mensajeError = 'La duración debe ser un número entero positivo.';
+            return;
+        }
+
+        if (!Number.isFinite(formData.precio) || formData.precio <= 0 || formData.precio > 99999999.99
+            || Number(formData.precio.toFixed(2)) !== formData.precio) {
+            mensajeError = 'La tarifa debe estar entre 0 y 99.999.999,99 y admitir máximo dos decimales.';
             return;
         }
 
@@ -250,6 +255,7 @@
                             type="number"
                             bind:value={formData.precio}
                             min="0.01"
+                            max="99999999.99"
                             step="0.01"
                             required
                             class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm text-[#151C28] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E] transition-all"

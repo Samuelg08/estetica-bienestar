@@ -16,5 +16,6 @@ Authorization: Bearer <accessToken>
   "categoria": "Masajes Corporales",
   "descripcion": "Terapia manual con aceites esenciales para alivio de tensión muscular",
   "duracionMinutos": 60,
-  "precio": 85000.00
+  "precio": 85000.00,
+  "estado": "ACTIVO"
 }

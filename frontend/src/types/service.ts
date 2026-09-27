@@ -4,15 +4,18 @@ export interface ServicioRequest {
     descripcion: string;
     duracionMinutos: number;
     precio: number;
+    estado: EstadoServicio;
 }
+
+export type EstadoServicio = 'ACTIVO' | 'INACTIVO';
 
 export interface ServicioResponse {
     id: string;
     nombre: string;
     categoria: string;
-    descripcion: string;
+    descripcion: string | null;
     duracionMinutos: number;
     precio: number;
-    estado: string;
+    estado: EstadoServicio;
     proveedorId: string;
 }

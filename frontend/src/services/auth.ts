@@ -46,8 +46,11 @@ export async function cerrarSesion(accessToken: string): Promise<void> {
 
 function esAuthResponse(value: unknown): value is AuthResponse {
     return esUsuarioAutenticado(value)
+        && 'accessToken' in value
         && typeof value.accessToken === 'string'
+        && 'tokenType' in value
         && value.tokenType === 'Bearer'
+        && 'expiresIn' in value
         && typeof value.expiresIn === 'number';
 }
 

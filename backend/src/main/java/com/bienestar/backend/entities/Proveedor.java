@@ -3,57 +3,37 @@ package com.bienestar.backend.entities;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapsId;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Entity
-@Table(name = "PROVEEDORES")
+@Table(name = "usuarios")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Proveedor {
 
-    @Id
+    @Id 
     @Column(name = "USUARIO_id", length = 36, nullable = false)
-    private String usuarioId;
+    private String id;
 
-    @Column(name = "nombre_completo", length = 100, nullable = false)
-    private String nombreCompleto;
+    @Column (name = "zona_atencion", length = 50, nullable = false)
+    private String zonaAtencion;
 
-    @Column(name = "titulo_profesional", length = 120, nullable = false)
-    private String tituloProfesional;
+    @Column (name = "descripcion_perfil", length = 200, nullable = false)
+    private String descripcionPerfil;
 
-    @Column(name = "anios_experiencia", nullable = false)
-    private Integer aniosExperiencia;
-
-    @Column(name = "telefono", length = 20, nullable = false)
-    private String telefono;
-
-    protected Proveedor() {
-    }
-
-    public Proveedor(String usuarioId, String nombreCompleto, String tituloProfesional,
-                     Integer aniosExperiencia, String telefono) {
-        this.usuarioId = usuarioId;
-        this.nombreCompleto = nombreCompleto;
-        this.tituloProfesional = tituloProfesional;
-        this.aniosExperiencia = aniosExperiencia;
-        this.telefono = telefono;
-    }
-
-    public String getUsuarioId() {
-        return usuarioId;
-    }
-
-    public String getNombreCompleto() {
-        return nombreCompleto;
-    }
-
-    public String getTituloProfesional() {
-        return tituloProfesional;
-    }
-
-    public Integer getAniosExperiencia() {
-        return aniosExperiencia;
-    }
-
-    public String getTelefono() {
-        return telefono;
-    }
+    @OneToOne
+    @MapsId 
+    @JoinColumn(name = "USUARIO_id")
+    private Usuario usuario;
 }

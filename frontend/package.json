@@ -22,7 +22,6 @@
     "vite": "^8.3.0"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "svelte-spa-router": "^5.1.1"
+    "@tailwindcss/vite": "^4.3.3"
   }
 }

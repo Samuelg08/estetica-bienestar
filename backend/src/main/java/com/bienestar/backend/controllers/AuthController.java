@@ -9,7 +9,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,7 +19,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}")
 public class AuthController {
 
     private final IAuthService authService;
@@ -43,6 +41,6 @@ public class AuthController {
     public ResponseEntity<Map<String, String>> cerrarSesion(@AuthenticationPrincipal Jwt jwt) {
         authService.cerrarSesion(jwt.getSubject());
         return ResponseEntity.status(HttpStatus.OK)
-                .body(Map.of("message", "La sesión se cerró correctamente"));
+                .body(Map.of("message", "La sesi\u00f3n se cerr\u00f3 correctamente"));
     }
 }

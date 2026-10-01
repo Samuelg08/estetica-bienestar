@@ -1,7 +1,7 @@
 export interface ServicioRequest {
     nombre: string;
     categoria: string;
-    descripcion: string;
+    descripcion?: string;
     duracionMinutos: number;
     precio: number;
     estado: EstadoServicio;

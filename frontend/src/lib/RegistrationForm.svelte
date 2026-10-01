@@ -1,33 +1,18 @@
 <script lang="ts">
-    type Rol = 'CLIENTE' | 'PROVEEDOR';
+    import type { RegistroRequest, RolUsuario } from '../types/auth';
+    import { registrarUsuario } from '../services/auth';
 
-    interface RegistroRequest {
-        correo: string;
-        contrasena: string;
-        rol: Rol;
-        nombreCompleto?: string;
-        tituloProfesional?: string;
-        aniosExperiencia?: number;
-        telefono?: string;
-    }
-
-    interface RegistroResponse {
-        id: string;
-        correo: string;
-        rol: Rol;
-    }
-
-    let rol: Rol = 'CLIENTE';
-    let correo = '';
-    let contrasena = '';
-    let nombreCompleto = '';
-    let tituloProfesional = '';
-    let aniosExperiencia: number | undefined = undefined;
-    let telefono = '';
-    let cargando = false;
-    let mensajeExito: string | null = null;
-    let mensajeError: string | null = null;
-    let errores: Record<string, string> = {};
+    let rol = $state<RolUsuario>('CLIENTE');
+    let correo = $state('');
+    let contrasena = $state('');
+    let nombreCompleto = $state('');
+    let tituloProfesional = $state('');
+    let aniosExperiencia = $state<number | undefined>(undefined);
+    let telefono = $state('');
+    let cargando = $state(false);
+    let mensajeExito = $state<string | null>(null);
+    let mensajeError = $state<string | null>(null);
+    let errores = $state<Record<string, string>>({});
 
     function validar(): boolean {
         errores = {};
@@ -84,21 +69,7 @@
 
         cargando = true;
         try {
-            const response = await fetch('http://localhost:8080/api/auth/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(registro)
-            });
-            const payload = await response.json().catch(() => null);
-
-            if (!response.ok) {
-                if (payload?.errors && typeof payload.errors === 'object') {
-                    errores = payload.errors as Record<string, string>;
-                }
-                throw new Error(payload?.message ?? `No fue posible completar el registro (${response.status}).`);
-            }
-
-            const cuenta = payload as RegistroResponse;
+            const cuenta = await registrarUsuario(registro);
             mensajeExito = `La cuenta de ${cuenta.rol === 'CLIENTE' ? 'cliente' : 'proveedor'} quedó creada para ${cuenta.correo}.`;
             correo = '';
             contrasena = '';

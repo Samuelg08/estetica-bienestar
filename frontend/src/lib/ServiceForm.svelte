@@ -201,7 +201,7 @@
 
             <div>
                 <label for="estado" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">
-                    Estado del servicio <span class="text-[#B8785E">*</span>
+                    Estado del servicio <span class="text-[#B8785E]">*</span>
                 </label>
                 <select
                         id="estado"

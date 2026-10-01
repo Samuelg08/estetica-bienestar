@@ -82,7 +82,13 @@ public class SecurityConfig {
     ) throws IOException {
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.getWriter().write("{\"timestamp\":\"" + Instant.now() + "\",\"status\":" + status
-                + ",\"error\":\"" + error + "\",\"message\":\"" + message + "\"}");
+        String body = String.format(
+                "{\"timestamp\":\"%s\",\"status\":%d,\"error\":\"%s\",\"message\":\"%s\"}",
+                Instant.now(),
+                status,
+                error.replace("\"", "\\\""),
+                message.replace("\"", "\\\"")
+        );
+        response.getWriter().write(body);
     }
 }

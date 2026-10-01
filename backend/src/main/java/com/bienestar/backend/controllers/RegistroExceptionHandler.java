@@ -1,7 +1,7 @@
 package com.bienestar.backend.controllers;
 
-import com.bienestar.backend.services.UsuarioService.CorreoDuplicadoException;
-import com.bienestar.backend.services.UsuarioService.DatosRegistroInvalidosException;
+import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
+import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
 import com.bienestar.backend.services.impl.AuthServiceImpl.CredencialesInvalidasException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
@@ -22,7 +22,7 @@ public class RegistroExceptionHandler {
     @ExceptionHandler(CredencialesInvalidasException.class)
     public ResponseEntity<Map<String, String>> manejarCredencialesInvalidas(CredencialesInvalidasException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(Map.of("message", "Las credenciales no son válidas"));
+                .body(Map.of("message", "Las credenciales no son v\u00e1lidas"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -73,7 +73,7 @@ public class RegistroExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> manejarSolicitudMalFormada(HttpMessageNotReadableException exception) {
         return ResponseEntity.badRequest().body(Map.of(
-                "message", "La solicitud no es válida. El rol debe ser CLIENTE o PROVEEDOR"
+                "message", "La solicitud no es v\u00e1lida. El rol debe ser CLIENTE o PROVEEDOR"
         ));
     }
 }

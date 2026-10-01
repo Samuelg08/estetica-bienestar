@@ -9,7 +9,7 @@ Actúa como Ingeniero de Software Sénior y Arquitecto de Soluciones.
 - **Dependencias aprobadas de forma explícita:** Lombok (uso homogéneo en todo el backend).
 
 ## 2. STACK TECNOLÓGICO Y ENTORNOS DE EJECUCIÓN
-- Backend: Java 17/21 LTS, Spring Boot 3.x, Spring Data JPA, Bean Validation, Maven (Puerto 8080, prefijo `/api/`).
+- Backend: Java 17/21 LTS, Spring Boot 3.x / 4.x, Spring Data JPA, Bean Validation, Maven (Puerto 8080, prefijo `/api/`).
 - Frontend: Svelte, TypeScript estricto, Vite, Tailwind CSS v4 (Puerto 5173).
 - Persistencia: MySQL 8.0 Community Edition (Puerto 3306, BD `bienestar_en_casa`, 3FN).
 

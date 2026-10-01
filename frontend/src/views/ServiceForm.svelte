@@ -1,11 +1,12 @@
 <script lang="ts">
-    import type { EstadoServicio, ServicioRequest, ServicioResponse } from '../types/service';
+    import type { CategoriaServicio, EstadoServicio, ServicioRequest, ServicioResponse } from '../types/service';
+    import { crearServicio } from '../services/service';
 
     let { accessToken } = $props<{ accessToken: string }>();
 
     let formData: ServicioRequest = $state({
         nombre: '',
-        categoria: '',
+        categoria: 'Masajes Corporales',
         descripcion: '',
         duracionMinutos: 60,
         precio: 95000,
@@ -17,13 +18,13 @@
     let mensajeError = $state<string | null>(null);
     let servicioCreado = $state<ServicioResponse | null>(null);
 
-    const categorias = [
+    const categorias: CategoriaServicio[] = [
         'Masajes Corporales',
         'Cuidado Facial',
         'Manicura & Pedicura',
         'Depilación',
         'Terapias Holísticas'
-    ] as const;
+    ];
     const estados: { value: EstadoServicio; label: string }[] = [
         { value: 'ACTIVO', label: 'Activo' },
         { value: 'INACTIVO', label: 'Inactivo' }
@@ -59,31 +60,12 @@
         isLoading = true;
 
         try {
-            const apiBase = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
-            const response = await fetch(`${apiBase}/services`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${accessToken}`
-                },
-                body: JSON.stringify(formData)
-            });
-            const payload: unknown = await response.json().catch(() => null);
-
-            if (!response.ok) {
-                throw new Error(mensajeErrorServidor(payload, response.status));
-            }
-
-            if (!esServicioResponse(payload)) {
-                throw new Error('El servidor devolvió una respuesta de servicio inválida.');
-            }
-
-            servicioCreado = payload;
-            mensajeExito = `El servicio "${payload.nombre}" ha sido registrado exitosamente.`;
+            servicioCreado = await crearServicio(formData, accessToken);
+            mensajeExito = `El servicio "${servicioCreado.nombre}" ha sido registrado exitosamente.`;
 
             formData = {
                 nombre: '',
-                categoria: '',
+                categoria: 'Masajes Corporales',
                 descripcion: '',
                 duracionMinutos: 60,
                 precio: 95000,
@@ -143,8 +125,8 @@
         </header>
 
         {#if mensajeExito && servicioCreado}
-            <div class="mb-6 p-4 bg-[#FAF8F5] border border-emerald-300 rounded-2xl text-[#0B1528]" role="status">
-                <strong class="font-bold block text-emerald-950">Servicio guardado con éxito</strong>
+            <div class="mb-6 p-4 bg-[#FAF8F5] border border-[#B8785E] rounded-2xl text-[#0B1528]" role="status">
+                <strong class="font-bold block text-[#0B1528]">Servicio guardado con éxito</strong>
                 <p class="text-sm text-[#657082] mt-1">{mensajeExito}</p>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-2 mt-3 text-xs">
                     <dt class="font-semibold">Categoría</dt><dd>{servicioCreado.categoria}</dd>
@@ -157,11 +139,11 @@
         {/if}
 
         {#if mensajeError}
-            <div class="mb-6 p-4 bg-[#FAF8F5] border border-rose-300 rounded-2xl flex items-start gap-3 text-[#0B1528]" role="alert">
-                <div class="w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">!</div>
+            <div class="mb-6 p-4 bg-[#FAF8F5] border border-[#B8785E] rounded-2xl flex items-start gap-3 text-[#0B1528]" role="alert">
+                <div class="w-5 h-5 rounded-full bg-[#B8785E] text-white flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">!</div>
                 <div class="text-xs sm:text-sm">
-                    <strong class="font-bold block text-rose-950">Validación requerida</strong>
-                    <span class="text-rose-700">{mensajeError}</span>
+                    <strong class="font-bold block text-[#0B1528]">Validación requerida</strong>
+                    <span class="text-[#B8785E]">{mensajeError}</span>
                 </div>
             </div>
         {/if}

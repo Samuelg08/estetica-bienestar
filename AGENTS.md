@@ -6,6 +6,7 @@ Actúa como Ingeniero de Software Sénior y Arquitecto de Soluciones.
 - CERO COMENTARIOS: Prohibido generar código comentado, bloques TODO vacíos o explicaciones superfluas en los archivos fuente.
 - Código limpio, fuertemente tipado, modular y listo para compilar sin elipsis ni omisión de métodos.
 - Prohibido introducir librerías externas o dependencias que no hayan sido acordadas previamente.
+- **Dependencias aprobadas de forma explícita:** Lombok (uso homogéneo en todo el backend).
 
 ## 2. STACK TECNOLÓGICO Y ENTORNOS DE EJECUCIÓN
 - Backend: Java 17/21 LTS, Spring Boot 3.x, Spring Data JPA, Bean Validation, Maven (Puerto 8080, prefijo `/api/`).

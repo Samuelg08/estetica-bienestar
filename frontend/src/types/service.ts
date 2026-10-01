@@ -1,18 +1,25 @@
+export type CategoriaServicio =
+    | 'Masajes Corporales'
+    | 'Cuidado Facial'
+    | 'Manicura & Pedicura'
+    | 'Depilación'
+    | 'Terapias Holísticas';
+
+export type EstadoServicio = 'ACTIVO' | 'INACTIVO';
+
 export interface ServicioRequest {
     nombre: string;
-    categoria: string;
+    categoria: CategoriaServicio;
     descripcion?: string;
     duracionMinutos: number;
     precio: number;
     estado: EstadoServicio;
 }
 
-export type EstadoServicio = 'ACTIVO' | 'INACTIVO';
-
 export interface ServicioResponse {
     id: string;
     nombre: string;
-    categoria: string;
+    categoria: CategoriaServicio;
     descripcion: string | null;
     duracionMinutos: number;
     precio: number;

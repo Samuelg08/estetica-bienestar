@@ -1,5 +1,10 @@
 export type RolUsuario = 'CLIENTE' | 'PROVEEDOR';
 
+export interface LoginRequest {
+    correo: string;
+    contrasena: string;
+}
+
 export interface UsuarioAutenticado {
     id: string;
     correo: string;

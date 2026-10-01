@@ -1,8 +1,10 @@
 package com.bienestar.backend.controllers;
 
+import com.bienestar.backend.exceptions.CredencialesInvalidasException;
+import com.bienestar.backend.exceptions.ErrorResponseDTO;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
-import com.bienestar.backend.services.impl.AuthServiceImpl.CredencialesInvalidasException;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,7 +14,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -20,25 +21,32 @@ import java.util.Map;
 public class RegistroExceptionHandler {
 
     @ExceptionHandler(CredencialesInvalidasException.class)
-    public ResponseEntity<Map<String, String>> manejarCredencialesInvalidas(CredencialesInvalidasException exception) {
+    public ResponseEntity<ErrorResponseDTO> manejarCredencialesInvalidas(CredencialesInvalidasException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(Map.of("message", "Las credenciales no son v\u00e1lidas"));
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.UNAUTHORIZED.value(),
+                        HttpStatus.UNAUTHORIZED.getReasonPhrase(),
+                        "Las credenciales no son v\u00e1lidas"
+                ));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> manejarValidacion(MethodArgumentNotValidException exception) {
+    public ResponseEntity<ErrorResponseDTO> manejarValidacion(MethodArgumentNotValidException exception) {
         Map<String, String> errores = new LinkedHashMap<>();
         for (FieldError error : exception.getBindingResult().getFieldErrors()) {
             errores.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
-        return ResponseEntity.badRequest().body(Map.of(
-                "message", "Revisa los datos del registro",
-                "errors", errores
-        ));
+        return ResponseEntity.badRequest()
+                .body(ErrorResponseDTO.ofErrors(
+                        HttpStatus.BAD_REQUEST.value(),
+                        HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                        "Revisa los datos del registro",
+                        errores
+                ));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<Map<String, Object>> manejarInvariantesServicio(ConstraintViolationException exception) {
+    public ResponseEntity<ErrorResponseDTO> manejarInvariantesServicio(ConstraintViolationException exception) {
         Map<String, String> errores = new LinkedHashMap<>();
         exception.getConstraintViolations().forEach(violacion -> {
             String propiedad = violacion.getPropertyPath().toString();
@@ -48,32 +56,53 @@ public class RegistroExceptionHandler {
                     violacion.getMessage()
             );
         });
-        return ResponseEntity.badRequest().body(Map.of(
-                "timestamp", Instant.now().toString(),
-                "status", HttpStatus.BAD_REQUEST.value(),
-                "error", HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                "message", "Revisa los datos del servicio",
-                "errors", errores
-        ));
+        return ResponseEntity.badRequest()
+                .body(ErrorResponseDTO.ofErrors(
+                        HttpStatus.BAD_REQUEST.value(),
+                        HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                        "Revisa los datos del servicio",
+                        errores
+                ));
     }
 
     @ExceptionHandler(DatosRegistroInvalidosException.class)
-    public ResponseEntity<Map<String, Object>> manejarDatosSegunRol(DatosRegistroInvalidosException exception) {
-        return ResponseEntity.badRequest().body(Map.of(
-                "message", exception.getMessage(),
-                "errors", exception.getErrores()
-        ));
+    public ResponseEntity<ErrorResponseDTO> manejarDatosSegunRol(DatosRegistroInvalidosException exception) {
+        return ResponseEntity.badRequest()
+                .body(ErrorResponseDTO.ofErrors(
+                        HttpStatus.BAD_REQUEST.value(),
+                        HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                        exception.getMessage(),
+                        exception.getErrores()
+                ));
     }
 
     @ExceptionHandler(CorreoDuplicadoException.class)
-    public ResponseEntity<Map<String, String>> manejarCorreoDuplicado(CorreoDuplicadoException exception) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", exception.getMessage()));
+    public ResponseEntity<ErrorResponseDTO> manejarCorreoDuplicado(CorreoDuplicadoException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.CONFLICT.value(),
+                        HttpStatus.CONFLICT.getReasonPhrase(),
+                        exception.getMessage()
+                ));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Map<String, String>> manejarSolicitudMalFormada(HttpMessageNotReadableException exception) {
-        return ResponseEntity.badRequest().body(Map.of(
-                "message", "La solicitud no es v\u00e1lida. El rol debe ser CLIENTE o PROVEEDOR"
-        ));
+    public ResponseEntity<ErrorResponseDTO> manejarSolicitudMalFormada(HttpMessageNotReadableException exception) {
+        return ResponseEntity.badRequest()
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.BAD_REQUEST.value(),
+                        HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                        "La solicitud no es v\u00e1lida. El rol debe ser CLIENTE o PROVEEDOR"
+                ));
+    }
+
+    @ExceptionHandler(EntityNotFoundException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarEntidadNoEncontrada(EntityNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.NOT_FOUND.value(),
+                        HttpStatus.NOT_FOUND.getReasonPhrase(),
+                        exception.getMessage()
+                ));
     }
 }

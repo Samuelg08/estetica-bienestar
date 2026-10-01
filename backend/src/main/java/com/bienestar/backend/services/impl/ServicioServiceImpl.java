@@ -3,8 +3,10 @@ package com.bienestar.backend.services.impl;
 import com.bienestar.backend.dto.ServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
 import com.bienestar.backend.entities.Servicio;
+import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
 import com.bienestar.backend.services.IServicioService;
+import jakarta.persistence.EntityNotFoundException;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,14 +18,20 @@ import java.util.UUID;
 public class ServicioServiceImpl implements IServicioService {
 
     private final ServicioRepository servicioRepository;
+    private final ProveedorRepository proveedorRepository;
 
-    public ServicioServiceImpl(ServicioRepository servicioRepository) {
+    public ServicioServiceImpl(ServicioRepository servicioRepository, ProveedorRepository proveedorRepository) {
         this.servicioRepository = servicioRepository;
+        this.proveedorRepository = proveedorRepository;
     }
 
     @Override
     @Transactional
     public ServicioResponseDTO registrarServicio(ServicioRequestDTO dto, String proveedorId) {
+        if (!proveedorRepository.existsById(proveedorId)) {
+            throw new EntityNotFoundException("El proveedor con id " + proveedorId + " no existe");
+        }
+
         Servicio servicio = Servicio.builder()
                 .id(UUID.randomUUID().toString())
                 .nombre(dto.getNombre().trim())

@@ -7,6 +7,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "USUARIOS")
 public class Usuario {
@@ -27,6 +29,9 @@ public class Usuario {
 
     @Column(name = "version_sesion", nullable = false)
     private long versionSesion;
+
+    @Column(name = "fecha_creacion", insertable = false, updatable = false)
+    private LocalDateTime fechaCreacion;
 
     protected Usuario() {
     }
@@ -57,4 +62,9 @@ public class Usuario {
     public long getVersionSesion() {
         return versionSesion;
     }
+
+    public LocalDateTime getFechaCreacion() {
+        return fechaCreacion;
+    }
 }
+

@@ -3,6 +3,7 @@ package com.bienestar.backend.services;
 import com.bienestar.backend.dto.ServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
 import com.bienestar.backend.entities.Servicio;
+import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
 import com.bienestar.backend.services.impl.ServicioServiceImpl;
 import jakarta.validation.Validation;
@@ -25,8 +26,10 @@ class ServicioServiceTests {
     @Test
     void registraServicioConPropietarioAutenticadoYDevuelveDatosGuardados() {
         ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        when(proveedorRepository.existsById("proveedor-001")).thenReturn(true);
         when(repository.save(any(Servicio.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        IServicioService service = new ServicioServiceImpl(repository);
+        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
         ServicioRequestDTO request = requestValido();
 
         ServicioResponseDTO response = service.registrarServicio(request, "proveedor-001");

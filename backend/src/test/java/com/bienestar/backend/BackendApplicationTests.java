@@ -2,6 +2,7 @@ package com.bienestar.backend;
 
 import com.bienestar.backend.controllers.RegistroExceptionHandler;
 import com.bienestar.backend.dto.ServicioRequestDTO;
+import com.bienestar.backend.exceptions.ErrorResponseDTO;
 import com.bienestar.backend.services.IServicioService;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
@@ -10,12 +11,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
-import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 class BackendApplicationTests {
@@ -41,14 +40,15 @@ class BackendApplicationTests {
         ConstraintViolationException exception = assertThrows(ConstraintViolationException.class,
                 () -> servicioService.registrarServicio(request, "proveedor-001"));
 
-        ResponseEntity<Map<String, Object>> response = new RegistroExceptionHandler()
+        ResponseEntity<ErrorResponseDTO> response = new RegistroExceptionHandler()
                 .manejarInvariantesServicio(exception);
 
         assertEquals(400, response.getStatusCode().value());
-        assertTrue(response.getBody().keySet().containsAll(Set.of(
-                "timestamp", "status", "error", "message", "errors")));
-        assertEquals(400, response.getBody().get("status"));
-        assertEquals("Bad Request", response.getBody().get("error"));
+        assertNotNull(response.getBody());
+        assertEquals(400, response.getBody().status());
+        assertEquals("Bad Request", response.getBody().error());
+        assertNotNull(response.getBody().errors());
+        assertNotNull(response.getBody().timestamp());
     }
 
 }

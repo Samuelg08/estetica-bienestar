@@ -1,4 +1,4 @@
-package com.bienestar.backend.services;
+package com.bienestar.backend.services.impl;
 
 import com.bienestar.backend.dto.RegistroUsuarioRequestDTO;
 import com.bienestar.backend.dto.RegistroUsuarioResponseDTO;
@@ -7,6 +7,9 @@ import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.UsuarioRepository;
+import com.bienestar.backend.services.IUsuarioService;
+import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
+import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @Service
-public class UsuarioService {
+public class UsuarioServiceImpl implements IUsuarioService {
 
     private static final int BCRYPT_MAX_BYTES = 72;
 
@@ -27,13 +30,14 @@ public class UsuarioService {
     private final ProveedorRepository proveedorRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, ProveedorRepository proveedorRepository,
-                          PasswordEncoder passwordEncoder) {
+    public UsuarioServiceImpl(UsuarioRepository usuarioRepository, ProveedorRepository proveedorRepository,
+                              PasswordEncoder passwordEncoder) {
         this.usuarioRepository = usuarioRepository;
         this.proveedorRepository = proveedorRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
+    @Override
     @Transactional
     public RegistroUsuarioResponseDTO registrar(RegistroUsuarioRequestDTO request) {
         String correo = request.getCorreo().trim().toLowerCase(Locale.ROOT);
@@ -71,7 +75,7 @@ public class UsuarioService {
     private Map<String, String> validarDatosSegunRol(RegistroUsuarioRequestDTO request) {
         Map<String, String> errores = new LinkedHashMap<>();
         if (request.getContrasena().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
-            errores.put("contrasena", "La contraseña no puede exceder 72 bytes en UTF-8");
+            errores.put("contrasena", "La contrase\u00f1a no puede exceder 72 bytes en UTF-8");
         }
 
         if (request.getRol() == RolUsuario.PROVEEDOR) {
@@ -79,34 +83,15 @@ public class UsuarioService {
                 errores.put("nombreCompleto", "El nombre completo es obligatorio para proveedores");
             }
             if (request.getTituloProfesional() == null || request.getTituloProfesional().isBlank()) {
-                errores.put("tituloProfesional", "El título profesional es obligatorio para proveedores");
+                errores.put("tituloProfesional", "El t\u00edtulo profesional es obligatorio para proveedores");
             }
             if (request.getAniosExperiencia() == null || request.getAniosExperiencia() < 0) {
-                errores.put("aniosExperiencia", "Los años de experiencia deben ser cero o mayores");
+                errores.put("aniosExperiencia", "Los a\u00f1os de experiencia deben ser cero o mayores");
             }
             if (request.getTelefono() == null || request.getTelefono().isBlank()) {
-                errores.put("telefono", "El teléfono es obligatorio para proveedores");
+                errores.put("telefono", "El tel\u00e9fono es obligatorio para proveedores");
             }
         }
         return errores;
-    }
-
-    public static class CorreoDuplicadoException extends RuntimeException {
-        public CorreoDuplicadoException() {
-            super("Ya existe una cuenta registrada con ese correo electrónico");
-        }
-    }
-
-    public static class DatosRegistroInvalidosException extends RuntimeException {
-        private final Map<String, String> errores;
-
-        public DatosRegistroInvalidosException(Map<String, String> errores) {
-            super("Revisa los datos obligatorios del registro");
-            this.errores = errores;
-        }
-
-        public Map<String, String> getErrores() {
-            return errores;
-        }
     }
 }

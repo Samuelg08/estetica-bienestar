@@ -1,6 +1,7 @@
 import type { AuthResponse, RegistroRequest, RegistroResponse, UsuarioAutenticado } from '../types/auth';
 
-const AUTH_URL = '/api/auth';
+const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
+const AUTH_URL = `${API_BASE}/auth`;
 
 function mensajeDeError(payload: unknown, status: number): string {
     if (typeof payload === 'object' && payload !== null && 'message' in payload) {

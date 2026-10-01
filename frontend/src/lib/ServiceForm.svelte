@@ -59,7 +59,8 @@
         isLoading = true;
 
         try {
-            const response = await fetch('/api/services', {
+            const apiBase = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
+            const response = await fetch(`${apiBase}/services`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

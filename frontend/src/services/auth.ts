@@ -1,6 +1,6 @@
 import type { AuthResponse, RegistroRequest, RegistroResponse, UsuarioAutenticado } from '../types/auth';
 
-const AUTH_URL = 'http://localhost:8080/api/auth';
+const AUTH_URL = '/api/auth';
 
 function mensajeDeError(payload: unknown, status: number): string {
     if (typeof payload === 'object' && payload !== null && 'message' in payload) {

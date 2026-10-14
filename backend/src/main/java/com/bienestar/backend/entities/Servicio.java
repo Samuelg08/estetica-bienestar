@@ -24,10 +24,10 @@ public class Servicio {
     @Column(name = "nombre", length = 30, nullable = false)
     private String nombre;
 
-    @Column(name = "categoria", length = 50, nullable = false)
+    @Column(name = "categoria", length = 30, nullable = false)
     private String categoria;
 
-    @Column(name = "descripcion", length = 200)
+    @Column(name = "descripcion", length = 200, nullable = false)
     private String descripcion;
 
     @Column(name = "duracion_minutos", nullable = false)
@@ -36,7 +36,8 @@ public class Servicio {
     @Column(name = "precio", precision = 10, scale = 2, nullable = false)
     private BigDecimal precio;
 
-    @Column(name = "estado", length = 20, nullable = false)
+    // En la BD es ENUM('A','I'): los valores válidos son "A" (activo) e "I" (inactivo)
+    @Column(name = "estado", length = 1, nullable = false)
     private String estado;
 
     @Column(name = "PROVEEDORES_USUARIO_id", length = 36, nullable = false)

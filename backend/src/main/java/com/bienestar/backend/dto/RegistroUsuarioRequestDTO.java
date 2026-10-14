@@ -6,12 +6,20 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+@Getter
+@Setter
+@NoArgsConstructor
 public class RegistroUsuarioRequestDTO {
+
+    // ---- Datos comunes a todos los usuarios ----
 
     @NotBlank(message = "El correo electrónico es obligatorio")
     @Email(message = "El formato del correo electrónico no es válido")
-    @Size(max = 100, message = "El correo no puede exceder 100 caracteres")
+    @Size(max = 50, message = "El correo no puede exceder 50 caracteres")
     private String correo;
 
     @NotBlank(message = "La contraseña es obligatoria")
@@ -22,73 +30,28 @@ public class RegistroUsuarioRequestDTO {
     @NotNull(message = "El tipo de usuario es obligatorio")
     private RolUsuario rol;
 
-    @Size(max = 100, message = "El nombre completo no puede exceder 100 caracteres")
-    private String nombreCompleto;
+    @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 30, message = "El nombre no puede exceder 30 caracteres")
+    private String nombre;
 
-    @Size(max = 120, message = "El título profesional no puede exceder 120 caracteres")
-    private String tituloProfesional;
+    @NotBlank(message = "El apellido es obligatorio")
+    @Size(max = 30, message = "El apellido no puede exceder 30 caracteres")
+    private String apellido;
 
-    private Integer aniosExperiencia;
-
-    @Size(max = 20, message = "El teléfono no puede exceder 20 caracteres")
+    // Opcional para clientes, obligatorio para proveedores (se valida en el servicio)
+    @Size(max = 15, message = "El teléfono no puede exceder 15 caracteres")
     private String telefono;
 
-    public RegistroUsuarioRequestDTO() {
-    }
+    // ---- Solo CLIENTE ----
 
-    public void setCorreo(String correo) {
-        this.correo = correo;
-    }
+    @Size(max = 60, message = "La dirección principal no puede exceder 60 caracteres")
+    private String direccionPrincipal;
 
-    public void setContrasena(String contrasena) {
-        this.contrasena = contrasena;
-    }
+    // ---- Solo PROVEEDOR ----
 
-    public void setRol(RolUsuario rol) {
-        this.rol = rol;
-    }
+    @Size(max = 100, message = "La zona de atención no puede exceder 100 caracteres")
+    private String zonaAtencion;
 
-    public void setNombreCompleto(String nombreCompleto) {
-        this.nombreCompleto = nombreCompleto;
-    }
-
-    public void setTituloProfesional(String tituloProfesional) {
-        this.tituloProfesional = tituloProfesional;
-    }
-
-    public void setAniosExperiencia(Integer aniosExperiencia) {
-        this.aniosExperiencia = aniosExperiencia;
-    }
-
-    public void setTelefono(String telefono) {
-        this.telefono = telefono;
-    }
-
-    public String getCorreo() {
-        return correo;
-    }
-
-    public String getContrasena() {
-        return contrasena;
-    }
-
-    public RolUsuario getRol() {
-        return rol;
-    }
-
-    public String getNombreCompleto() {
-        return nombreCompleto;
-    }
-
-    public String getTituloProfesional() {
-        return tituloProfesional;
-    }
-
-    public Integer getAniosExperiencia() {
-        return aniosExperiencia;
-    }
-
-    public String getTelefono() {
-        return telefono;
-    }
+    @Size(max = 500, message = "La descripción del perfil no puede exceder 500 caracteres")
+    private String descripcionPerfil; // opcional
 }

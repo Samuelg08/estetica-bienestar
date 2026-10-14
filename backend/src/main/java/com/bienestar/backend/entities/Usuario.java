@@ -2,9 +2,8 @@ package com.bienestar.backend.entities;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -33,10 +32,10 @@ public class Usuario {
     @Column(name = "id", length = 36, nullable = false)
     private String id;
 
-    @Column(name = "email", length = 100, nullable = false, unique = true)
+    @Column(name = "correo_electronico", length = 50, nullable = false, unique = true)
     private String correo;
 
-    @Column(name = "password_hash", length = 255, nullable = false)
+    @Column(name = "contrasena", length = 255, nullable = false)
     private String passwordHash;
 
     @Column(name = "nombres", length = 30, nullable = false)
@@ -48,13 +47,15 @@ public class Usuario {
     @Column(name = "telefono", length = 15)
     private String telefono;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "rol", nullable = false)
+    @Convert(converter = RolUsuarioConverter.class)
+    @Column(name = "rol", length = 1, nullable = false)
     private RolUsuario rol;
 
+    // OJO: esta columna NO está en tu esquema actual. Ejecuta el ALTER TABLE indicado.
     @Column(name = "version_sesion", nullable = false)
     private long versionSesion;
 
+    // OJO: esta columna NO está en tu esquema actual. Ejecuta el ALTER TABLE indicado.
     @Column(name = "fecha_creacion", insertable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 

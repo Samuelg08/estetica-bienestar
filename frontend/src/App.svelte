@@ -5,6 +5,12 @@
   import ServiceForm from './lib/ServiceForm.svelte';
   import SolicitarRecuperacion from './lib/SolicitarRecuperacion.svelte';
   import RestablecerPassword from './lib/RestablecerPassword.svelte';
+  import { onMount } from 'svelte';
+  import LoginForm from './views/LoginForm.svelte';
+  import RegistrationForm from './views/RegistrationForm.svelte';
+  import ServiceForm from './views/ServiceForm.svelte';
+  import { cerrarSesion, consultarSesion } from './services/auth';
+  import type { AuthResponse, SesionActiva } from './types/auth';
 
   // Mapa de rutas de la aplicación AURA
   const routes = {
@@ -26,7 +32,7 @@
   <div class="bg-[#0B1528] text-[#FAF8F5] text-xs font-medium py-2 px-4 border-b border-[#060D1A]">
     <div class="max-w-5xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
       <div class="flex items-center gap-2">
-        <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="inline-block w-2 h-2 rounded-full bg-[#B8785E] animate-pulse"></span>
         <span class="text-[11px] sm:text-xs tracking-wide">
           Cobertura activa en <strong>Santiago de Cali</strong>: Zonas Sur, Norte, Oeste y Tequendama
         </span>
@@ -66,6 +72,36 @@
   <!-- Contenido dinámico con enrutador -->
   <main class="flex-1 flex items-center justify-center py-8 px-4">
     <Router {routes} />
+  <main class="flex-1 flex items-center justify-center py-8">
+    {#if cargandoSesion}
+      <p class="text-sm text-[#657082]" role="status">Verificando tu sesión…</p>
+    {:else if sesion}
+      <div class="w-full space-y-8 py-4">
+      <section class="max-w-xl mx-auto w-full px-4">
+        <div class="bg-white border border-[#D8CCC3] rounded-3xl shadow-[0_4px_25px_-4px_rgba(11,21,40,0.08)] p-7 sm:p-9">
+          <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#B8785E]">Sesión activa • HU-02</span>
+          <h1 class="font-editorial text-3xl font-extrabold text-[#0B1528] tracking-tight mt-2">
+            Hola, {sesion.usuario.correo}
+          </h1>
+          <p class="text-[#657082] text-sm mt-2 leading-relaxed">
+            Iniciaste sesión como {sesion.usuario.rol === 'CLIENTE' ? 'cliente' : 'proveedor'}. Tu cuenta solo puede acceder a las funciones autorizadas para ese rol.
+          </p>
+          {#if mensajeError}
+            <div class="mt-6 p-4 bg-[#FAF8F5] border border-[#B8785E] rounded-2xl text-sm text-[#0B1528]" role="alert">
+              {mensajeError}
+            </div>
+          {/if}
+        </div>
+      </section>
+      {#if sesion.usuario.rol === 'PROVEEDOR'}
+        <ServiceForm accessToken={sesion.accessToken} />
+      {/if}
+      </div>
+    {:else if vista === 'login'}
+      <LoginForm onSuccess={iniciarSesion} />
+    {:else}
+      <RegistrationForm />
+    {/if}
   </main>
 
   <!-- Pie de página -->

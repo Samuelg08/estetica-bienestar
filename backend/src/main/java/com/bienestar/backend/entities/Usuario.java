@@ -17,6 +17,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "usuarios")
 @Getter
@@ -30,11 +32,31 @@ public class Usuario {
     @Column(name = "id", length = 36, nullable = false)
     private String id;
 
-    @Column (name = "correo_electronico", length = 50, nullable = false)
-    private String correoElectronico;
-    
-    @Column(name = "contrasena", length = 255, nullable = false)
-    private String contrasena;
+    @Column(name = "email", length = 100, nullable = false, unique = true)
+    private String correo;
+
+    @Column(name = "password_hash", length = 255, nullable = false)
+    private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rol", nullable = false)
+    private RolUsuario rol;
+
+    @Column(name = "version_sesion", nullable = false)
+    private long versionSesion;
+
+    @Column(name = "fecha_creacion", insertable = false, updatable = false)
+    private LocalDateTime fechaCreacion;
+
+    protected Usuario() {
+    }
+
+    public Usuario(String id, String correo, String passwordHash, RolUsuario rol) {
+        this.id = id;
+        this.correo = correo;
+        this.passwordHash = passwordHash;
+        this.rol = rol;
+    }
 
     @Column(name = "nombres", length = 30, nullable = false)
     private String nombre;
@@ -52,6 +74,12 @@ public class Usuario {
     @OneToOne(mappedBy = "usuario", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Cliente cliente;
 
-    @OneToOne(mappedBy = "usuario", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    private Proveedor proveedor;
+    public long getVersionSesion() {
+        return versionSesion;
+    }
+
+    public LocalDateTime getFechaCreacion() {
+        return fechaCreacion;
+    }
 }
+

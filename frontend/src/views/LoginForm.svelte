@@ -51,8 +51,8 @@
         </header>
 
         {#if mensajeError}
-            <div class="mb-6 p-4 bg-[#FAF8F5] border border-rose-300 rounded-2xl text-sm text-rose-800" role="alert">
-                <strong class="font-bold block text-rose-950">No se pudo iniciar sesión</strong>
+            <div class="mb-6 p-4 bg-[#FAF8F5] border border-[#B8785E] rounded-2xl text-sm text-[#0B1528]" role="alert">
+                <strong class="font-bold block text-[#0B1528]">No se pudo iniciar sesión</strong>
                 <span>{mensajeError}</span>
             </div>
         {/if}
@@ -63,7 +63,7 @@
                     Correo electrónico <span class="text-[#B8785E]">*</span>
                 </label>
                 <input id="login-correo" type="email" bind:value={correo} maxlength="100" autocomplete="username" required aria-invalid={!!errores.correo} aria-describedby={errores.correo ? 'login-error-correo' : undefined} class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E]" placeholder="nombre@correo.com" />
-                {#if errores.correo}<span id="login-error-correo" class="text-xs text-rose-700 mt-1 block">{errores.correo}</span>{/if}
+                {#if errores.correo}<span id="login-error-correo" class="text-xs text-[#B8785E] mt-1 block">{errores.correo}</span>{/if}
             </div>
 
             <div>
@@ -71,7 +71,7 @@
                     Contraseña <span class="text-[#B8785E]">*</span>
                 </label>
                 <input id="login-contrasena" type="password" bind:value={contrasena} autocomplete="current-password" required aria-invalid={!!errores.contrasena} aria-describedby={errores.contrasena ? 'login-error-contrasena' : undefined} class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E]" />
-                {#if errores.contrasena}<span id="login-error-contrasena" class="text-xs text-rose-700 mt-1 block">{errores.contrasena}</span>{/if}
+                {#if errores.contrasena}<span id="login-error-contrasena" class="text-xs text-[#B8785E] mt-1 block">{errores.contrasena}</span>{/if}
             </div>
 
             <button type="submit" disabled={cargando} class="w-full py-3.5 px-6 bg-[#0B1528] hover:bg-[#182A4A] active:bg-[#060D1A] text-[#FAF8F5] font-bold rounded-xl text-sm shadow-[0_4px_25px_-4px_rgba(11,21,40,0.18)] transition-all disabled:opacity-60 disabled:cursor-not-allowed">

@@ -10,7 +10,7 @@ import com.bienestar.backend.entities.Usuario;
 @Repository 
 public interface IUsuarioRepository extends JpaRepository<Usuario, String> {
 
-    Optional<Usuario> findByCorreoElectronico(String correoElectronico);
+    Optional<Usuario> findByCorreo(String correoElectronico);
 
-    boolean existsByCorreoElectronico(String correoElectronico);
+    boolean existsByCorreo(String correoElectronico);
 }

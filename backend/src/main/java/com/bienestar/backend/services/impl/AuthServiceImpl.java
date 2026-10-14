@@ -4,6 +4,7 @@ import com.bienestar.backend.dto.AuthResponseDTO;
 import com.bienestar.backend.dto.LoginRequestDTO;
 import com.bienestar.backend.dto.UsuarioAutenticadoResponseDTO;
 import com.bienestar.backend.entities.Usuario;
+import com.bienestar.backend.exceptions.CredencialesInvalidasException;
 import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.IAuthService;
 import org.springframework.beans.factory.annotation.Value;
@@ -83,12 +84,6 @@ public class AuthServiceImpl implements IAuthService {
     public void cerrarSesion(String usuarioId) {
         if (usuarioRepository.incrementarVersionSesion(usuarioId) != 1) {
             throw new CredencialesInvalidasException();
-        }
-    }
-
-    public static class CredencialesInvalidasException extends RuntimeException {
-        public CredencialesInvalidasException() {
-            super("Las credenciales no son válidas");
         }
     }
 }

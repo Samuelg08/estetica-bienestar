@@ -7,6 +7,9 @@ import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.UsuarioRepository;
+import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
+import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
+import com.bienestar.backend.services.impl.UsuarioServiceImpl;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,12 +39,12 @@ class UsuarioServiceTests {
     @Mock
     private ProveedorRepository proveedorRepository;
 
-    private UsuarioService usuarioService;
+    private IUsuarioService usuarioService;
 
     @BeforeEach
     void setUp() {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-        usuarioService = new UsuarioService(usuarioRepository, proveedorRepository, passwordEncoder);
+        usuarioService = new UsuarioServiceImpl(usuarioRepository, proveedorRepository, passwordEncoder);
     }
 
     @Test
@@ -86,7 +89,7 @@ class UsuarioServiceTests {
     void noPermiteCorreoDuplicado() {
         when(usuarioRepository.existsByCorreo("cliente@example.com")).thenReturn(true);
 
-        assertThrows(UsuarioService.CorreoDuplicadoException.class,
+        assertThrows(CorreoDuplicadoException.class,
                 () -> usuarioService.registrar(request(RolUsuario.CLIENTE)));
         verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
     }
@@ -95,8 +98,8 @@ class UsuarioServiceTests {
     void exigeDatosProfesionalesCuandoElRolEsProveedor() {
         RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
 
-        UsuarioService.DatosRegistroInvalidosException exception = assertThrows(
-                UsuarioService.DatosRegistroInvalidosException.class,
+        DatosRegistroInvalidosException exception = assertThrows(
+                DatosRegistroInvalidosException.class,
                 () -> usuarioService.registrar(request)
         );
 

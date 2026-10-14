@@ -4,10 +4,11 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.*;
 
 @Entity
-@Table(name = "ZONAS_ATENCION_PROVEEDOR")
+@Table(name = "ZONAS_ATENCION", uniqueConstraints = @UniqueConstraint(name = "uq_zonas_atencion_nombre", columnNames = "nombre"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,9 +20,6 @@ public class ZonaAtencion {
     @Column(name = "id", length = 36, nullable = false)
     private String id;
 
-    @Column(name = "proveedor_id", length = 36, nullable = false)
-    private String proveedorId;
-
-    @Column(name = "zona", length = 120, nullable = false)
-    private String zona;
+    @Column(name = "nombre", length = 120, nullable = false)
+    private String nombre;
 }

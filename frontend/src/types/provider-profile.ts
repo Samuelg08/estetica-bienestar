@@ -1,14 +1,21 @@
 export interface PerfilProveedor {
   proveedorId: string;
+  tituloProfesional: string;
+  aniosExperiencia: number;
   descripcionProfesional: string | null;
-  experienciaAnios: number | null;
   especialidades: string | null;
-  zonasAtencion: string[];
+  zonasAtencion: ZonaAtencion[];
 }
 
 export interface PerfilProveedorRequest {
+  tituloProfesional: string;
+  aniosExperiencia: number;
   descripcionProfesional: string;
-  experienciaAnios: number | null;
   especialidades: string;
-  zonasAtencion: string[];
+  zonasAtencionIds: string[];
+}
+
+export interface ZonaAtencion {
+  id: string;
+  nombre: string;
 }

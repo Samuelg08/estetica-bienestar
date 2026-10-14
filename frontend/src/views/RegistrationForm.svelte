@@ -1,33 +1,18 @@
 <script lang="ts">
-    type Rol = 'CLIENTE' | 'PROVEEDOR';
+    import type { RegistroRequest, RolUsuario } from '../types/auth';
+    import { registrarUsuario } from '../services/auth';
 
-    interface RegistroRequest {
-        correo: string;
-        contrasena: string;
-        rol: Rol;
-        nombreCompleto?: string;
-        tituloProfesional?: string;
-        aniosExperiencia?: number;
-        telefono?: string;
-    }
-
-    interface RegistroResponse {
-        id: string;
-        correo: string;
-        rol: Rol;
-    }
-
-    let rol: Rol = 'CLIENTE';
-    let correo = '';
-    let contrasena = '';
-    let nombreCompleto = '';
-    let tituloProfesional = '';
-    let aniosExperiencia: number | undefined = undefined;
-    let telefono = '';
-    let cargando = false;
-    let mensajeExito: string | null = null;
-    let mensajeError: string | null = null;
-    let errores: Record<string, string> = {};
+    let rol = $state<RolUsuario>('CLIENTE');
+    let correo = $state('');
+    let contrasena = $state('');
+    let nombreCompleto = $state('');
+    let tituloProfesional = $state('');
+    let aniosExperiencia = $state<number | undefined>(undefined);
+    let telefono = $state('');
+    let cargando = $state(false);
+    let mensajeExito = $state<string | null>(null);
+    let mensajeError = $state<string | null>(null);
+    let errores = $state<Record<string, string>>({});
 
     function validar(): boolean {
         errores = {};
@@ -84,21 +69,7 @@
 
         cargando = true;
         try {
-            const response = await fetch('http://localhost:8080/api/auth/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(registro)
-            });
-            const payload = await response.json().catch(() => null);
-
-            if (!response.ok) {
-                if (payload?.errors && typeof payload.errors === 'object') {
-                    errores = payload.errors as Record<string, string>;
-                }
-                throw new Error(payload?.message ?? `No fue posible completar el registro (${response.status}).`);
-            }
-
-            const cuenta = payload as RegistroResponse;
+            const cuenta = await registrarUsuario(registro);
             mensajeExito = `La cuenta de ${cuenta.rol === 'CLIENTE' ? 'cliente' : 'proveedor'} quedó creada para ${cuenta.correo}.`;
             correo = '';
             contrasena = '';
@@ -128,15 +99,15 @@
         </header>
 
         {#if mensajeExito}
-            <div class="mb-6 p-4 bg-[#FAF8F5] border border-emerald-300 rounded-2xl text-sm text-emerald-950" role="status">
+            <div class="mb-6 p-4 bg-[#FAF8F5] border border-[#B8785E] rounded-2xl text-sm text-[#0B1528]" role="status">
                 <strong class="font-bold block">Cuenta creada</strong>
                 <span>{mensajeExito}</span>
             </div>
         {/if}
 
         {#if mensajeError}
-            <div class="mb-6 p-4 bg-[#FAF8F5] border border-rose-300 rounded-2xl text-sm text-rose-800" role="alert">
-                <strong class="font-bold block text-rose-950">No se pudo completar el registro</strong>
+            <div class="mb-6 p-4 bg-[#FAF8F5] border border-[#B8785E] rounded-2xl text-sm text-[#0B1528]" role="alert">
+                <strong class="font-bold block text-[#0B1528]">No se pudo completar el registro</strong>
                 <span>{mensajeError}</span>
             </div>
         {/if}
@@ -157,7 +128,7 @@
                     Correo electrónico <span class="text-[#B8785E]">*</span>
                 </label>
                 <input id="correo" type="email" bind:value={correo} maxlength="100" autocomplete="email" required aria-invalid={!!errores.correo} aria-describedby={errores.correo ? 'error-correo' : undefined} class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E]" placeholder="nombre@correo.com" />
-                {#if errores.correo}<span id="error-correo" class="text-xs text-rose-700 mt-1 block">{errores.correo}</span>{/if}
+                {#if errores.correo}<span id="error-correo" class="text-xs text-[#B8785E] mt-1 block">{errores.correo}</span>{/if}
             </div>
 
             <div>
@@ -166,32 +137,32 @@
                 </label>
                 <input id="contrasena" type="password" bind:value={contrasena} minlength="8" maxlength="72" autocomplete="new-password" required aria-invalid={!!errores.contrasena} aria-describedby={errores.contrasena ? 'error-contrasena' : 'ayuda-contrasena'} class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E]" placeholder="Mínimo 8 caracteres" />
                 <span id="ayuda-contrasena" class="text-[10px] text-[#657082] mt-1 block">Incluye al menos una letra y un número.</span>
-                {#if errores.contrasena}<span id="error-contrasena" class="text-xs text-rose-700 mt-1 block">{errores.contrasena}</span>{/if}
+                {#if errores.contrasena}<span id="error-contrasena" class="text-xs text-[#B8785E] mt-1 block">{errores.contrasena}</span>{/if}
             </div>
 
             {#if rol === 'PROVEEDOR'}
                 <div class="border-t border-[#E6DED8] pt-5 space-y-5">
-                    <h2 class="text-sm font-bold text-[#0B1528]">Información profesional</h2>
+                    <h2 class="font-editorial text-base font-bold text-[#0B1528]">Información profesional</h2>
                     <div>
                         <label for="nombreCompleto" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">Nombre completo <span class="text-[#B8785E]">*</span></label>
                         <input id="nombreCompleto" type="text" bind:value={nombreCompleto} maxlength="100" autocomplete="name" required aria-invalid={!!errores.nombreCompleto} class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E]" />
-                        {#if errores.nombreCompleto}<span class="text-xs text-rose-700 mt-1 block">{errores.nombreCompleto}</span>{/if}
+                        {#if errores.nombreCompleto}<span class="text-xs text-[#B8785E] mt-1 block">{errores.nombreCompleto}</span>{/if}
                     </div>
                     <div>
                         <label for="tituloProfesional" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">Título profesional <span class="text-[#B8785E]">*</span></label>
                         <input id="tituloProfesional" type="text" bind:value={tituloProfesional} maxlength="120" required aria-invalid={!!errores.tituloProfesional} class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E]" />
-                        {#if errores.tituloProfesional}<span class="text-xs text-rose-700 mt-1 block">{errores.tituloProfesional}</span>{/if}
+                        {#if errores.tituloProfesional}<span class="text-xs text-[#B8785E] mt-1 block">{errores.tituloProfesional}</span>{/if}
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="aniosExperiencia" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">Años de experiencia <span class="text-[#B8785E]">*</span></label>
                             <input id="aniosExperiencia" type="number" bind:value={aniosExperiencia} min="0" step="1" required aria-invalid={!!errores.aniosExperiencia} class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E]" />
-                            {#if errores.aniosExperiencia}<span class="text-xs text-rose-700 mt-1 block">{errores.aniosExperiencia}</span>{/if}
+                            {#if errores.aniosExperiencia}<span class="text-xs text-[#B8785E] mt-1 block">{errores.aniosExperiencia}</span>{/if}
                         </div>
                         <div>
                             <label for="telefono" class="block text-[11px] font-bold uppercase tracking-wider text-[#151C28] mb-1.5">Teléfono <span class="text-[#B8785E]">*</span></label>
                             <input id="telefono" type="tel" bind:value={telefono} maxlength="20" autocomplete="tel" required aria-invalid={!!errores.telefono} class="w-full px-4 py-2.5 bg-[#FAF8F5] border border-[#E6DED8] rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#B8785E] focus:border-[#B8785E]" />
-                            {#if errores.telefono}<span class="text-xs text-rose-700 mt-1 block">{errores.telefono}</span>{/if}
+                            {#if errores.telefono}<span class="text-xs text-[#B8785E] mt-1 block">{errores.telefono}</span>{/if}
                         </div>
                     </div>
                 </div>

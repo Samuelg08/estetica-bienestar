@@ -56,4 +56,9 @@ public class Proveedor {
     public String getTelefono() {
         return telefono;
     }
+
+    public void actualizarDatosProfesionales(String tituloProfesional, Integer aniosExperiencia) {
+        this.tituloProfesional = tituloProfesional;
+        this.aniosExperiencia = aniosExperiencia;
+    }
 }

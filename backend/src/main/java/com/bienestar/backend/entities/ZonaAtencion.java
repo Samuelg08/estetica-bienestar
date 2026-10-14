@@ -8,7 +8,7 @@ import jakarta.persistence.UniqueConstraint;
 import lombok.*;
 
 @Entity
-@Table(name = "ZONAS_ATENCION", uniqueConstraints = @UniqueConstraint(name = "uq_zonas_atencion_nombre", columnNames = "nombre"))
+@Table(name = "zonas_atencion", uniqueConstraints = @UniqueConstraint(name = "uq_zonas_atencion_nombre", columnNames = "nombre"))
 @Getter
 @Setter
 @NoArgsConstructor

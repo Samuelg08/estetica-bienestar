@@ -18,15 +18,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
-        "spring.datasource.driver-class-name=org.h2.Driver",
-        "spring.datasource.username=sa",
-        "spring.datasource.password=",
-        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
-        "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.sql.init.mode=never",
-        "app.jwt.secret=test-only-secret-value-not-used-in-production-1234567890",
-        "app.jwt.expiration-seconds=1800"
+    "spring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
+    "spring.datasource.driver-class-name=org.h2.Driver",
+    "spring.datasource.username=sa",
+    "spring.datasource.password=",
+    "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+    "spring.jpa.hibernate.ddl-auto=create-drop",
+    "spring.sql.init.mode=never",
+    "app.jwt.secret=test-only-secret-value-not-used-in-production-1234567890",
+    "app.jwt.expiration-seconds=1800"
 })
 @ActiveProfiles("test")
 class BackendApplicationTests {
@@ -62,4 +62,5 @@ class BackendApplicationTests {
         assertNotNull(response.getBody().errors());
         assertNotNull(response.getBody().timestamp());
     }
+
 }

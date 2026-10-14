@@ -1,0 +1,145 @@
+package com.bienestar.backend.services;
+
+import com.bienestar.backend.dto.ClientProfileRequestDTO;
+import com.bienestar.backend.dto.ClientProfileResponseDTO;
+import com.bienestar.backend.entities.Cliente;
+import com.bienestar.backend.entities.RolUsuario;
+import com.bienestar.backend.entities.Usuario;
+import com.bienestar.backend.repositories.ClienteRepository;
+import com.bienestar.backend.repositories.UsuarioRepository;
+import com.bienestar.backend.services.impl.ClientServiceImpl;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ClientServiceTests {
+
+    private static final String CLIENTE_ID = "cliente-001";
+    private static final String CORREO = "cliente@example.com";
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private ClienteRepository clienteRepository;
+
+    private IClientService clientService;
+    private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+    @BeforeEach
+    void setUp() {
+        clientService = new ClientServiceImpl(usuarioRepository, clienteRepository);
+    }
+
+    @Test
+    void consultaPerfilVacioConElCorreoCuandoElClienteAunNoLoCompleta() {
+        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(usuario(RolUsuario.CLIENTE)));
+        when(clienteRepository.findById(CLIENTE_ID)).thenReturn(Optional.empty());
+
+        ClientProfileResponseDTO response = clientService.consultarPerfil(CLIENTE_ID);
+
+        assertEquals(CORREO, response.correo());
+        assertNull(response.nombreCompleto());
+        assertNull(response.telefono());
+        assertNull(response.direccionAtencion());
+        assertNull(response.barrioComuna());
+    }
+
+    @Test
+    void consultaPerfilGuardadoJuntoAlCorreoDeLaCuenta() {
+        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(usuario(RolUsuario.CLIENTE)));
+        when(clienteRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(
+                new Cliente(CLIENTE_ID, "Laura Gómez", "3001234567", "Calle 5 # 38-20", "Comuna 17")));
+
+        ClientProfileResponseDTO response = clientService.consultarPerfil(CLIENTE_ID);
+
+        assertEquals(CORREO, response.correo());
+        assertEquals("Laura Gómez", response.nombreCompleto());
+        assertEquals("3001234567", response.telefono());
+        assertEquals("Calle 5 # 38-20", response.direccionAtencion());
+        assertEquals("Comuna 17", response.barrioComuna());
+    }
+
+    @Test
+    void actualizaPerfilConElIdDeLaSesionYSinEspaciosSobrantes() {
+        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(usuario(RolUsuario.CLIENTE)));
+        when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ClientProfileResponseDTO response = clientService.actualizarPerfil(CLIENTE_ID,
+                new ClientProfileRequestDTO("  Laura Gómez ", " 3001234567 ", " Calle 5 # 38-20 ", " Comuna 17 "));
+
+        ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
+        verify(clienteRepository).save(captor.capture());
+        Cliente guardado = captor.getValue();
+        assertEquals(CLIENTE_ID, guardado.getUsuarioId());
+        assertEquals("Laura Gómez", guardado.getNombreCompleto());
+        assertEquals("3001234567", guardado.getTelefono());
+        assertEquals("Calle 5 # 38-20", guardado.getDireccionAtencion());
+        assertEquals("Comuna 17", guardado.getBarrioComuna());
+        assertEquals(CORREO, response.correo());
+        assertEquals("Laura Gómez", response.nombreCompleto());
+    }
+
+    @Test
+    void rechazaActualizarElPerfilDeUnProveedor() {
+        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(usuario(RolUsuario.PROVEEDOR)));
+
+        assertThrows(EntityNotFoundException.class, () -> clientService.actualizarPerfil(CLIENTE_ID, perfilValido()));
+
+        verify(clienteRepository, never()).save(any(Cliente.class));
+    }
+
+    @Test
+    void rechazaConsultarElPerfilDeUnUsuarioInexistente() {
+        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> clientService.consultarPerfil(CLIENTE_ID));
+
+        verify(clienteRepository, never()).findById(any(String.class));
+    }
+
+    @Test
+    void aceptaUnPerfilValido() {
+        assertTrue(validator.validate(perfilValido()).isEmpty());
+    }
+
+    @Test
+    void rechazaCamposVaciosYTelefonoConFormatoInvalido() {
+        Set<ConstraintViolation<ClientProfileRequestDTO>> violaciones = validator.validate(
+                new ClientProfileRequestDTO(" ", "abc", "", " "));
+
+        Set<String> campos = violaciones.stream()
+                .map(violacion -> violacion.getPropertyPath().toString())
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("nombreCompleto", "telefono", "direccionAtencion", "barrioComuna"), campos);
+    }
+
+    private static ClientProfileRequestDTO perfilValido() {
+        return new ClientProfileRequestDTO("Laura Gómez", "+57 300 123 4567", "Calle 5 # 38-20", "Comuna 17");
+    }
+
+    private static Usuario usuario(RolUsuario rol) {
+        return new Usuario(CLIENTE_ID, CORREO, "hash", rol);
+    }
+}

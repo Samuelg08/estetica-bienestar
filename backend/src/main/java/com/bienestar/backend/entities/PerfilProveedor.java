@@ -14,7 +14,7 @@ import jakarta.persistence.Table;
 import lombok.*;
 
 @Entity
-@Table(name = "PERFILES_PROVEEDOR")
+@Table(name = "perfiles_proveedor")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -34,7 +34,7 @@ public class PerfilProveedor {
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
-            name = "PROVEEDOR_ZONAS_ATENCION",
+            name = "proveedor_zonas_atencion",
             joinColumns = @JoinColumn(name = "proveedor_id"),
             inverseJoinColumns = @JoinColumn(name = "zona_id")
     )

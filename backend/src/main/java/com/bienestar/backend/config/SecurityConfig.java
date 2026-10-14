@@ -32,6 +32,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers("/api/services/**").hasRole("PROVEEDOR")
+                        .requestMatchers("/api/clients/**").hasRole("CLIENTE")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()
                 )

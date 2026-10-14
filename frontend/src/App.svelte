@@ -3,6 +3,7 @@
   import LoginForm from './views/LoginForm.svelte';
   import RegistrationForm from './views/RegistrationForm.svelte';
   import ServiceForm from './views/ServiceForm.svelte';
+  import ClientProfileView from './views/ClientProfileView.svelte';
   import { cerrarSesion, consultarSesion } from './services/auth';
   import type { AuthResponse, SesionActiva } from './types/auth';
 
@@ -135,6 +136,8 @@
       </section>
       {#if sesion.usuario.rol === 'PROVEEDOR'}
         <ServiceForm accessToken={sesion.accessToken} />
+      {:else}
+        <ClientProfileView accessToken={sesion.accessToken} />
       {/if}
       </div>
     {:else if vista === 'login'}

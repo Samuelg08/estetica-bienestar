@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "usuarios")
+@Table(name = "proveedores") // VERIFICA que coincida con el nombre real en tu esquema SQL
 @Getter
 @Setter
 @NoArgsConstructor
@@ -22,18 +22,18 @@ import lombok.Setter;
 @Builder
 public class Proveedor {
 
-    @Id 
+    @Id
     @Column(name = "USUARIO_id", length = 36, nullable = false)
     private String id;
 
-    @Column (name = "zona_atencion", length = 50, nullable = false)
+    @Column(name = "zona_atencion", length = 50, nullable = false)
     private String zonaAtencion;
 
-    @Column (name = "descripcion_perfil", length = 200, nullable = false)
+    @Column(name = "descripcion_perfil", length = 200, nullable = false)
     private String descripcionPerfil;
 
     @OneToOne
-    @MapsId 
+    @MapsId
     @JoinColumn(name = "USUARIO_id")
     private Usuario usuario;
 }

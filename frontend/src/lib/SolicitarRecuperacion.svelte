@@ -1,5 +1,5 @@
 <script lang="ts">
-  let correoElectronico = '';
+  let correo = '';
   let mensaje = '';
   let error = '';
   let cargando = false;
@@ -15,7 +15,7 @@
       const response = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ correoElectronico })
+        body: JSON.stringify({ correo })
       });
 
       const data = await response.json();
@@ -46,13 +46,13 @@
 
   <form on:submit|preventDefault={handleSolicitar} class="space-y-4">
     <div>
-      <label for="correoElectronico" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-1">
+      <label for="correo" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-1">
         Correo Electrónico
       </label>
       <input 
-        id="correoElectronico"
-        type="correoElectronico" 
-        bind:value={correoElectronico}
+        id="correo"
+        type="correo" 
+        bind:value={correo}
         placeholder="ejemplo@correo.com"
         required
         class="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#D8CCC3] rounded-xl focus:outline-none focus:border-[#0B1528] transition-colors"

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { location } from 'svelte-spa-router';
 
   import SolicitarRecuperacion from './lib/SolicitarRecuperacion.svelte';
   import RestablecerPassword from './lib/RestablecerPassword.svelte';
@@ -18,8 +17,23 @@
   let vista = $state<'login' | 'registro'>('login');
 
   // Las pantallas de recuperación (HU-03) se resuelven por la ruta con hash (#/...).
-  const enSolicitudRecuperacion = $derived($location.startsWith('/solicitar-recuperacion'));
-  const enRestablecerPassword = $derived($location.startsWith('/restablecer-password'));
+  // Se lee window.location.hash directamente, sin depender de svelte-spa-router.
+  function rutaActual(): string {
+    const hash = window.location.hash.replace(/^#/, '');
+    return hash.split('?')[0] || '/';
+  }
+
+  let ruta = $state(rutaActual());
+  const enSolicitudRecuperacion = $derived(ruta.startsWith('/solicitar-recuperacion'));
+  const enRestablecerPassword = $derived(ruta.startsWith('/restablecer-password'));
+
+  onMount(() => {
+    const actualizarRuta = () => {
+      ruta = rutaActual();
+    };
+    window.addEventListener('hashchange', actualizarRuta);
+    return () => window.removeEventListener('hashchange', actualizarRuta);
+  });
 
   function leerToken(): string | null {
     try {

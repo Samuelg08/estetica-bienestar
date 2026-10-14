@@ -28,6 +28,33 @@ CREATE TABLE IF NOT EXISTS proveedores (
                                                ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
+-- HU-05: perfil profesional del proveedor
+CREATE TABLE IF NOT EXISTS perfiles_proveedor (
+                                                  proveedor_id VARCHAR(36) NOT NULL,
+                                                  descripcion_profesional VARCHAR(1000) NULL,
+                                                  experiencia_anios INT NULL,
+                                                  especialidades VARCHAR(500) NULL,
+                                                  CONSTRAINT pk_perfiles_proveedor PRIMARY KEY (proveedor_id),
+                                                  CONSTRAINT fk_perfiles_proveedor FOREIGN KEY (proveedor_id)
+                                                      REFERENCES proveedores (USUARIO_id)
+                                                      ON DELETE CASCADE
+                                                      ON UPDATE CASCADE,
+                                                  CONSTRAINT chk_perfil_experiencia CHECK (experiencia_anios IS NULL OR experiencia_anios BETWEEN 0 AND 80)
+) ENGINE=InnoDB;
+
+-- HU-05: zonas de atención como texto estructurado (comunas/barrios de Cali), sin mapas ni distancias
+CREATE TABLE IF NOT EXISTS zonas_atencion_proveedor (
+                                                        id VARCHAR(36) NOT NULL,
+                                                        proveedor_id VARCHAR(36) NOT NULL,
+                                                        zona VARCHAR(120) NOT NULL,
+                                                        CONSTRAINT pk_zonas_atencion_proveedor PRIMARY KEY (id),
+                                                        INDEX idx_zonas_proveedor (proveedor_id),
+                                                        CONSTRAINT fk_zonas_perfil FOREIGN KEY (proveedor_id)
+                                                            REFERENCES perfiles_proveedor (proveedor_id)
+                                                            ON DELETE CASCADE
+                                                            ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS servicios (
                                          id VARCHAR(36) NOT NULL,
                                          nombre VARCHAR(30) NOT NULL,
@@ -46,6 +73,7 @@ CREATE TABLE IF NOT EXISTS servicios (
                                          CONSTRAINT chk_servicio_precio CHECK (precio > 0.00)
 ) ENGINE=InnoDB;
 
+-- HU-04: perfil del cliente
 CREATE TABLE IF NOT EXISTS clientes (
                                         USUARIO_id VARCHAR(36) NOT NULL,
                                         nombre_completo VARCHAR(100) NOT NULL,

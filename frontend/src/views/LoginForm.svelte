@@ -41,7 +41,7 @@
     <section class="bg-white border border-[#D8CCC3] rounded-3xl shadow-[0_4px_25px_-4px_rgba(11,21,40,0.08)] p-7 sm:p-9">
         <header class="border-b border-[#E6DED8] pb-5 mb-6">
             <div class="flex items-center justify-between mb-2">
-                <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#B8785E]">Acceso seguro</span>
+                <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#B8785E]">Acceso seguro • HU-02</span>
                 <span class="text-[11px] font-semibold text-[#657082]">Cali, Colombia</span>
             </div>
             <h1 class="font-editorial text-3xl font-extrabold text-[#0B1528] tracking-tight">Bienvenido de nuevo</h1>

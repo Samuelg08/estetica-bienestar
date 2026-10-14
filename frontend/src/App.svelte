@@ -2,13 +2,14 @@
   import { onMount } from 'svelte';
   import LoginForm from './views/LoginForm.svelte';
   import RegistrationForm from './views/RegistrationForm.svelte';
+  import ProviderProfileForm from './views/ProviderProfileForm.svelte';
   import ServiceForm from './views/ServiceForm.svelte';
   import ClientProfileView from './views/ClientProfileView.svelte';
   import { cerrarSesion, consultarSesion } from './services/auth';
   import type { AuthResponse, SesionActiva } from './types/auth';
 
   const SESSION_TOKEN_KEY = 'aura.auth.token';
-  let vista: 'login' | 'registro' = 'login';
+  let vista: 'login' | 'registro' | 'perfil' | 'catalogo' = 'login';
   let sesion: SesionActiva | null = null;
   let cargandoSesion = true;
   let cerrandoSesion = false;
@@ -24,6 +25,7 @@
     void consultarSesion(accessToken)
       .then((usuario) => {
         sesion = { accessToken, usuario };
+        if (usuario.rol === 'PROVEEDOR') vista = 'perfil';
       })
       .catch(() => {
         sessionStorage.removeItem(SESSION_TOKEN_KEY);
@@ -39,6 +41,7 @@
       accessToken: session.accessToken,
       usuario: { id: session.id, correo: session.correo, rol: session.rol }
     };
+    if (session.rol === 'PROVEEDOR') vista = 'perfil';
     mensajeError = null;
   }
 
@@ -92,10 +95,18 @@
       </div>
 
       {#if sesion}
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center justify-center gap-2">
           <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 bg-white text-[#0B1528] border border-[#E6DED8] rounded-full">
             {sesion.usuario.rol === 'CLIENTE' ? 'Cliente' : 'Proveedor'}
           </span>
+          {#if sesion.usuario.rol === 'PROVEEDOR'}
+          <button type="button" onclick={() => (vista = 'perfil')} aria-pressed={vista === 'perfil'} class={`text-[11px] font-bold uppercase tracking-wider px-3 py-2 rounded-full border ${vista === 'perfil' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}>
+            HU-05 • Perfil
+          </button>
+          <button type="button" onclick={() => (vista = 'catalogo')} aria-pressed={vista === 'catalogo'} class={`text-[11px] font-bold uppercase tracking-wider px-3 py-2 rounded-full border ${vista === 'catalogo' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}>
+            HU-06 • Catálogo
+          </button>
+          {/if}
           <button type="button" onclick={cerrarSesionActual} disabled={cerrandoSesion} class="text-sm font-semibold text-[#0B1528] hover:text-[#B8785E] disabled:opacity-60">
             {cerrandoSesion ? 'Cerrando…' : 'Cerrar sesión'}
           </button>
@@ -135,7 +146,11 @@
         </div>
       </section>
       {#if sesion.usuario.rol === 'PROVEEDOR'}
-        <ServiceForm accessToken={sesion.accessToken} />
+        {#if vista === 'perfil'}
+          <ProviderProfileForm accessToken={sesion.accessToken} />
+        {:else}
+          <ServiceForm accessToken={sesion.accessToken} />
+        {/if}
       {:else}
         <ClientProfileView accessToken={sesion.accessToken} />
       {/if}

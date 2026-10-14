@@ -2,6 +2,7 @@ package com.bienestar.backend.services.impl;
 
 import com.bienestar.backend.dto.RegistroUsuarioRequestDTO;
 import com.bienestar.backend.dto.RegistroUsuarioResponseDTO;
+import com.bienestar.backend.entities.Cliente;
 import com.bienestar.backend.entities.Proveedor;
 import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Usuario;
@@ -19,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 
 @Service
 public class UsuarioServiceImpl implements IUsuarioService {
@@ -50,48 +50,78 @@ public class UsuarioServiceImpl implements IUsuarioService {
             throw new CorreoDuplicadoException();
         }
 
-        String id = UUID.randomUUID().toString();
-        Usuario usuario = new Usuario(id, correo, passwordEncoder.encode(request.getContrasena()), request.getRol());
+        // El id lo genera JPA (@GeneratedValue); no se asigna a mano.
+        Usuario usuario = Usuario.builder()
+                .correo(correo)
+                .passwordHash(passwordEncoder.encode(request.getContrasena()))
+                .nombre(request.getNombre().trim())
+                .apellido(request.getApellido().trim())
+                .telefono(textoOpcional(request.getTelefono()))
+                .rol(request.getRol())
+                .build();
+
+        if (request.getRol() == RolUsuario.CLIENTE) {
+            Cliente cliente = Cliente.builder()
+                    .direccionPrincipal(request.getDireccionPrincipal().trim())
+                    .usuario(usuario)
+                    .build();
+            // Usuario.cliente tiene cascade = ALL, así que se guarda junto con el usuario.
+            usuario.setCliente(cliente);
+        }
+
+        Usuario guardado;
         try {
-            usuarioRepository.saveAndFlush(usuario);
+            guardado = usuarioRepository.saveAndFlush(usuario);
         } catch (DataIntegrityViolationException exception) {
             throw new CorreoDuplicadoException();
         }
 
         if (request.getRol() == RolUsuario.PROVEEDOR) {
-            Proveedor proveedor = new Proveedor(
-                    id,
-                    request.getNombreCompleto().trim(),
-                    request.getTituloProfesional().trim(),
-                    request.getAniosExperiencia(),
-                    request.getTelefono().trim()
-            );
+            // No se asigna id: @MapsId lo toma del usuario.
+            Proveedor proveedor = Proveedor.builder()
+                    .usuario(guardado)
+                    .zonaAtencion(request.getZonaAtencion().trim())
+                    .descripcionPerfil(textoOpcional(request.getDescripcionPerfil()))
+                    .build();
             proveedorRepository.saveAndFlush(proveedor);
         }
 
-        return new RegistroUsuarioResponseDTO(id, correo, request.getRol());
+        return new RegistroUsuarioResponseDTO(guardado.getId(), correo, request.getRol());
     }
 
     private Map<String, String> validarDatosSegunRol(RegistroUsuarioRequestDTO request) {
         Map<String, String> errores = new LinkedHashMap<>();
+
         if (request.getContrasena().getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_BYTES) {
-            errores.put("contrasena", "La contrase\u00f1a no puede exceder 72 bytes en UTF-8");
+            errores.put("contrasena", "La contraseña no puede exceder 72 bytes en UTF-8");
+        }
+        if (esVacio(request.getNombre())) {
+            errores.put("nombre", "El nombre es obligatorio");
+        }
+        if (esVacio(request.getApellido())) {
+            errores.put("apellido", "El apellido es obligatorio");
         }
 
-        if (request.getRol() == RolUsuario.PROVEEDOR) {
-            if (request.getNombreCompleto() == null || request.getNombreCompleto().isBlank()) {
-                errores.put("nombreCompleto", "El nombre completo es obligatorio para proveedores");
+        if (request.getRol() == RolUsuario.CLIENTE) {
+            if (esVacio(request.getDireccionPrincipal())) {
+                errores.put("direccionPrincipal", "La dirección principal es obligatoria para clientes");
             }
-            if (request.getTituloProfesional() == null || request.getTituloProfesional().isBlank()) {
-                errores.put("tituloProfesional", "El t\u00edtulo profesional es obligatorio para proveedores");
+        } else if (request.getRol() == RolUsuario.PROVEEDOR) {
+            if (esVacio(request.getTelefono())) {
+                errores.put("telefono", "El teléfono es obligatorio para proveedores");
             }
-            if (request.getAniosExperiencia() == null || request.getAniosExperiencia() < 0) {
-                errores.put("aniosExperiencia", "Los a\u00f1os de experiencia deben ser cero o mayores");
-            }
-            if (request.getTelefono() == null || request.getTelefono().isBlank()) {
-                errores.put("telefono", "El tel\u00e9fono es obligatorio para proveedores");
+            if (esVacio(request.getZonaAtencion())) {
+                errores.put("zonaAtencion", "La zona de atención es obligatoria para proveedores");
             }
         }
         return errores;
+    }
+
+    private static boolean esVacio(String valor) {
+        return valor == null || valor.isBlank();
+    }
+
+    private static String textoOpcional(String valor) {
+        return esVacio(valor) ? null : valor.trim();
     }
 }

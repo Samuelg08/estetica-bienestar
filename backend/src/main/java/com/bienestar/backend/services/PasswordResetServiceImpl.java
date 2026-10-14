@@ -2,6 +2,7 @@ package com.bienestar.backend.services;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,7 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.bienestar.backend.dto.RestablecerPasswordDTO;
 import com.bienestar.backend.dto.SolicitudRecuperacionDTO;
 import com.bienestar.backend.entities.Usuario;
-import com.bienestar.backend.repositories.IUsuarioRepository;
+import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.security.JwtPasswordResetUtil;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -22,7 +23,7 @@ import org.springframework.stereotype.Service;
 public class PasswordResetServiceImpl implements IPasswordResetService {
 
     @Autowired
-    private IUsuarioRepository usuarioRepository;
+    private UsuarioRepository usuarioRepository;
 
     @Autowired
     private JwtPasswordResetUtil jwtUtil;
@@ -35,17 +36,19 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
 
     @Override
     public void procesarSolicitudRecuperacion(SolicitudRecuperacionDTO dto) {
-        Optional<Usuario> usuarioOpt = usuarioRepository.findByCorreoElectronico(dto.getCorreoElectronico());
+        // El registro guarda el correo en minúsculas, así que se normaliza igual aquí
+        String correo = dto.getCorreoElectronico().trim().toLowerCase(Locale.ROOT);
+        Optional<Usuario> usuarioOpt = usuarioRepository.findByCorreo(correo);
 
         if (usuarioOpt.isPresent()) {
             Usuario usuario = usuarioOpt.get();
-            String token = jwtUtil.generarToken(usuario.getId(), usuario.getCorreoElectronico(), usuario.getContrasena());
+            String token = jwtUtil.generarToken(usuario.getId(), usuario.getCorreo(), usuario.getPasswordHash());
 
             String urlEnlace = "http://localhost:5173/#/restablecer-password?token=" + token;
 
 
             try{
-                emailService.enviarCorreoRecuperacion(usuario.getCorreoElectronico(), urlEnlace);
+                emailService.enviarCorreoRecuperacion(usuario.getCorreo(), urlEnlace);
                 System.out.println("✅ Correo enviado exitosamente" );    
 
             } catch (Exception e) {
@@ -64,7 +67,7 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
                 .orElseThrow(() -> new IllegalArgumentException("Token o usuario inválido"));
 
         try {
-            Claims claims = jwtUtil.validarYObtenerClaims(dto.getToken(), usuario.getContrasena());
+            Claims claims = jwtUtil.validarYObtenerClaims(dto.getToken(), usuario.getPasswordHash());
             if (!"PASSWORD_RESET".equals(claims.get("purpose"))) {
                 throw new IllegalArgumentException("Propósito del token inválido");
             }
@@ -73,7 +76,9 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
         }
 
         String nuevaPasswordHash = passwordEncoder.encode(dto.getNuevaContrasena());
-        usuario.setContrasena(nuevaPasswordHash);
+        usuario.setPasswordHash(nuevaPasswordHash);
+        // Invalida las sesiones activas: JwtConfig comprueba versionSesion en cada petición
+        usuario.setVersionSesion(usuario.getVersionSesion() + 1);
 
         usuarioRepository.save(usuario);
     }
@@ -97,4 +102,3 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
         }
     }
 }
-

@@ -27,7 +27,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class Usuario {
-    @Id 
+
+    @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", length = 36, nullable = false)
     private String id;
@@ -37,26 +38,6 @@ public class Usuario {
 
     @Column(name = "password_hash", length = 255, nullable = false)
     private String passwordHash;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "rol", nullable = false)
-    private RolUsuario rol;
-
-    @Column(name = "version_sesion", nullable = false)
-    private long versionSesion;
-
-    @Column(name = "fecha_creacion", insertable = false, updatable = false)
-    private LocalDateTime fechaCreacion;
-
-    protected Usuario() {
-    }
-
-    public Usuario(String id, String correo, String passwordHash, RolUsuario rol) {
-        this.id = id;
-        this.correo = correo;
-        this.passwordHash = passwordHash;
-        this.rol = rol;
-    }
 
     @Column(name = "nombres", length = 30, nullable = false)
     private String nombre;
@@ -69,17 +50,22 @@ public class Usuario {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "rol", nullable = false)
-    private Rol rol;
-    
+    private RolUsuario rol;
+
+    @Column(name = "version_sesion", nullable = false)
+    private long versionSesion;
+
+    @Column(name = "fecha_creacion", insertable = false, updatable = false)
+    private LocalDateTime fechaCreacion;
+
     @OneToOne(mappedBy = "usuario", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Cliente cliente;
 
-    public long getVersionSesion() {
-        return versionSesion;
-    }
-
-    public LocalDateTime getFechaCreacion() {
-        return fechaCreacion;
+    // Constructor de conveniencia (por si otras clases lo usan)
+    public Usuario(String id, String correo, String passwordHash, RolUsuario rol) {
+        this.id = id;
+        this.correo = correo;
+        this.passwordHash = passwordHash;
+        this.rol = rol;
     }
 }
-

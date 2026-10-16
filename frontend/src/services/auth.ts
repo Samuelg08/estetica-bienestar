@@ -3,12 +3,34 @@ import type { AuthResponse, RegistroRequest, RegistroResponse, UsuarioAutenticad
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
 const AUTH_URL = `${API_BASE}/auth`;
 
+// El backend responde con "mensaje" (GlobalExceptionHandler) o con "message" (SecurityConfig),
+// así que se aceptan las dos claves.
 function mensajeDeError(payload: unknown, status: number): string {
-    if (typeof payload === 'object' && payload !== null && 'message' in payload) {
-        const message = payload.message;
-        if (typeof message === 'string') return message;
+    if (typeof payload === 'object' && payload !== null) {
+        const datos = payload as Record<string, unknown>;
+        for (const clave of ['mensaje', 'message']) {
+            const valor = datos[clave];
+            if (typeof valor === 'string' && valor.trim()) return valor;
+        }
     }
     return `No fue posible completar la solicitud (${status}).`;
+}
+
+export async function restablecerPassword(token: string, nuevaContrasena: string): Promise<string> {
+    const response = await fetch(`${API_BASE}/v1/auth/recuperacion-password/restablecer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, nuevaContrasena })
+    });
+    const payload: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) throw new Error(mensajeDeError(payload, response.status));
+
+    if (typeof payload === 'object' && payload !== null) {
+        const mensaje = (payload as Record<string, unknown>).mensaje;
+        if (typeof mensaje === 'string' && mensaje.trim()) return mensaje;
+    }
+    return 'Tu contraseña ha sido restablecida exitosamente.';
 }
 
 export async function iniciarSesion(correo: string, contrasena: string): Promise<AuthResponse> {
@@ -35,6 +57,23 @@ export async function registrarUsuario(registro: RegistroRequest): Promise<Regis
     if (!response.ok) throw new Error(mensajeDeError(payload, response.status));
     if (!esRegistroResponse(payload)) throw new Error('El servidor devolvió una respuesta de registro inválida.');
     return payload;
+}
+
+export async function solicitarRecuperacion(correo: string): Promise<string> {
+   const response = await fetch(`${API_BASE}/v1/auth/recuperacion-password/solicitar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ correo })
+    });
+    const payload: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) throw new Error(mensajeDeError(payload, response.status));
+
+    if (typeof payload === 'object' && payload !== null) {
+        const mensaje = (payload as Record<string, unknown>).mensaje;
+        if (typeof mensaje === 'string' && mensaje.trim()) return mensaje;
+    }
+    return 'Si el correo está registrado, recibirás un enlace de recuperación.';
 }
 
 export async function consultarSesion(accessToken: string): Promise<UsuarioAutenticado> {

@@ -32,12 +32,16 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
-                        .requestMatchers("/api/services/**").hasRole("PROVEEDOR")
-                        .requestMatchers("/api/**").authenticated()
-                        .anyRequest().permitAll()
-                )
+        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+        .requestMatchers(HttpMethod.POST,
+                "/api/auth/register",
+                "/api/auth/login",
+                "/api/v1/auth/recuperacion-password/solicitar",
+                "/api/v1/auth/recuperacion-password/restablecer").permitAll()
+        .requestMatchers("/api/services/**").hasRole("PROVEEDOR")
+        .requestMatchers("/api/**").authenticated()
+        .anyRequest().permitAll()
+)
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                 )

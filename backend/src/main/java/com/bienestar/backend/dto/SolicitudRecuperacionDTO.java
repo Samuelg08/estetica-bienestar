@@ -8,5 +8,5 @@ import lombok.Data;
 public class SolicitudRecuperacionDTO {
     @NotBlank(message = "El correo electrónico es obligatorio")
     @Email(message = "El formato del correo electrónico no es válido") 
-    private String correoElectronico;
+    private String correo;
 }

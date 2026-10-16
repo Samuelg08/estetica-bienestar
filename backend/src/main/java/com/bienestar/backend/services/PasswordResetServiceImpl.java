@@ -37,7 +37,7 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
     @Override
     public void procesarSolicitudRecuperacion(SolicitudRecuperacionDTO dto) {
         // El registro guarda el correo en minúsculas, así que se normaliza igual aquí
-        String correo = dto.getCorreoElectronico().trim().toLowerCase(Locale.ROOT);
+        String correo = dto.getCorreo().trim().toLowerCase(Locale.ROOT);
         Optional<Usuario> usuarioOpt = usuarioRepository.findByCorreo(correo);
 
         if (usuarioOpt.isPresent()) {
@@ -62,9 +62,14 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
     @Transactional
     public void restablecerPassword(RestablecerPasswordDTO dto) {
         String usuarioId = extraerUsuarioIdDeToken(dto.getToken());
+        
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Token o usuario inválido"));
+
+        if (passwordEncoder.matches(dto.getNuevaContrasena(), usuario.getPasswordHash())) {
+        throw new IllegalArgumentException("La nueva contraseña debe ser diferente a la actual.");
+    }
 
         try {
             Claims claims = jwtUtil.validarYObtenerClaims(dto.getToken(), usuario.getPasswordHash());

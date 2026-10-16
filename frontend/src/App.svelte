@@ -54,6 +54,9 @@
       </div>
       {#if sesion}
         <div class="flex flex-wrap items-center justify-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 bg-white text-[#0B1528] border border-[#E6DED8] rounded-full">
+            {sesion.usuario.rol === 'CLIENTE' ? 'Cliente' : 'Proveedor'}
+          </span>
           {#if sesion.usuario.rol === 'PROVEEDOR'}
             <button type="button" onclick={() => (vista = 'perfil')} class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border ${vista === 'perfil' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}>Perfil</button>
             <button type="button" onclick={() => (vista = 'catalogo')} class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border ${vista === 'catalogo' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}>Catálogo</button>
@@ -64,7 +67,14 @@
           <button type="button" onclick={cerrarSesionActual} disabled={cerrandoSesion} class="text-sm font-semibold text-[#0B1528] ml-2">{cerrandoSesion ? 'Cerrando…' : 'Cerrar sesión'}</button>
         </div>
       {:else}
-        <nav class="flex gap-2"><button type="button" onclick={() => (vista = 'login')} class="text-[11px] font-bold uppercase px-3 py-2 rounded-full border bg-[#0B1528] text-white">Iniciar sesión</button></nav>
+        <nav class="flex items-center gap-2" aria-label="Acceso a la cuenta">
+          <button type="button" onclick={() => (vista = 'login')} aria-current={vista === 'login' ? 'page' : undefined} class={`text-[11px] font-bold uppercase tracking-wider px-3 py-2 rounded-full border ${vista === 'login' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}>
+            Iniciar sesión
+          </button>
+          <button type="button" onclick={() => (vista = 'registro')} aria-current={vista === 'registro' ? 'page' : undefined} class={`text-[11px] font-bold uppercase tracking-wider px-3 py-2 rounded-full border ${vista === 'registro' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}>
+            Crear cuenta
+          </button>
+        </nav>
       {/if}
     </div>
   </header>
@@ -72,6 +82,17 @@
     {#if cargandoSesion}<p class="text-sm text-[#657082]">Verificando sesión…</p>
     {:else if sesion}
       <div class="w-full py-4">
+        <section class="max-w-xl mx-auto w-full px-4 mb-8">
+          <div class="bg-white border border-[#D8CCC3] rounded-3xl shadow-[0_4px_25px_-4px_rgba(11,21,40,0.08)] p-7 sm:p-9">
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#B8785E]">Sesión activa</span>
+            <h1 class="font-editorial text-3xl font-extrabold text-[#0B1528] tracking-tight mt-2">
+              Hola, {sesion.usuario.correo}
+            </h1>
+            <p class="text-[#657082] text-sm mt-2 leading-relaxed">
+              Iniciaste sesión como {sesion.usuario.rol === 'CLIENTE' ? 'cliente' : 'proveedor'}. Tu cuenta accede a las funciones correspondientes a este perfil.
+            </p>
+          </div>
+        </section>
         {#if sesion.usuario.rol === 'PROVEEDOR'}
           {#if vista === 'perfil'}<ProviderProfileForm accessToken={sesion.accessToken} providerId={sesion.usuario.id} />{:else}<ServiceForm accessToken={sesion.accessToken} />{/if}
         {:else}

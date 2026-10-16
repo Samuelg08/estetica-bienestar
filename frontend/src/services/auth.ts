@@ -16,6 +16,23 @@ function mensajeDeError(payload: unknown, status: number): string {
     return `No fue posible completar la solicitud (${status}).`;
 }
 
+export async function restablecerPassword(token: string, nuevaContrasena: string): Promise<string> {
+    const response = await fetch(`${API_BASE}/v1/auth/recuperacion-password/restablecer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, nuevaContrasena })
+    });
+    const payload: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) throw new Error(mensajeDeError(payload, response.status));
+
+    if (typeof payload === 'object' && payload !== null) {
+        const mensaje = (payload as Record<string, unknown>).mensaje;
+        if (typeof mensaje === 'string' && mensaje.trim()) return mensaje;
+    }
+    return 'Tu contraseña ha sido restablecida exitosamente.';
+}
+
 export async function iniciarSesion(correo: string, contrasena: string): Promise<AuthResponse> {
     const response = await fetch(`${AUTH_URL}/login`, {
         method: 'POST',

@@ -62,9 +62,14 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
     @Transactional
     public void restablecerPassword(RestablecerPasswordDTO dto) {
         String usuarioId = extraerUsuarioIdDeToken(dto.getToken());
+        
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Token o usuario inválido"));
+
+        if (passwordEncoder.matches(dto.getNuevaContrasena(), usuario.getPasswordHash())) {
+        throw new IllegalArgumentException("La nueva contraseña debe ser diferente a la actual.");
+    }
 
         try {
             Claims claims = jwtUtil.validarYObtenerClaims(dto.getToken(), usuario.getPasswordHash());

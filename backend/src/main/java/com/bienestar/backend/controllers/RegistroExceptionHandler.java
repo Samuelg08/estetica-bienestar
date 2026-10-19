@@ -3,6 +3,7 @@ package com.bienestar.backend.controllers;
 import com.bienestar.backend.exceptions.CredencialesInvalidasException;
 import com.bienestar.backend.exceptions.ErrorResponseDTO;
 import com.bienestar.backend.exceptions.PerfilProveedorAjenoException;
+import com.bienestar.backend.exceptions.ServicioAjenoException;
 import com.bienestar.backend.exceptions.ZonasAtencionInvalidasException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
@@ -123,6 +124,16 @@ public class RegistroExceptionHandler {
 
     @ExceptionHandler(PerfilProveedorAjenoException.class)
     public ResponseEntity<ErrorResponseDTO> manejarPerfilAjeno(PerfilProveedorAjenoException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.FORBIDDEN.value(),
+                        HttpStatus.FORBIDDEN.getReasonPhrase(),
+                        exception.getMessage()
+                ));
+    }
+
+    @ExceptionHandler(ServicioAjenoException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarServicioAjeno(ServicioAjenoException exception) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponseDTO.of(
                         HttpStatus.FORBIDDEN.value(),

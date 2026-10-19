@@ -62,5 +62,4 @@ class BackendApplicationTests {
         assertNotNull(response.getBody().errors());
         assertNotNull(response.getBody().timestamp());
     }
-
 }

@@ -12,7 +12,7 @@ public interface ServicioRepository extends JpaRepository<Servicio, String> {
 
     @Query("""
             SELECT servicio FROM Servicio servicio
-            WHERE servicio.estado = 'ACTIVO'
+            WHERE servicio.estado IN ('ACTIVO', 'A')
               AND (:nombre IS NULL OR LOWER(servicio.nombre) LIKE LOWER(CONCAT('%', :nombre, '%')))
               AND (:categoria IS NULL OR servicio.categoria = :categoria)
             ORDER BY servicio.nombre

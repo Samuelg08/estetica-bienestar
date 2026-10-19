@@ -28,8 +28,14 @@ public class ClientServiceImpl implements IClientService {
     public ClientProfileResponseDTO consultarPerfil(String usuarioId) {
         Usuario usuario = obtenerCliente(usuarioId);
         return clienteRepository.findById(usuarioId)
-                .map(cliente -> aRespuesta(usuario.getCorreo(), cliente))
-                .orElseGet(() -> new ClientProfileResponseDTO(usuario.getCorreo(), null, null, null, null));
+                .map(cliente -> aRespuesta(usuario, cliente))
+                .orElseGet(() -> new ClientProfileResponseDTO(
+                        usuario.getCorreo(),
+                        nombreCompletoUsuario(usuario),
+                        usuario.getTelefono(),
+                        null,
+                        null
+                ));
     }
 
     @Override
@@ -43,7 +49,7 @@ public class ClientServiceImpl implements IClientService {
                 request.direccionAtencion().trim(),
                 request.barrioComuna().trim()
         );
-        return aRespuesta(usuario.getCorreo(), clienteRepository.save(cliente));
+        return aRespuesta(usuario, clienteRepository.save(cliente));
     }
 
     private Usuario obtenerCliente(String usuarioId) {
@@ -52,13 +58,20 @@ public class ClientServiceImpl implements IClientService {
                 .orElseThrow(() -> new EntityNotFoundException("No existe un cliente asociado a la sesión"));
     }
 
-    private ClientProfileResponseDTO aRespuesta(String correo, Cliente cliente) {
+    private ClientProfileResponseDTO aRespuesta(Usuario usuario, Cliente cliente) {
         return new ClientProfileResponseDTO(
-                correo,
-                cliente.getNombreCompleto(),
-                cliente.getTelefono(),
+                usuario.getCorreo(),
+                cliente.getNombreCompleto() != null ? cliente.getNombreCompleto() : nombreCompletoUsuario(usuario),
+                cliente.getTelefono() != null ? cliente.getTelefono() : usuario.getTelefono(),
                 cliente.getDireccionAtencion(),
                 cliente.getBarrioComuna()
         );
+    }
+
+    private static String nombreCompletoUsuario(Usuario usuario) {
+        String n = usuario.getNombre() != null ? usuario.getNombre().trim() : "";
+        String a = usuario.getApellido() != null ? usuario.getApellido().trim() : "";
+        String combinado = (n + " " + a).trim();
+        return combinado.isEmpty() ? null : combinado;
     }
 }

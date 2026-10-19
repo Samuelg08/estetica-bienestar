@@ -58,7 +58,7 @@ public class ExploracionServiceImpl implements IExploracionService {
     @Transactional(readOnly = true)
     public DetalleServicioPublicoDTO obtenerDetalleServicio(String servicioId) {
         Servicio servicio = servicioRepository.findById(servicioId)
-                .filter(s -> "ACTIVO".equalsIgnoreCase(s.getEstado()))
+                .filter(s -> "ACTIVO".equalsIgnoreCase(s.getEstado()) || "A".equalsIgnoreCase(s.getEstado()))
                 .orElseThrow(() -> new IllegalArgumentException("El servicio solicitado no existe o no está activo."));
         Proveedor proveedor = proveedorRepository.findById(servicio.getProveedorId())
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró la información del proveedor."));
@@ -66,8 +66,29 @@ public class ExploracionServiceImpl implements IExploracionService {
         PerfilProveedor perfil = perfilProveedorRepository.findById(proveedor.getUsuarioId()).orElse(null);
         List<String> zonas = perfil == null ? List.of() : perfil.getZonasAtencion().stream()
                 .map(ZonaAtencion::getNombre).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        if (zonas.isEmpty() && proveedor.getZonaAtencion() != null && !proveedor.getZonaAtencion().isBlank()) {
+            zonas = List.of(proveedor.getZonaAtencion());
+        }
+        String descripcionProf = perfil != null && perfil.getDescripcionProfesional() != null
+                ? perfil.getDescripcionProfesional()
+                : proveedor.getDescripcionPerfil();
 
-        return new DetalleServicioPublicoDTO(servicio.getId(), servicio.getNombre(), servicio.getCategoria(), servicio.getDescripcion(), servicio.getDuracionMinutos(), servicio.getPrecio(), proveedor.getUsuarioId(), proveedor.getNombreCompleto(), proveedor.getTituloProfesional(), proveedor.getAniosExperiencia(), proveedor.getTelefono(), perfil != null ? perfil.getDescripcionProfesional() : null, perfil != null ? perfil.getEspecialidades() : null, zonas);
+        return new DetalleServicioPublicoDTO(
+                servicio.getId(),
+                servicio.getNombre(),
+                servicio.getCategoria(),
+                servicio.getDescripcion(),
+                servicio.getDuracionMinutos(),
+                servicio.getPrecio(),
+                proveedor.getUsuarioId(),
+                proveedor.getNombreCompleto(),
+                proveedor.getTituloProfesional(),
+                proveedor.getAniosExperiencia(),
+                proveedor.getTelefono(),
+                descripcionProf,
+                perfil != null ? perfil.getEspecialidades() : null,
+                zonas
+        );
     }
 
     private String normalizar(String valor) { return valor == null || valor.isBlank() ? null : valor.trim(); }

@@ -43,7 +43,10 @@ public class PerfilProveedorServiceImpl implements IPerfilProveedorService {
     public PerfilProveedorResponseDTO consultar(String proveedorId) {
         Proveedor proveedor = buscarProveedor(proveedorId);
         PerfilProveedor perfil = perfilRepository.findById(proveedorId)
-                .orElse(PerfilProveedor.builder().proveedorId(proveedorId).build());
+                .orElse(PerfilProveedor.builder()
+                        .proveedorId(proveedorId)
+                        .descripcionProfesional(proveedor.getDescripcionPerfil())
+                        .build());
         List<ZonaAtencion> zonas = perfil.getZonasAtencion().stream().toList();
         return respuesta(proveedor, perfil, zonas);
     }
@@ -53,6 +56,7 @@ public class PerfilProveedorServiceImpl implements IPerfilProveedorService {
     public PerfilProveedorResponseDTO actualizar(String proveedorId, PerfilProveedorRequestDTO request) {
         Proveedor proveedor = buscarProveedor(proveedorId);
         proveedor.actualizarDatosProfesionales(request.getTituloProfesional().trim(), request.getAniosExperiencia());
+        proveedor.setDescripcionPerfil(limpiar(request.getDescripcionProfesional()));
 
         PerfilProveedor perfil = perfilRepository.findById(proveedorId)
                 .orElse(PerfilProveedor.builder().proveedorId(proveedorId).build());

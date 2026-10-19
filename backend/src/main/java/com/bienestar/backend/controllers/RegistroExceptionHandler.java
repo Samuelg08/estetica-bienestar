@@ -8,6 +8,8 @@ import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoEx
 import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -20,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class RegistroExceptionHandler {
 
     @ExceptionHandler(CredencialesInvalidasException.class)

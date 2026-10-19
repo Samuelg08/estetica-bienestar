@@ -3,9 +3,6 @@ package com.bienestar.backend.entities;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 
-/**
- * La base de datos guarda el rol como ENUM('C','P'); en Java se usa RolUsuario.
- */
 @Converter
 public class RolUsuarioConverter implements AttributeConverter<RolUsuario, String> {
 
@@ -26,8 +23,8 @@ public class RolUsuarioConverter implements AttributeConverter<RolUsuario, Strin
             return null;
         }
         return switch (codigo) {
-            case "C" -> RolUsuario.CLIENTE;
-            case "P" -> RolUsuario.PROVEEDOR;
+            case "C", "CLIENTE" -> RolUsuario.CLIENTE;
+            case "P", "PROVEEDOR" -> RolUsuario.PROVEEDOR;
             default -> throw new IllegalArgumentException("Rol desconocido en la base de datos: " + codigo);
         };
     }

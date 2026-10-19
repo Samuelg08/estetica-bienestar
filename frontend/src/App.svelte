@@ -1,11 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-
   import SolicitarRecuperacion from './lib/SolicitarRecuperacion.svelte';
   import RestablecerPassword from './lib/RestablecerPassword.svelte';
   import LoginForm from './views/LoginForm.svelte';
   import RegistrationForm from './views/RegistrationForm.svelte';
+  import ProviderProfileForm from './views/ProviderProfileForm.svelte';
   import ServiceForm from './views/ServiceForm.svelte';
+  import ClientProfileView from './views/ClientProfileView.svelte';
+  import ExploracionCatalogo from './views/ExploracionCatalogo.svelte';
+  import ServiceDetailView from './views/ServiceDetailView.svelte';
   import { cerrarSesion, consultarSesion } from './services/auth';
   import type { AuthResponse, SesionActiva } from './types/auth';
 
@@ -13,11 +16,12 @@
 
   let sesion = $state<SesionActiva | null>(null);
   let cargandoSesion = $state(true);
+  let cerrandoSesion = $state(false);
   let mensajeError = $state<string | null>(null);
-  let vista = $state<'login' | 'registro'>('login');
+  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo'>('login');
+  let vistaCliente = $state<'perfil' | 'catalogo' | 'detalle'>('perfil');
+  let servicioSeleccionadoId = $state<string | null>(null);
 
-  // Las pantallas de recuperación (HU-03) se resuelven por la ruta con hash (#/...).
-  // Se lee window.location.hash directamente, sin depender de svelte-spa-router.
   function rutaActual(): string {
     const hash = window.location.hash.replace(/^#/, '');
     return hash.split('?')[0] || '/';
@@ -47,7 +51,7 @@
     try {
       sessionStorage.setItem(TOKEN_KEY, token);
     } catch {
-      // Sin almacenamiento disponible: la sesión dura hasta recargar la página.
+      return;
     }
   }
 
@@ -55,7 +59,7 @@
     try {
       sessionStorage.removeItem(TOKEN_KEY);
     } catch {
-      // Nada que borrar si el almacenamiento no está disponible.
+      return;
     }
   }
 
@@ -65,8 +69,12 @@
       try {
         const usuario = await consultarSesion(token);
         sesion = { accessToken: token, usuario };
+        if (usuario.rol === 'PROVEEDOR') {
+          vista = 'perfil';
+        } else {
+          vistaCliente = 'perfil';
+        }
       } catch {
-        // Token vencido o revocado: se descarta y se muestra el login.
         borrarToken();
       }
     }
@@ -80,11 +88,17 @@
       accessToken: auth.accessToken,
       usuario: { id: auth.id, correo: auth.correo, rol: auth.rol }
     };
+    if (auth.rol === 'PROVEEDOR') {
+      vista = 'perfil';
+    } else {
+      vistaCliente = 'perfil';
+    }
   }
 
   async function salir(): Promise<void> {
-    if (!sesion) return;
+    if (!sesion || cerrandoSesion) return;
     const { accessToken } = sesion;
+    cerrandoSesion = true;
     mensajeError = null;
 
     try {
@@ -92,33 +106,21 @@
     } catch (error) {
       const detalle = error instanceof Error ? error.message : 'No se pudo conectar con el servidor.';
       mensajeError = `Cerramos tu sesión en este dispositivo, pero el servidor no confirmó el cierre: ${detalle}`;
+    } finally {
+      cerrandoSesion = false;
     }
 
     borrarToken();
     sesion = null;
     vista = 'login';
+    vistaCliente = 'perfil';
+    servicioSeleccionadoId = null;
   }
 </script>
 
 <div class="min-h-screen bg-[#FAF8F5] text-[#151C28] flex flex-col justify-between">
-  <!-- Barra de aviso top -->
-  <div class="bg-[#0B1528] text-[#FAF8F5] text-xs font-medium py-2 px-4 border-b border-[#060D1A]">
-    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
-      <div class="flex items-center gap-2">
-        <span class="inline-block w-2 h-2 rounded-full bg-[#B8785E] animate-pulse"></span>
-        <span class="text-[11px] sm:text-xs tracking-wide">
-          Cobertura activa en <strong>Santiago de Cali</strong>: Zonas Sur, Norte, Oeste y Tequendama
-        </span>
-      </div>
-      <span class="text-[11px] text-[#E6DED8]/90 font-medium hidden sm:inline">
-        Protocolos de Bioseguridad Certificados • Especialistas Verificados
-      </span>
-    </div>
-  </div>
-
-  <!-- Encabezado principal AURA -->
   <header class="bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#D8CCC3] sticky top-0 z-30">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 min-h-20 py-3 flex flex-col sm:flex-row items-center justify-between gap-4">
       <a href="#/" class="flex items-center gap-3 no-underline">
         <div class="w-10 h-10 rounded-full bg-[#0B1528] flex items-center justify-center text-[#DF9E7B] shadow-sm">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -131,28 +133,80 @@
         </div>
       </a>
 
-      <div class="flex items-center gap-2">
-        {#if sesion}
+      {#if sesion}
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 bg-white text-[#0B1528] border border-[#E6DED8] rounded-full">
+            {sesion.usuario.rol === 'CLIENTE' ? 'Cliente' : 'Proveedor'}
+          </span>
+          {#if sesion.usuario.rol === 'PROVEEDOR'}
+            <button
+              type="button"
+              onclick={() => (vista = 'perfil')}
+              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vista === 'perfil' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+            >
+              Perfil
+            </button>
+            <button
+              type="button"
+              onclick={() => (vista = 'catalogo')}
+              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vista === 'catalogo' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+            >
+              Catálogo
+            </button>
+          {:else}
+            <button
+              type="button"
+              onclick={() => (vistaCliente = 'perfil')}
+              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vistaCliente === 'perfil' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+            >
+              Mi Perfil
+            </button>
+            <button
+              type="button"
+              onclick={() => { vistaCliente = 'catalogo'; servicioSeleccionadoId = null; }}
+              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vistaCliente === 'catalogo' || vistaCliente === 'detalle' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+            >
+              Explorar Servicios
+            </button>
+          {/if}
           <button
             type="button"
             onclick={salir}
-            class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 bg-[#0B1528] text-[#FAF8F5] hover:bg-[#182A4A] rounded-full transition-colors cursor-pointer"
+            disabled={cerrandoSesion}
+            class="text-[11px] font-bold uppercase tracking-wider px-3 py-2 bg-[#0B1528] text-[#FAF8F5] hover:bg-[#182A4A] rounded-full transition-colors cursor-pointer disabled:opacity-60"
           >
-            Cerrar sesión
+            {cerrandoSesion ? 'Cerrando…' : 'Cerrar sesión'}
           </button>
-        {:else}
+        </div>
+      {:else}
+        <nav class="flex flex-wrap items-center gap-2" aria-label="Acceso a la cuenta">
+          <button
+            type="button"
+            onclick={() => { window.location.hash = '#/'; vista = 'login'; }}
+            aria-current={!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login' ? 'page' : undefined}
+            class={`text-[11px] font-bold uppercase tracking-wider px-3 py-2 rounded-full border cursor-pointer ${!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+          >
+            Iniciar sesión
+          </button>
+          <button
+            type="button"
+            onclick={() => { window.location.hash = '#/'; vista = 'registro'; }}
+            aria-current={!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro' ? 'page' : undefined}
+            class={`text-[11px] font-bold uppercase tracking-wider px-3 py-2 rounded-full border cursor-pointer ${!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+          >
+            Crear cuenta
+          </button>
           <a
             href="#/solicitar-recuperacion"
-            class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 bg-[#F3EFEB] text-[#0B1528] hover:bg-[#E6DED8] border border-[#E6DED8] rounded-full transition-colors no-underline"
+            class="text-[11px] font-bold uppercase tracking-wider px-3 py-2 bg-[#F3EFEB] text-[#0B1528] hover:bg-[#E6DED8] border border-[#E6DED8] rounded-full transition-colors no-underline"
           >
             HU-03 • Recuperación
           </a>
-        {/if}
-      </div>
+        </nav>
+      {/if}
     </div>
   </header>
 
-  <!-- Contenido principal -->
   <main class="flex-1 flex items-center justify-center py-8">
     {#if enSolicitudRecuperacion}
       <div class="w-full px-4">
@@ -182,8 +236,31 @@
             {/if}
           </div>
         </section>
+
         {#if sesion.usuario.rol === 'PROVEEDOR'}
-          <ServiceForm accessToken={sesion.accessToken} />
+          {#if vista === 'perfil'}
+            <ProviderProfileForm accessToken={sesion.accessToken} providerId={sesion.usuario.id} />
+          {:else}
+            <ServiceForm accessToken={sesion.accessToken} />
+          {/if}
+        {:else}
+          {#if vistaCliente === 'perfil'}
+            <ClientProfileView accessToken={sesion.accessToken} />
+          {:else if vistaCliente === 'catalogo'}
+            <ExploracionCatalogo
+              accessToken={sesion.accessToken}
+              onSeleccionarServicio={(id) => {
+                servicioSeleccionadoId = id;
+                vistaCliente = 'detalle';
+              }}
+            />
+          {:else if vistaCliente === 'detalle' && servicioSeleccionadoId}
+            <ServiceDetailView
+              servicioId={servicioSeleccionadoId}
+              accessToken={sesion.accessToken}
+              onVolver={() => (vistaCliente = 'catalogo')}
+            />
+          {/if}
         {/if}
       </div>
     {:else}
@@ -220,9 +297,4 @@
       </div>
     {/if}
   </main>
-
-  <!-- Pie de página -->
-  <footer class="text-center py-5 text-xs text-[#657082] border-t border-[#E6DED8]">
-    AURA Cali • Sistema Especializado en Estética y Bienestar a Domicilio
-  </footer>
 </div>

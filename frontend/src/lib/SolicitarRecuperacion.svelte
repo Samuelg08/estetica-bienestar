@@ -1,32 +1,25 @@
 <script lang="ts">
-  let correo = '';
-  let mensaje = '';
-  let error = '';
-  let cargando = false;
+  import { solicitarRecuperacion } from '../services/auth';
 
-  const API_URL = 'http://localhost:8080/api/v1/auth/recuperacion-password/solicitar';
+  let correo = $state('');
+  let mensaje = $state('');
+  let error = $state('');
+  let cargando = $state(false);
 
-  async function handleSolicitar() {
+  async function handleSolicitar(event: SubmitEvent) {
+    event.preventDefault();
     mensaje = '';
     error = '';
     cargando = true;
 
     try {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ correo })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        mensaje = data.mensaje || 'Si el correo está registrado, recibirás un enlace de recuperación.';
-      } else {
-        error = data.mensaje || 'Ocurrió un error al procesar la solicitud.';
-      }
+      mensaje = await solicitarRecuperacion(correo.trim());
     } catch (err) {
-      error = 'No se pudo conectar con el servidor backend.';
+      if (err instanceof TypeError) {
+        error = 'No se pudo conectar con el servidor backend.';
+      } else {
+        error = err instanceof Error ? err.message : 'Ocurrió un error al procesar la solicitud.';
+      }
     } finally {
       cargando = false;
     }
@@ -44,14 +37,14 @@
     <p class="text-xs text-[#657082] mt-1">Ingresa tu correo registrado para enviarte las instrucciones de acceso.</p>
   </div>
 
-  <form on:submit|preventDefault={handleSolicitar} class="space-y-4">
+  <form onsubmit={handleSolicitar} class="space-y-4">
     <div>
       <label for="correo" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-1">
         Correo Electrónico
       </label>
-      <input 
+      <input
         id="correo"
-        type="correo" 
+        type="email"
         bind:value={correo}
         placeholder="ejemplo@correo.com"
         required
@@ -60,21 +53,21 @@
     </div>
 
     {#if mensaje}
-      <div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl">
+      <div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl" role="status">
         {mensaje}
       </div>
     {/if}
 
     {#if error}
-      <div class="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
+      <div class="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl" role="alert">
         {error}
       </div>
     {/if}
 
-    <button 
-      type="submit" 
+    <button
+      type="submit"
       disabled={cargando}
-      class="w-full py-2.5 px-4 bg-[#0B1528] hover:bg-[#15243f] text-[#FAF8F5] text-xs font-bold tracking-wider uppercase rounded-xl transition-colors disabled:opacity-50 shadow-sm"
+      class="w-full py-2.5 px-4 bg-[#0B1528] hover:bg-[#15243f] text-[#FAF8F5] text-xs font-bold tracking-wider uppercase rounded-xl transition-colors disabled:opacity-50 shadow-sm cursor-pointer"
     >
       {cargando ? 'Enviando...' : 'Enviar Enlace de Recuperación'}
     </button>

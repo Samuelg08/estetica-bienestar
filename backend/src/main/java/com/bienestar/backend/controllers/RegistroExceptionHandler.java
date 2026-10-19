@@ -2,10 +2,14 @@ package com.bienestar.backend.controllers;
 
 import com.bienestar.backend.exceptions.CredencialesInvalidasException;
 import com.bienestar.backend.exceptions.ErrorResponseDTO;
+import com.bienestar.backend.exceptions.PerfilProveedorAjenoException;
+import com.bienestar.backend.exceptions.ZonasAtencionInvalidasException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -18,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class RegistroExceptionHandler {
 
     @ExceptionHandler(CredencialesInvalidasException.class)
@@ -102,6 +107,26 @@ public class RegistroExceptionHandler {
                 .body(ErrorResponseDTO.of(
                         HttpStatus.NOT_FOUND.value(),
                         HttpStatus.NOT_FOUND.getReasonPhrase(),
+                        exception.getMessage()
+                ));
+    }
+
+    @ExceptionHandler(ZonasAtencionInvalidasException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarZonasInvalidas(ZonasAtencionInvalidasException exception) {
+        return ResponseEntity.badRequest()
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.BAD_REQUEST.value(),
+                        HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                        exception.getMessage()
+                ));
+    }
+
+    @ExceptionHandler(PerfilProveedorAjenoException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarPerfilAjeno(PerfilProveedorAjenoException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.FORBIDDEN.value(),
+                        HttpStatus.FORBIDDEN.getReasonPhrase(),
                         exception.getMessage()
                 ));
     }

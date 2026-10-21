@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "AURA / Bienestar en Casa - Pruebas funcionales API",
-    "description": "Pruebas funcionales iniciales del backend (Spring Boot). Ejecutar con Collection Runner en orden. Cada request documenta el resultado esperado en sus tests.",
+    "description": "Pruebas funcionales del backend (Spring Boot) para las historias de usuario HU-01 a HU-10. Ejecutar con Collection Runner en orden secuencial.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -26,9 +26,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 201', () => pm.response.to.have.status(201));",
-                  "const j = pm.response.json();",
-                  "pm.test('Devuelve id, correo y rol CLIENTE', () => { pm.expect(j.id).to.be.a('string'); pm.expect(j.rol).to.eql('CLIENTE'); });",
-                  "pm.test('Correo normalizado en minúsculas', () => pm.expect(j.correo).to.eql(pm.collectionVariables.get('runId') ? 'cliente.'+pm.collectionVariables.get('runId')+'@test.com' : j.correo));"
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve id, correo y rol CLIENTE', () => { pm.expect(body.id).to.be.a('string'); pm.expect(body.rol).to.eql('CLIENTE'); });",
+                  "pm.test('Correo normalizado en minúsculas', () => pm.expect(body.correo).to.eql(pm.collectionVariables.get('runId') ? 'cliente.' + pm.collectionVariables.get('runId') + '@test.com' : body.correo));"
                 ]
               }
             }
@@ -102,7 +102,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"correo\": \"proveedor.{{runId}}@test.com\",\n  \"contrasena\": \"Clave1234\",\n  \"rol\": \"PROVEEDOR\",\n  \"nombreCompleto\": \"Laura Gómez\",\n  \"tituloProfesional\": \"Masajista terapéutica\",\n  \"aniosExperiencia\": 5,\n  \"telefono\": \"3001234567\"\n}",
+              "raw": "{\n  \"correo\": \"proveedor.{{runId}}@test.com\",\n  \"contrasena\": \"Clave1234\",\n  \"rol\": \"PROVEEDOR\",\n  \"nombreCompleto\": \"Laura Gómez\",\n  \"tituloProfesional\": \"Especialista en estética corporal\",\n  \"aniosExperiencia\": 5,\n  \"telefono\": \"3001234567\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -217,8 +217,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 400', () => pm.response.to.have.status(400));",
-                  "const e = pm.response.json().errors;",
-                  "pm.test('Reporta campos del proveedor', () => { pm.expect(e).to.have.property('nombreCompleto'); pm.expect(e).to.have.property('tituloProfesional'); pm.expect(e).to.have.property('telefono'); });"
+                  "const errors = pm.response.json().errors;",
+                  "pm.test('Reporta campos del proveedor', () => { pm.expect(errors).to.have.property('nombreCompleto'); pm.expect(errors).to.have.property('tituloProfesional'); pm.expect(errors).to.have.property('telefono'); });"
                 ]
               }
             }
@@ -311,10 +311,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const j = pm.response.json();",
-                  "pm.test('Token Bearer', () => { pm.expect(j.accessToken).to.be.a('string').and.not.empty; pm.expect(j.tokenType).to.eql('Bearer'); pm.expect(j.expiresIn).to.eql(1800); });",
-                  "pm.collectionVariables.set('tokenCliente', j.accessToken);",
-                  "pm.collectionVariables.set('clienteId', j.id);"
+                  "const body = pm.response.json();",
+                  "pm.test('Token Bearer', () => { pm.expect(body.accessToken).to.be.a('string').and.not.empty; pm.expect(body.tokenType).to.eql('Bearer'); pm.expect(body.expiresIn).to.eql(1800); });",
+                  "pm.collectionVariables.set('tokenCliente', body.accessToken);",
+                  "pm.collectionVariables.set('clienteId', body.id);"
                 ]
               }
             }
@@ -361,10 +361,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const j = pm.response.json();",
-                  "pm.test('Rol PROVEEDOR', () => pm.expect(j.rol).to.eql('PROVEEDOR'));",
-                  "pm.collectionVariables.set('tokenProveedor', j.accessToken);",
-                  "pm.collectionVariables.set('proveedorId', j.id);"
+                  "const body = pm.response.json();",
+                  "pm.test('Rol PROVEEDOR', () => pm.expect(body.rol).to.eql('PROVEEDOR'));",
+                  "pm.collectionVariables.set('tokenProveedor', body.accessToken);",
+                  "pm.collectionVariables.set('proveedorId', body.id);"
                 ]
               }
             }
@@ -621,7 +621,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Datos guardados', () => { const j = pm.response.json(); pm.expect(j.nombreCompleto).to.eql('Ana Torres'); pm.expect(j.barrioComuna).to.eql('San Fernando'); });"
+                  "pm.test('Datos guardados', () => { const body = pm.response.json(); pm.expect(body.nombreCompleto).to.eql('Ana Torres'); pm.expect(body.barrioComuna).to.eql('San Fernando'); });"
                 ]
               }
             }
@@ -890,14 +890,61 @@
       "name": "3. Perfil de proveedor",
       "item": [
         {
-          "name": "PRO-01 Consultar perfil proveedor",
+          "name": "PRO-01 Consultar zonas de atención disponibles",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const zonas = pm.response.json();",
+                  "pm.test('Catálogo de zonas no vacío', () => { pm.expect(zonas).to.be.an('array').that.is.not.empty; });",
+                  "if (Array.isArray(zonas) && zonas.length > 0) {",
+                  "  pm.collectionVariables.set('zonaId1', zonas[0].id);",
+                  "  pm.collectionVariables.set('zonaId2', zonas.length > 1 ? zonas[1].id : zonas[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/providers/profile/zones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "providers",
+                "profile",
+                "zones"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PRO-02 Consultar perfil proveedor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Corresponde al proveedor autenticado', () => pm.expect(pm.response.json().proveedorId).to.eql(pm.collectionVariables.get('proveedorId')));"
                 ]
               }
             }
@@ -929,14 +976,20 @@
           }
         },
         {
-          "name": "PRO-02 Actualizar perfil proveedor OK",
+          "name": "PRO-03 Actualizar perfil proveedor OK",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Actualiza título, experiencia y zonas', () => {",
+                  "  pm.expect(body.tituloProfesional).to.eql('Especialista en estética corporal y relajación');",
+                  "  pm.expect(body.aniosExperiencia).to.eql(5);",
+                  "  pm.expect(body.zonasAtencion).to.be.an('array').that.is.not.empty;",
+                  "});"
                 ]
               }
             }
@@ -962,7 +1015,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"descripcionProfesional\": \"Especialista en masajes relajantes\",\n  \"experienciaAnios\": 5,\n  \"especialidades\": \"Masaje sueco, descontracturante\",\n  \"zonasAtencion\": [\n    \"San Fernando\",\n    \"Granada\"\n  ]\n}",
+              "raw": "{\n  \"tituloProfesional\": \"Especialista en estética corporal y relajación\",\n  \"aniosExperiencia\": 5,\n  \"descripcionProfesional\": \"Especialista en masajes relajantes y bienestar estético\",\n  \"especialidades\": \"Masaje sueco, piedras volcánicas, aromaterapia\",\n  \"zonasAtencionIds\": [\n    \"{{zonaId1}}\",\n    \"{{zonaId2}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -982,14 +1035,15 @@
           }
         },
         {
-          "name": "PRO-03 Experiencia negativa -> 400",
+          "name": "PRO-04 Experiencia negativa -> 400",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error en aniosExperiencia', () => pm.expect(pm.response.json().errors).to.have.property('aniosExperiencia'));"
                 ]
               }
             }
@@ -1015,7 +1069,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"experienciaAnios\": -1\n}",
+              "raw": "{\n  \"tituloProfesional\": \"Especialista en estética corporal\",\n  \"aniosExperiencia\": -1,\n  \"zonasAtencionIds\": [\n    \"{{zonaId1}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1035,7 +1089,7 @@
           }
         },
         {
-          "name": "PRO-04 Perfil proveedor con token de cliente -> 403",
+          "name": "PRO-05 Perfil proveedor con token de cliente -> 403",
           "event": [
             {
               "listen": "test",
@@ -1079,7 +1133,7 @@
       "name": "4. Servicios (proveedor)",
       "item": [
         {
-          "name": "SRV-01 Crear servicio OK",
+          "name": "SRV-01 Crear servicio OK (HU-06)",
           "event": [
             {
               "listen": "test",
@@ -1087,9 +1141,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 201', () => pm.response.to.have.status(201));",
-                  "const j = pm.response.json();",
-                  "pm.test('Servicio asociado al proveedor autenticado', () => { pm.expect(j.id).to.be.a('string'); pm.expect(j.proveedorId).to.eql(pm.collectionVariables.get('proveedorId')); pm.expect(j.estado).to.eql('ACTIVO'); });",
-                  "pm.collectionVariables.set('servicioId', j.id);"
+                  "const body = pm.response.json();",
+                  "pm.test('Servicio asociado al proveedor autenticado', () => { pm.expect(body.id).to.be.a('string'); pm.expect(body.proveedorId).to.eql(pm.collectionVariables.get('proveedorId')); pm.expect(body.estado).to.eql('ACTIVO'); });",
+                  "pm.collectionVariables.set('servicioId', body.id);"
                 ]
               }
             }
@@ -1134,7 +1188,7 @@
           }
         },
         {
-          "name": "SRV-02 Crear servicio inactivo (no debe ser visible)",
+          "name": "SRV-02 Crear servicio inactivo (no debe ser visible en catálogo)",
           "event": [
             {
               "listen": "test",
@@ -1167,7 +1221,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Servicio oculto\",\n  \"categoria\": \"Cuidado Facial\",\n  \"duracionMinutos\": 30,\n  \"precio\": 40000,\n  \"estado\": \"INACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Limpieza facial básica\",\n  \"categoria\": \"Cuidado Facial\",\n  \"duracionMinutos\": 30,\n  \"precio\": 40000,\n  \"estado\": \"INACTIVO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1220,7 +1274,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"X\",\n  \"categoria\": \"Peluquería\",\n  \"duracionMinutos\": 30,\n  \"precio\": 1000,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Corte básico\",\n  \"categoria\": \"Peluquería\",\n  \"duracionMinutos\": 30,\n  \"precio\": 1000,\n  \"estado\": \"ACTIVO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1248,8 +1302,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 400', () => pm.response.to.have.status(400));",
-                  "const e = pm.response.json().errors;",
-                  "pm.test('Errores en duracionMinutos y precio', () => { pm.expect(e).to.have.property('duracionMinutos'); pm.expect(e).to.have.property('precio'); });"
+                  "const errors = pm.response.json().errors;",
+                  "pm.test('Errores en duracionMinutos y precio', () => { pm.expect(errors).to.have.property('duracionMinutos'); pm.expect(errors).to.have.property('precio'); });"
                 ]
               }
             }
@@ -1274,7 +1328,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"X\",\n  \"categoria\": \"Depilación\",\n  \"duracionMinutos\": 0,\n  \"precio\": -5,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Depilación cera\",\n  \"categoria\": \"Depilación\",\n  \"duracionMinutos\": 0,\n  \"precio\": -5,\n  \"estado\": \"ACTIVO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1378,7 +1432,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"X\",\n  \"categoria\": \"Depilación\",\n  \"duracionMinutos\": 30,\n  \"precio\": 1000,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Depilación facial\",\n  \"categoria\": \"Depilación\",\n  \"duracionMinutos\": 30,\n  \"precio\": 25000,\n  \"estado\": \"ACTIVO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1430,7 +1484,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"X\",\n  \"categoria\": \"Depilación\",\n  \"duracionMinutos\": 30,\n  \"precio\": 1000,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Depilación facial\",\n  \"categoria\": \"Depilación\",\n  \"duracionMinutos\": 30,\n  \"precio\": 25000,\n  \"estado\": \"ACTIVO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1439,6 +1493,257 @@
             },
             "auth": {
               "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "SRV-08 Listar mis servicios como proveedor OK (HU-08)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const servicios = pm.response.json();",
+                  "pm.test('Incluye servicios activos e inactivos propios', () => {",
+                  "  const ids = servicios.map(s => s.id);",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get('servicioId'));",
+                  "  pm.expect(ids).to.include(pm.collectionVariables.get('servicioInactivoId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/services/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "services",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "SRV-09 Consultar servicio propio por ID OK (HU-07)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve el servicio solicitado', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('servicioId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/services/{{servicioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "services",
+                "{{servicioId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "SRV-10 Actualizar servicio propio OK (HU-07)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Datos del servicio actualizados', () => {",
+                  "  pm.expect(body.nombre).to.eql('Masaje relajante aromático');",
+                  "  pm.expect(body.duracionMinutos).to.eql(75);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/services/{{servicioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "services",
+                "{{servicioId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Masaje relajante aromático\",\n  \"categoria\": \"Masajes Corporales\",\n  \"descripcion\": \"Sesión de relajación con aceites esenciales\",\n  \"duracionMinutos\": 75,\n  \"precio\": 95000,\n  \"estado\": \"ACTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "SRV-11 Cambiar estado de servicio OK (HU-07)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Permanece INACTIVO', () => pm.expect(pm.response.json().estado).to.eql('INACTIVO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/services/{{servicioInactivoId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "services",
+                "{{servicioInactivoId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "SRV-12 Actualizar servicio inexistente -> 404 (HU-07)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/services/id-servicio-inexistente",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "services",
+                "id-servicio-inexistente"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Masaje relajante\",\n  \"categoria\": \"Masajes Corporales\",\n  \"descripcion\": \"Sesión de 60 minutos\",\n  \"duracionMinutos\": 60,\n  \"precio\": 85000,\n  \"estado\": \"ACTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -1456,8 +1761,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const l = pm.response.json();",
-                  "pm.test('Es lista y contiene al proveedor de prueba', () => { pm.expect(l).to.be.an('array'); pm.expect(l.map(p => p.id || p.usuarioId)).to.include(pm.collectionVariables.get('proveedorId')); });"
+                  "const proveedores = pm.response.json();",
+                  "pm.test('Es lista y contiene al proveedor de prueba', () => { pm.expect(proveedores).to.be.an('array'); pm.expect(proveedores.map(p => p.id || p.usuarioId)).to.include(pm.collectionVariables.get('proveedorId')); });"
                 ]
               }
             }
@@ -1496,9 +1801,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const l = pm.response.json();",
-                  "pm.test('Incluye el servicio activo', () => pm.expect(l.map(s => s.id)).to.include(pm.collectionVariables.get('servicioId')));",
-                  "pm.test('No incluye el servicio inactivo', () => pm.expect(l.map(s => s.id)).to.not.include(pm.collectionVariables.get('servicioInactivoId')));"
+                  "const servicios = pm.response.json();",
+                  "pm.test('Incluye el servicio activo', () => pm.expect(servicios.map(s => s.id)).to.include(pm.collectionVariables.get('servicioId')));",
+                  "pm.test('No incluye el servicio inactivo', () => pm.expect(servicios.map(s => s.id)).to.not.include(pm.collectionVariables.get('servicioInactivoId')));"
                 ]
               }
             }
@@ -1672,8 +1977,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const j = pm.response.json();",
-                  "pm.test('Detalle con proveedor y zonas', () => { pm.expect(j.id).to.eql(pm.collectionVariables.get('servicioId')); pm.expect(j.zonasCobertura).to.be.an('array'); });"
+                  "const body = pm.response.json();",
+                  "pm.test('Detalle con proveedor y zonas', () => { pm.expect(body.id).to.eql(pm.collectionVariables.get('servicioId')); pm.expect(body.zonasCobertura).to.be.an('array'); });"
                 ]
               }
             }
@@ -1743,7 +2048,7 @@
                 }
               ]
             },
-            "description": "Esperado 404. Requiere aplicar el fix del backend (EntityNotFoundException en ExploracionServiceImpl); sin él devuelve 500."
+            "description": "Esperado 404 Not Found cuando el servicio está en estado INACTIVO."
           }
         },
         {
@@ -1883,12 +2188,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/recuperacion-password/solicitar",
+              "raw": "{{baseUrl}}/api/v1/auth/recuperacion-password/solicitar",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
                 "auth",
                 "recuperacion-password",
                 "solicitar"
@@ -1896,7 +2202,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"correoElectronico\": \"cliente.{{runId}}@test.com\"\n}",
+              "raw": "{\n  \"correo\": \"cliente.{{runId}}@test.com\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1931,12 +2237,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/recuperacion-password/solicitar",
+              "raw": "{{baseUrl}}/api/v1/auth/recuperacion-password/solicitar",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
                 "auth",
                 "recuperacion-password",
                 "solicitar"
@@ -1944,7 +2251,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"correoElectronico\": \"nadie.{{runId}}@test.com\"\n}",
+              "raw": "{\n  \"correo\": \"nadie.{{runId}}@test.com\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1964,7 +2271,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error en campo correo', () => pm.expect(pm.response.json().errors).to.have.property('correo'));"
                 ]
               }
             }
@@ -1978,12 +2286,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/recuperacion-password/solicitar",
+              "raw": "{{baseUrl}}/api/v1/auth/recuperacion-password/solicitar",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
                 "auth",
                 "recuperacion-password",
                 "solicitar"
@@ -1991,7 +2300,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"correoElectronico\": \"no-es-correo\"\n}",
+              "raw": "{\n  \"correo\": \"no-es-correo\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2025,12 +2334,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/recuperacion-password/restablecer",
+              "raw": "{{baseUrl}}/api/v1/auth/recuperacion-password/restablecer",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
                 "auth",
                 "recuperacion-password",
                 "restablecer"
@@ -2047,8 +2357,7 @@
             },
             "auth": {
               "type": "noauth"
-            },
-            "description": "Esperado 400. Requiere el handler de IllegalArgumentException; sin él devuelve 500."
+            }
           }
         },
         {
@@ -2073,12 +2382,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/recuperacion-password/restablecer",
+              "raw": "{{baseUrl}}/api/v1/auth/recuperacion-password/restablecer",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
+                "v1",
                 "auth",
                 "recuperacion-password",
                 "restablecer"
@@ -2258,6 +2568,14 @@
     },
     {
       "key": "proveedorId",
+      "value": ""
+    },
+    {
+      "key": "zonaId1",
+      "value": ""
+    },
+    {
+      "key": "zonaId2",
       "value": ""
     },
     {

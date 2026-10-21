@@ -1,4 +1,5 @@
 package com.bienestar.backend.services.impl;
+
 import com.bienestar.backend.dto.DetalleServicioPublicoDTO;
 import com.bienestar.backend.dto.ProveedorDisponibleResponseDTO;
 import com.bienestar.backend.dto.ServicioExploracionResponseDTO;
@@ -10,8 +11,10 @@ import com.bienestar.backend.repositories.PerfilProveedorRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
 import com.bienestar.backend.services.IExploracionService;
+import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -59,9 +62,9 @@ public class ExploracionServiceImpl implements IExploracionService {
     public DetalleServicioPublicoDTO obtenerDetalleServicio(String servicioId) {
         Servicio servicio = servicioRepository.findById(servicioId)
                 .filter(s -> "ACTIVO".equalsIgnoreCase(s.getEstado()) || "A".equalsIgnoreCase(s.getEstado()))
-                .orElseThrow(() -> new IllegalArgumentException("El servicio solicitado no existe o no está activo."));
+                .orElseThrow(() -> new EntityNotFoundException("El servicio solicitado no existe o no está activo."));
         Proveedor proveedor = proveedorRepository.findById(servicio.getProveedorId())
-                .orElseThrow(() -> new IllegalArgumentException("No se encontró la información del proveedor."));
+                .orElseThrow(() -> new EntityNotFoundException("No se encontró la información del proveedor."));
 
         PerfilProveedor perfil = perfilProveedorRepository.findById(proveedor.getUsuarioId()).orElse(null);
         List<String> zonas = perfil == null ? List.of() : perfil.getZonasAtencion().stream()

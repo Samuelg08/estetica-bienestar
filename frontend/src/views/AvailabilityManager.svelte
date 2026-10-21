@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade, fly } from 'svelte/transition';
   import {
     actualizarDisponibilidad,
     consultarDisponibilidad,
@@ -7,6 +8,7 @@
     nombreTipoDisponibilidad
   } from '../services/availability';
   import type { Disponibilidad, DisponibilidadRequest, DiaSemana, TipoDisponibilidad } from '../types/availability';
+  import { transicionEntradaVista, transicionSuave, transicionTarjetaEscalonada } from '../lib/motion';
 
   let { accessToken } = $props<{ accessToken: string }>();
 
@@ -36,6 +38,7 @@
 
   const horarios = $derived(registros.filter((registro) => registro.tipo === 'DISPONIBLE'));
   const periodosNoDisponibles = $derived(registros.filter((registro) => registro.tipo === 'NO_DISPONIBLE'));
+  const esqueletosDisponibilidad = [0, 1, 2];
 
   async function cargarDisponibilidad(): Promise<void> {
     cargando = true;
@@ -156,85 +159,121 @@
   void cargarDisponibilidad();
 </script>
 
-<section class="max-w-3xl mx-auto w-full px-4">
-  <div class="bg-white border border-[#D8CCC3] rounded-3xl shadow-[0_4px_25px_-4px_rgba(11,21,40,0.08)] p-7 sm:p-9">
-    <header class="border-b border-[#E6DED8] pb-5 mb-6">
-      <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#B8785E]">HU-11 • Disponibilidad del proveedor</span>
-      <h1 class="font-editorial text-3xl font-extrabold text-[#0B1528] tracking-tight mt-2">Días y horarios de atención</h1>
-      <p class="text-[#657082] text-sm mt-2 leading-relaxed">Configura tus franjas semanales y señala fechas en las que no podrás atender. Los horarios se interpretan en la hora local de Cali.</p>
+<section class="max-w-4xl mx-auto w-full px-6 motion-screen-enter" in:fly={transicionEntradaVista()}>
+  <div class="bg-[#1C1B26] border border-[#34313F] rounded-2xl p-6 lg:p-8 shadow-xl">
+    <header class="border-b border-[#34313F] pb-5 mb-6">
+      <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#35D6D0]">HU-11 • Disponibilidad del proveedor</span>
+      <h1 class="text-2xl lg:text-3xl font-extrabold text-[#F7F5FC] tracking-tight mt-1.5">Días y horarios de atención</h1>
+      <p class="text-[#A5A1B3] text-sm mt-1.5 leading-relaxed">Configura tus franjas semanales y señala fechas en las que no podrás atender. Los horarios se interpretan en la hora local de Cali.</p>
     </header>
 
-    {#if error}<p role="alert" class="mb-5 p-3 rounded-xl border border-rose-300 bg-rose-50 text-rose-800 text-sm">{error}</p>{/if}
-    {#if exito}<p role="status" class="mb-5 p-3 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 text-sm">{exito}</p>{/if}
+    {#if error}
+      <p role="alert" class="mb-5 p-4 rounded-xl border border-[#FF5597]/60 bg-[#20202B] text-[#FF5597] text-sm" in:fade={transicionSuave()}>
+        {error}
+      </p>
+    {/if}
+    {#if exito}
+      <p role="status" class="mb-5 p-4 rounded-xl border border-[#35D6D0]/60 bg-[#20202B] text-[#35D6D0] text-sm" in:fade={transicionSuave()}>
+        {exito}
+      </p>
+    {/if}
 
-    <form onsubmit={guardar} class="space-y-5 rounded-2xl bg-[#FAF8F5] p-5 sm:p-6">
+    <form onsubmit={guardar} class="space-y-5 rounded-2xl bg-[#20202B] border border-[#34313F] p-5 sm:p-6">
       <div>
-        <label for="tipoDisponibilidad" class="block text-sm font-semibold mb-1.5">Tipo de registro</label>
-        <select id="tipoDisponibilidad" value={tipo} onchange={(event) => cambiarTipo(event.currentTarget.value as TipoDisponibilidad)} class="w-full px-4 py-3 bg-white border border-[#D8CCC3] rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-[#B8785E]">
+        <label for="tipoDisponibilidad" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Tipo de registro</label>
+        <select id="tipoDisponibilidad" value={tipo} onchange={(event) => cambiarTipo(event.currentTarget.value as TipoDisponibilidad)} class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors cursor-pointer">
           <option value="DISPONIBLE">Horario semanal de atención</option>
           <option value="NO_DISPONIBLE">Periodo no disponible</option>
         </select>
       </div>
 
       {#if tipo === 'DISPONIBLE'}
-        <div>
-          <label for="diaSemana" class="block text-sm font-semibold mb-1.5">Día de atención</label>
-          <select id="diaSemana" bind:value={diaSemana} class="w-full px-4 py-3 bg-white border border-[#D8CCC3] rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-[#B8785E]">
-            {#each diasSemana as dia (dia.value)}<option value={dia.value}>{dia.label}</option>{/each}
-          </select>
-        </div>
-        <div class="grid sm:grid-cols-2 gap-4">
+        <div class="space-y-4" in:fade={transicionSuave(140)}>
           <div>
-            <label for="horaInicio" class="block text-sm font-semibold mb-1.5">Hora inicial</label>
-            <input id="horaInicio" type="time" bind:value={horaInicio} required class="w-full px-4 py-3 bg-white border border-[#D8CCC3] rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-[#B8785E]" />
+            <label for="diaSemana" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Día de atención</label>
+            <select id="diaSemana" bind:value={diaSemana} class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors cursor-pointer">
+              {#each diasSemana as dia (dia.value)}<option value={dia.value}>{dia.label}</option>{/each}
+            </select>
           </div>
-          <div>
-            <label for="horaFin" class="block text-sm font-semibold mb-1.5">Hora final</label>
-            <input id="horaFin" type="time" bind:value={horaFin} required class="w-full px-4 py-3 bg-white border border-[#D8CCC3] rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-[#B8785E]" />
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label for="horaInicio" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Hora inicial</label>
+              <input id="horaInicio" type="time" bind:value={horaInicio} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+            </div>
+            <div>
+              <label for="horaFin" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Hora final</label>
+              <input id="horaFin" type="time" bind:value={horaFin} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+            </div>
           </div>
         </div>
       {:else}
-        <div class="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label for="fechaInicio" class="block text-sm font-semibold mb-1.5">Desde</label>
-            <input id="fechaInicio" type="date" bind:value={fechaInicio} required class="w-full px-4 py-3 bg-white border border-[#D8CCC3] rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-[#B8785E]" />
+        <div class="space-y-3" in:fade={transicionSuave(140)}>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label for="fechaInicio" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Desde</label>
+              <input id="fechaInicio" type="date" bind:value={fechaInicio} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+            </div>
+            <div>
+              <label for="fechaFin" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Hasta</label>
+              <input id="fechaFin" type="date" bind:value={fechaFin} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+            </div>
           </div>
-          <div>
-            <label for="fechaFin" class="block text-sm font-semibold mb-1.5">Hasta</label>
-            <input id="fechaFin" type="date" bind:value={fechaFin} required class="w-full px-4 py-3 bg-white border border-[#D8CCC3] rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-[#B8785E]" />
-          </div>
+          <p class="text-xs text-[#A5A1B3]">Las dos fechas se incluyen en el periodo no disponible.</p>
         </div>
-        <p class="text-xs text-[#657082]">Las dos fechas se incluyen en el periodo no disponible.</p>
       {/if}
 
       <div class="flex flex-wrap gap-3">
-        <button type="submit" disabled={guardando} class="px-5 py-3 bg-[#0B1528] text-white font-semibold rounded-xl text-sm hover:bg-[#182A4A] disabled:opacity-60">
+        <button type="submit" disabled={guardando} class="motion-btn px-5 py-3 bg-[#8060FF] hover:bg-[#6f4ef2] text-[#F7F5FC] font-bold rounded-xl text-sm disabled:opacity-60 cursor-pointer">
           {guardando ? 'Guardando…' : idEditando ? 'Guardar cambios' : 'Agregar disponibilidad'}
         </button>
-        {#if idEditando}<button type="button" onclick={limpiarFormulario} class="px-5 py-3 border border-[#D8CCC3] text-[#0B1528] font-semibold rounded-xl text-sm">Cancelar edición</button>{/if}
+        {#if idEditando}
+          <button type="button" onclick={limpiarFormulario} class="motion-btn px-5 py-3 bg-[#1C1B26] border border-[#34313F] text-[#F7F5FC] font-semibold rounded-xl text-sm cursor-pointer">
+            Cancelar edición
+          </button>
+        {/if}
       </div>
     </form>
 
     {#if cargando}
-      <p class="text-sm text-[#657082] mt-7" role="status">Cargando disponibilidad…</p>
+      <div class="mt-7 space-y-4" role="status" aria-live="polite" aria-busy="true">
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#A5A1B3]">Cargando disponibilidad…</p>
+        {#each esqueletosDisponibilidad as item (item)}
+          <div class="p-4 rounded-xl bg-[#20202B] border border-[#34313F] flex justify-between items-center">
+            <div class="space-y-2 w-1/3">
+              <div class="h-4 w-24 rounded motion-skeleton"></div>
+              <div class="h-3 w-32 rounded motion-skeleton"></div>
+            </div>
+            <div class="flex gap-2">
+              <div class="h-8 w-16 rounded-lg motion-skeleton"></div>
+              <div class="h-8 w-20 rounded-lg motion-skeleton"></div>
+            </div>
+          </div>
+        {/each}
+      </div>
     {:else}
       <section class="mt-8" aria-labelledby="horarios-heading">
-        <h2 id="horarios-heading" class="font-editorial text-xl font-bold text-[#0B1528]">Horarios semanales</h2>
+        <h2 id="horarios-heading" class="text-lg font-bold text-[#F7F5FC]">Horarios semanales</h2>
         {#if horarios.length === 0}
-          <p class="text-sm text-[#657082] mt-3">Aún no registras horarios de atención.</p>
+          <p class="text-sm text-[#A5A1B3] mt-3">Aún no registras horarios de atención.</p>
         {:else}
-          <ul class="mt-3 divide-y divide-[#E6DED8]">
-            {#each horarios as horario (horario.id)}
-              <li class="py-4 flex flex-wrap items-center justify-between gap-3">
-                <div><p class="font-semibold text-sm">{etiquetaDia(horario.diaSemana)}</p><p class="text-sm text-[#657082]">{horario.horaInicio?.slice(0, 5)} – {horario.horaFin?.slice(0, 5)}</p></div>
+          <ul class="mt-3 space-y-2.5">
+            {#each horarios as horario, indice (horario.id)}
+              <li
+                in:fly={transicionTarjetaEscalonada(indice)}
+                class="motion-card-interactive p-4 rounded-xl bg-[#20202B] border border-[#34313F] hover:border-[#8060FF]/60 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div>
+                  <p class="font-bold text-sm text-[#F7F5FC]">{etiquetaDia(horario.diaSemana)}</p>
+                  <p class="text-xs text-[#35D6D0] font-semibold mt-0.5">{horario.horaInicio?.slice(0, 5)} – {horario.horaFin?.slice(0, 5)}</p>
+                </div>
                 <div class="flex items-center gap-2">
-                  <button type="button" onclick={() => editar(horario)} class="px-3 py-2 text-xs font-semibold text-[#0B1528] border border-[#D8CCC3] rounded-lg">Editar</button>
+                  <button type="button" onclick={() => editar(horario)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#F7F5FC] bg-[#1C1B26] border border-[#34313F] hover:border-[#8060FF] rounded-lg cursor-pointer">Editar</button>
                   {#if idConfirmarEliminacion === horario.id}
-                    <span class="text-xs text-[#657082]">¿Eliminar?</span>
-                    <button type="button" onclick={() => confirmarEliminacion(horario.id)} class="px-3 py-2 text-xs font-semibold text-white bg-rose-700 rounded-lg">Sí</button>
-                    <button type="button" onclick={() => (idConfirmarEliminacion = null)} class="px-3 py-2 text-xs font-semibold border border-[#D8CCC3] rounded-lg">No</button>
+                    <span class="text-xs text-[#A5A1B3]">¿Eliminar?</span>
+                    <button type="button" onclick={() => confirmarEliminacion(horario.id)} class="motion-btn px-3 py-1.5 text-xs font-bold text-[#F7F5FC] bg-[#FF5597] rounded-lg cursor-pointer">Sí</button>
+                    <button type="button" onclick={() => (idConfirmarEliminacion = null)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#F7F5FC] bg-[#1C1B26] border border-[#34313F] rounded-lg cursor-pointer">No</button>
                   {:else}
-                    <button type="button" onclick={() => (idConfirmarEliminacion = horario.id)} class="px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 rounded-lg">Eliminar</button>
+                    <button type="button" onclick={() => (idConfirmarEliminacion = horario.id)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#FF5597] bg-[#1C1B26] border border-[#FF5597]/40 hover:border-[#FF5597] rounded-lg cursor-pointer">Eliminar</button>
                   {/if}
                 </div>
               </li>
@@ -244,22 +283,28 @@
       </section>
 
       <section class="mt-8" aria-labelledby="periodos-heading">
-        <h2 id="periodos-heading" class="font-editorial text-xl font-bold text-[#0B1528]">Periodos no disponibles</h2>
+        <h2 id="periodos-heading" class="text-lg font-bold text-[#F7F5FC]">Periodos no disponibles</h2>
         {#if periodosNoDisponibles.length === 0}
-          <p class="text-sm text-[#657082] mt-3">No registras fechas bloqueadas.</p>
+          <p class="text-sm text-[#A5A1B3] mt-3">No registras fechas bloqueadas.</p>
         {:else}
-          <ul class="mt-3 divide-y divide-[#E6DED8]">
-            {#each periodosNoDisponibles as periodo (periodo.id)}
-              <li class="py-4 flex flex-wrap items-center justify-between gap-3">
-                <div><p class="font-semibold text-sm">{periodo.fechaInicio} – {periodo.fechaFin}</p><p class="text-xs text-[#657082]">{nombreTipoDisponibilidad(periodo.tipo)} · fechas inclusivas</p></div>
+          <ul class="mt-3 space-y-2.5">
+            {#each periodosNoDisponibles as periodo, indice (periodo.id)}
+              <li
+                in:fly={transicionTarjetaEscalonada(indice)}
+                class="motion-card-interactive p-4 rounded-xl bg-[#20202B] border border-[#34313F] hover:border-[#FF5597]/60 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div>
+                  <p class="font-bold text-sm text-[#F7F5FC]">{periodo.fechaInicio} – {periodo.fechaFin}</p>
+                  <p class="text-xs text-[#FF5597] mt-0.5">{nombreTipoDisponibilidad(periodo.tipo)} · fechas inclusivas</p>
+                </div>
                 <div class="flex items-center gap-2">
-                  <button type="button" onclick={() => editar(periodo)} class="px-3 py-2 text-xs font-semibold text-[#0B1528] border border-[#D8CCC3] rounded-lg">Editar</button>
+                  <button type="button" onclick={() => editar(periodo)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#F7F5FC] bg-[#1C1B26] border border-[#34313F] hover:border-[#8060FF] rounded-lg cursor-pointer">Editar</button>
                   {#if idConfirmarEliminacion === periodo.id}
-                    <span class="text-xs text-[#657082]">¿Eliminar?</span>
-                    <button type="button" onclick={() => confirmarEliminacion(periodo.id)} class="px-3 py-2 text-xs font-semibold text-white bg-rose-700 rounded-lg">Sí</button>
-                    <button type="button" onclick={() => (idConfirmarEliminacion = null)} class="px-3 py-2 text-xs font-semibold border border-[#D8CCC3] rounded-lg">No</button>
+                    <span class="text-xs text-[#A5A1B3]">¿Eliminar?</span>
+                    <button type="button" onclick={() => confirmarEliminacion(periodo.id)} class="motion-btn px-3 py-1.5 text-xs font-bold text-[#F7F5FC] bg-[#FF5597] rounded-lg cursor-pointer">Sí</button>
+                    <button type="button" onclick={() => (idConfirmarEliminacion = null)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#F7F5FC] bg-[#1C1B26] border border-[#34313F] rounded-lg cursor-pointer">No</button>
                   {:else}
-                    <button type="button" onclick={() => (idConfirmarEliminacion = periodo.id)} class="px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 rounded-lg">Eliminar</button>
+                    <button type="button" onclick={() => (idConfirmarEliminacion = periodo.id)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#FF5597] bg-[#1C1B26] border border-[#FF5597]/40 hover:border-[#FF5597] rounded-lg cursor-pointer">Eliminar</button>
                   {/if}
                 </div>
               </li>

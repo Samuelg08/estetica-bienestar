@@ -1,16 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { fade, fly } from 'svelte/transition';
   import SolicitarRecuperacion from './lib/SolicitarRecuperacion.svelte';
   import RestablecerPassword from './lib/RestablecerPassword.svelte';
   import LoginForm from './views/LoginForm.svelte';
   import RegistrationForm from './views/RegistrationForm.svelte';
   import ProviderProfileForm from './views/ProviderProfileForm.svelte';
   import ServiceForm from './views/ServiceForm.svelte';
+  import AvailabilityManager from './views/AvailabilityManager.svelte';
   import ClientProfileView from './views/ClientProfileView.svelte';
   import ExploracionCatalogo from './views/ExploracionCatalogo.svelte';
   import ServiceDetailView from './views/ServiceDetailView.svelte';
   import { cerrarSesion, consultarSesion } from './services/auth';
   import type { AuthResponse, SesionActiva } from './types/auth';
+  import { transicionEntradaVista, transicionSuave } from './lib/motion';
 
   const TOKEN_KEY = 'aura.accessToken';
 
@@ -18,7 +21,7 @@
   let cargandoSesion = $state(true);
   let cerrandoSesion = $state(false);
   let mensajeError = $state<string | null>(null);
-  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo'>('login');
+  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo' | 'disponibilidad'>('login');
   let vistaCliente = $state<'perfil' | 'catalogo' | 'detalle'>('perfil');
   let servicioSeleccionadoId = $state<string | null>(null);
 
@@ -97,6 +100,7 @@
 
   async function salir(): Promise<void> {
     if (!sesion || cerrandoSesion) return;
+
     const { accessToken } = sesion;
     cerrandoSesion = true;
     mensajeError = null;
@@ -118,53 +122,80 @@
   }
 </script>
 
-<div class="min-h-screen bg-[#FAF8F5] text-[#151C28] flex flex-col justify-between">
-  <header class="bg-[#FAF8F5]/90 backdrop-blur-md border-b border-[#D8CCC3] sticky top-0 z-30">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 min-h-20 py-3 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <a href="#/" class="flex items-center gap-3 no-underline">
-        <div class="w-10 h-10 rounded-full bg-[#0B1528] flex items-center justify-center text-[#DF9E7B] shadow-sm">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+<div class="min-h-screen bg-[#101017] text-[#F7F5FC] flex flex-col justify-between">
+  <header class="bg-[#1C1B26]/90 backdrop-blur-md border-b border-[#34313F] sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-6 min-h-20 py-3 flex flex-wrap items-center justify-between gap-4">
+      <a href="#/" class="flex items-center gap-3 no-underline group">
+        <div class="w-10 h-10 rounded-xl bg-[#20202B] border border-[#8060FF]/50 group-hover:border-[#8060FF] flex items-center justify-center text-[#35D6D0] transition-colors">
+          <svg class="w-5 h-5 motion-icon group-hover:rotate-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
           </svg>
         </div>
         <div>
-          <span class="font-editorial text-2xl font-extrabold text-[#0B1528] block leading-none">AURA</span>
-          <span class="text-[9px] tracking-[0.2em] uppercase text-[#B8785E] font-bold block mt-1">Portal Profesional • Cali</span>
+          <span class="text-xl font-extrabold text-[#F7F5FC] tracking-tight block leading-none">AURA</span>
+          <span class="text-[10px] tracking-[0.18em] uppercase text-[#35D6D0] font-bold block mt-1">Portal Profesional • Cali</span>
         </div>
       </a>
 
       {#if sesion}
         <div class="flex flex-wrap items-center justify-center gap-2">
-          <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 bg-white text-[#0B1528] border border-[#E6DED8] rounded-full">
+          <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 bg-[#20202B] text-[#35D6D0] border border-[#35D6D0]/40 rounded-full">
             {sesion.usuario.rol === 'CLIENTE' ? 'Cliente' : 'Proveedor'}
           </span>
           {#if sesion.usuario.rol === 'PROVEEDOR'}
             <button
               type="button"
               onclick={() => (vista = 'perfil')}
-              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vista === 'perfil' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+              class={`motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl border cursor-pointer ${
+                vista === 'perfil'
+                  ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                  : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+              }`}
             >
               Perfil
             </button>
             <button
               type="button"
               onclick={() => (vista = 'catalogo')}
-              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vista === 'catalogo' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+              class={`motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl border cursor-pointer ${
+                vista === 'catalogo'
+                  ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                  : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+              }`}
             >
               Catálogo
+            </button>
+            <button
+              type="button"
+              onclick={() => (vista = 'disponibilidad')}
+              class={`motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl border cursor-pointer ${
+                vista === 'disponibilidad'
+                  ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                  : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+              }`}
+            >
+              Disponibilidad
             </button>
           {:else}
             <button
               type="button"
-              onclick={() => (vistaCliente = 'perfil')}
-              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vistaCliente === 'perfil' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+              onclick={() => { vistaCliente = 'perfil'; servicioSeleccionadoId = null; }}
+              class={`motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl border cursor-pointer ${
+                vistaCliente === 'perfil'
+                  ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                  : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+              }`}
             >
               Mi Perfil
             </button>
             <button
               type="button"
               onclick={() => { vistaCliente = 'catalogo'; servicioSeleccionadoId = null; }}
-              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vistaCliente === 'catalogo' || vistaCliente === 'detalle' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+              class={`motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl border cursor-pointer ${
+                vistaCliente === 'catalogo' || vistaCliente === 'detalle'
+                  ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                  : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+              }`}
             >
               Explorar Servicios
             </button>
@@ -173,7 +204,7 @@
             type="button"
             onclick={salir}
             disabled={cerrandoSesion}
-            class="text-[11px] font-bold uppercase tracking-wider px-3 py-2 bg-[#0B1528] text-[#FAF8F5] hover:bg-[#182A4A] rounded-full transition-colors cursor-pointer disabled:opacity-60"
+            class="motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 bg-[#20202B] hover:bg-[#FF5597]/20 text-[#F7F5FC] hover:text-[#FF5597] border border-[#34313F] hover:border-[#FF5597]/60 rounded-xl cursor-pointer disabled:opacity-60"
           >
             {cerrandoSesion ? 'Cerrando…' : 'Cerrar sesión'}
           </button>
@@ -184,7 +215,11 @@
             type="button"
             onclick={() => { window.location.hash = '#/'; vista = 'login'; }}
             aria-current={!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login' ? 'page' : undefined}
-            class={`text-[11px] font-bold uppercase tracking-wider px-3 py-2 rounded-full border cursor-pointer ${!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+            class={`motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl border cursor-pointer ${
+              !enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login'
+                ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+            }`}
           >
             Iniciar sesión
           </button>
@@ -192,13 +227,17 @@
             type="button"
             onclick={() => { window.location.hash = '#/'; vista = 'registro'; }}
             aria-current={!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro' ? 'page' : undefined}
-            class={`text-[11px] font-bold uppercase tracking-wider px-3 py-2 rounded-full border cursor-pointer ${!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+            class={`motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-xl border cursor-pointer ${
+              !enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro'
+                ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+            }`}
           >
             Crear cuenta
           </button>
           <a
             href="#/solicitar-recuperacion"
-            class="text-[11px] font-bold uppercase tracking-wider px-3 py-2 bg-[#F3EFEB] text-[#0B1528] hover:bg-[#E6DED8] border border-[#E6DED8] rounded-full transition-colors no-underline"
+            class="motion-btn text-xs font-bold uppercase tracking-wider px-4 py-2 bg-[#20202B] text-[#A5A1B3] hover:text-[#F7F5FC] hover:border-[#35D6D0]/60 border border-[#34313F] rounded-xl no-underline"
           >
             HU-03 • Recuperación
           </a>
@@ -207,30 +246,43 @@
     </div>
   </header>
 
-  <main class="flex-1 flex items-center justify-center py-8">
+  <main class="flex-1 flex items-start justify-center py-8">
     {#if enSolicitudRecuperacion}
-      <div class="w-full px-4">
-        <SolicitarRecuperacion />
-      </div>
+      {#key 'solicitar-recuperacion'}
+        <div class="w-full px-6" in:fly={transicionEntradaVista()}>
+          <SolicitarRecuperacion />
+        </div>
+      {/key}
     {:else if enRestablecerPassword}
-      <div class="w-full px-4">
-        <RestablecerPassword />
-      </div>
+      {#key 'restablecer-password'}
+        <div class="w-full px-6" in:fly={transicionEntradaVista()}>
+          <RestablecerPassword />
+        </div>
+      {/key}
     {:else if cargandoSesion}
-      <p class="text-sm text-[#657082]" role="status">Verificando tu sesión…</p>
+      <div class="max-w-xl mx-auto w-full px-6 space-y-4" role="status" aria-live="polite" aria-busy="true">
+        <p class="text-xs font-semibold uppercase tracking-wider text-[#A5A1B3] text-center">Verificando tu sesión…</p>
+        <div class="p-7 rounded-2xl bg-[#1C1B26] border border-[#34313F] space-y-4">
+          <div class="h-3 w-32 rounded motion-skeleton"></div>
+          <div class="h-7 w-2/3 rounded motion-skeleton"></div>
+          <div class="h-4 w-full rounded motion-skeleton"></div>
+        </div>
+      </div>
     {:else if sesion}
-      <div class="w-full space-y-8 py-4">
-        <section class="max-w-xl mx-auto w-full px-4">
-          <div class="bg-white border border-[#D8CCC3] rounded-3xl shadow-[0_4px_25px_-4px_rgba(11,21,40,0.08)] p-7 sm:p-9">
-            <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#B8785E]">Sesión activa • HU-02</span>
-            <h1 class="font-editorial text-3xl font-extrabold text-[#0B1528] tracking-tight mt-2">
-              Hola, {sesion.usuario.correo}
-            </h1>
-            <p class="text-[#657082] text-sm mt-2 leading-relaxed">
-              Iniciaste sesión como {sesion.usuario.rol === 'CLIENTE' ? 'cliente' : 'proveedor'}. Tu cuenta solo puede acceder a las funciones autorizadas para ese rol.
+      <div class="w-full space-y-6">
+        <section class="max-w-7xl mx-auto w-full px-6">
+          <div class="bg-[#1C1B26] border border-[#34313F] rounded-2xl p-5 lg:px-7 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#8060FF]">Sesión activa • HU-02</span>
+              <h2 class="text-lg font-extrabold text-[#F7F5FC] tracking-tight mt-0.5">
+                Hola, {sesion.usuario.correo}
+              </h2>
+            </div>
+            <p class="text-[#A5A1B3] text-xs leading-relaxed">
+              Iniciaste sesión como <span class="text-[#F7F5FC] font-semibold">{sesion.usuario.rol === 'CLIENTE' ? 'cliente' : 'proveedor'}</span>. Tu cuenta solo puede acceder a las funciones autorizadas para ese rol.
             </p>
             {#if mensajeError}
-              <div class="mt-6 p-4 bg-[#FAF8F5] border border-[#B8785E] rounded-2xl text-sm text-[#0B1528]" role="alert">
+              <div class="w-full p-4 bg-[#20202B] border border-[#FF5597]/60 rounded-xl text-sm text-[#F7F5FC]" role="alert" in:fade={transicionSuave()}>
                 {mensajeError}
               </div>
             {/if}
@@ -238,62 +290,81 @@
         </section>
 
         {#if sesion.usuario.rol === 'PROVEEDOR'}
-          {#if vista === 'perfil'}
-            <ProviderProfileForm accessToken={sesion.accessToken} providerId={sesion.usuario.id} />
-          {:else}
-            <ServiceForm accessToken={sesion.accessToken} />
-          {/if}
+          {#key vista}
+            <div in:fly={transicionEntradaVista()}>
+              {#if vista === 'perfil'}
+                <ProviderProfileForm accessToken={sesion.accessToken} providerId={sesion.usuario.id} />
+              {:else if vista === 'disponibilidad'}
+                <AvailabilityManager accessToken={sesion.accessToken} />
+              {:else}
+                <ServiceForm accessToken={sesion.accessToken} />
+              {/if}
+            </div>
+          {/key}
         {:else}
           {#if vistaCliente === 'perfil'}
-            <ClientProfileView accessToken={sesion.accessToken} />
-          {:else if vistaCliente === 'catalogo'}
+            {#key 'cliente-perfil'}
+              <div in:fly={transicionEntradaVista()}>
+                <ClientProfileView accessToken={sesion.accessToken} />
+              </div>
+            {/key}
+          {:else}
             <ExploracionCatalogo
               accessToken={sesion.accessToken}
+              servicioActivoId={servicioSeleccionadoId}
               onSeleccionarServicio={(id) => {
                 servicioSeleccionadoId = id;
                 vistaCliente = 'detalle';
               }}
             />
-          {:else if vistaCliente === 'detalle' && servicioSeleccionadoId}
-            <ServiceDetailView
-              servicioId={servicioSeleccionadoId}
-              accessToken={sesion.accessToken}
-              onVolver={() => (vistaCliente = 'catalogo')}
-            />
+            {#if vistaCliente === 'detalle' && servicioSeleccionadoId}
+              <ServiceDetailView
+                servicioId={servicioSeleccionadoId}
+                accessToken={sesion.accessToken}
+                onVolver={() => {
+                  servicioSeleccionadoId = null;
+                  vistaCliente = 'catalogo';
+                }}
+              />
+            {/if}
           {/if}
         {/if}
       </div>
     {:else}
       <div class="w-full">
         {#if mensajeError}
-          <div class="max-w-xl mx-auto w-full px-4 mb-6">
-            <div class="p-4 bg-[#FAF8F5] border border-[#B8785E] rounded-2xl text-sm text-[#0B1528]" role="alert">
+          <div class="max-w-xl mx-auto w-full px-6 mb-6" in:fade={transicionSuave()}>
+            <div class="p-4 bg-[#1C1B26] border border-[#FF5597]/60 rounded-2xl text-sm text-[#F7F5FC]" role="alert">
               {mensajeError}
             </div>
           </div>
         {/if}
 
-        {#if vista === 'login'}
-          <LoginForm onSuccess={iniciarSesion} />
-          <p class="text-center text-xs text-[#657082] mt-5 px-4">
-            ¿No tienes cuenta?
-            <button type="button" onclick={() => (vista = 'registro')} class="text-[#B8785E] font-bold hover:underline cursor-pointer">
-              Crear cuenta
-            </button>
-            <span class="mx-1" aria-hidden="true">•</span>
-            <a href="#/solicitar-recuperacion" class="text-[#B8785E] font-bold hover:underline no-underline">
-              Olvidé mi contraseña
-            </a>
-          </p>
-        {:else}
-          <RegistrationForm />
-          <p class="text-center text-xs text-[#657082] mt-5 px-4">
-            ¿Ya tienes cuenta?
-            <button type="button" onclick={() => (vista = 'login')} class="text-[#B8785E] font-bold hover:underline cursor-pointer">
-              Iniciar sesión
-            </button>
-          </p>
-        {/if}
+        {#key vista}
+          <div in:fly={transicionEntradaVista()}>
+            {#if vista === 'login'}
+              <LoginForm onSuccess={iniciarSesion} />
+              <p class="text-center text-xs text-[#A5A1B3] mt-5 px-4">
+                ¿No tienes cuenta?
+                <button type="button" onclick={() => (vista = 'registro')} class="motion-btn text-[#8060FF] font-bold hover:text-[#35D6D0] hover:underline cursor-pointer">
+                  Crear cuenta
+                </button>
+                <span class="mx-1.5 text-[#34313F]" aria-hidden="true">•</span>
+                <a href="#/solicitar-recuperacion" class="motion-btn text-[#35D6D0] font-bold hover:underline no-underline">
+                  Olvidé mi contraseña
+                </a>
+              </p>
+            {:else}
+              <RegistrationForm />
+              <p class="text-center text-xs text-[#A5A1B3] mt-5 px-4">
+                ¿Ya tienes cuenta?
+                <button type="button" onclick={() => (vista = 'login')} class="motion-btn text-[#8060FF] font-bold hover:text-[#35D6D0] hover:underline cursor-pointer">
+                  Iniciar sesión
+                </button>
+              </p>
+            {/if}
+          </div>
+        {/key}
       </div>
     {/if}
   </main>

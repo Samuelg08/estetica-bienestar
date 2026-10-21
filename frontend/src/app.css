@@ -1,30 +1,135 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: 'Playfair Display', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 
-  --color-aura-sand: #FAF8F5;
-  --color-aura-cream: #F3EFEB;
-  --color-aura-linen: #E6DED8;
-  --color-aura-border: #D8CCC3;
-  --color-aura-midnight: #0B1528;
-  --color-aura-midnight-dark: #060D1A;
-  --color-aura-midnight-light: #182A4A;
-  --color-aura-copper: #B8785E;
-  --color-aura-copper-hover: #9E6148;
-  --color-aura-gold: #DF9E7B;
-  --color-aura-charcoal: #151C28;
-  --color-aura-muted: #657082;
+  --color-bg-main: #101017;
+  --color-surface: #1C1B26;
+  --color-surface-secondary: #20202B;
+  --color-border-dark: #34313F;
+  --color-text-main: #F7F5FC;
+  --color-text-muted: #A5A1B3;
+  --color-neon-violet: #8060FF;
+  --color-neon-magenta: #FF5597;
+  --color-neon-turquoise: #35D6D0;
+}
+
+:root {
+  color-scheme: dark;
+  --ease-out-quart: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --duration-drawer: 260ms;
 }
 
 body {
-  background-color: var(--color-aura-sand);
-  color: var(--color-aura-charcoal);
+  background-color: var(--color-bg-main);
+  color: var(--color-text-main);
   font-family: var(--font-sans), sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
-.font-editorial {
-  font-family: var(--font-serif), serif;
+@keyframes screenEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cardStaggerEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.motion-screen-enter {
+  animation: screenEnter var(--duration-base) var(--ease-out-quart) both;
+}
+
+.motion-card-stagger {
+  animation: cardStaggerEnter 240ms var(--ease-out-quart) both;
+  animation-delay: calc(min(var(--stagger-index, 0), 8) * 35ms);
+}
+
+.motion-card-interactive {
+  transition:
+    transform var(--duration-base) var(--ease-out-quart),
+    border-color var(--duration-base) var(--ease-out-quart),
+    background-color var(--duration-base) var(--ease-out-quart);
+  will-change: transform;
+}
+
+.motion-card-interactive:hover {
+  transform: translate3d(0, -3px, 0);
+}
+
+.motion-card-media {
+  transition: transform 280ms var(--ease-out-quart), opacity 280ms var(--ease-out-quart);
+  will-change: transform;
+}
+
+.motion-card-interactive:hover .motion-card-media {
+  transform: scale3d(1.045, 1.045, 1);
+}
+
+.motion-btn {
+  transition:
+    transform var(--duration-fast) var(--ease-out-quart),
+    background-color var(--duration-fast) var(--ease-out-quart),
+    border-color var(--duration-fast) var(--ease-out-quart),
+    color var(--duration-fast) var(--ease-out-quart),
+    opacity var(--duration-fast) var(--ease-out-quart);
+}
+
+.motion-btn:active:not(:disabled) {
+  transform: scale3d(0.98, 0.98, 1);
+}
+
+.motion-icon {
+  transition: transform var(--duration-fast) var(--ease-out-quart), color var(--duration-fast) var(--ease-out-quart);
+}
+
+.motion-skeleton {
+  background: linear-gradient(90deg, #20202B 0%, #2B293B 50%, #20202B 100%);
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .motion-screen-enter,
+  .motion-card-stagger,
+  .motion-card-interactive:hover,
+  .motion-card-interactive:hover .motion-card-media,
+  .motion-btn:active:not(:disabled) {
+    transform: none !important;
+    animation: none !important;
+  }
 }

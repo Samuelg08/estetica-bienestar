@@ -4,7 +4,7 @@
 
     // Límites alineados con el esquema SQL y el DTO del backend.
     const MAX_CORREO = 50;
-    const MAX_NOMBRE = 50;
+    const MAX_NOMBRE = 30;
     const MAX_TELEFONO = 20;
     const MAX_DIRECCION = 60;
     const MAX_ZONA = 100;

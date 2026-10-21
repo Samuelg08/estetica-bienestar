@@ -6,6 +6,7 @@
   import RegistrationForm from './views/RegistrationForm.svelte';
   import ProviderProfileForm from './views/ProviderProfileForm.svelte';
   import ServiceForm from './views/ServiceForm.svelte';
+  import AvailabilityManager from './views/AvailabilityManager.svelte';
   import ClientProfileView from './views/ClientProfileView.svelte';
   import ExploracionCatalogo from './views/ExploracionCatalogo.svelte';
   import ServiceDetailView from './views/ServiceDetailView.svelte';
@@ -18,7 +19,7 @@
   let cargandoSesion = $state(true);
   let cerrandoSesion = $state(false);
   let mensajeError = $state<string | null>(null);
-  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo'>('login');
+  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo' | 'disponibilidad'>('login');
   let vistaCliente = $state<'perfil' | 'catalogo' | 'detalle'>('perfil');
   let servicioSeleccionadoId = $state<string | null>(null);
 
@@ -153,6 +154,13 @@
             >
               Catálogo
             </button>
+            <button
+              type="button"
+              onclick={() => (vista = 'disponibilidad')}
+              class={`text-[11px] font-bold uppercase px-3 py-2 rounded-full border cursor-pointer ${vista === 'disponibilidad' ? 'bg-[#0B1528] text-white border-[#0B1528]' : 'bg-white text-[#0B1528] border-[#E6DED8]'}`}
+            >
+              Disponibilidad
+            </button>
           {:else}
             <button
               type="button"
@@ -240,6 +248,8 @@
         {#if sesion.usuario.rol === 'PROVEEDOR'}
           {#if vista === 'perfil'}
             <ProviderProfileForm accessToken={sesion.accessToken} providerId={sesion.usuario.id} />
+          {:else if vista === 'disponibilidad'}
+            <AvailabilityManager accessToken={sesion.accessToken} />
           {:else}
             <ServiceForm accessToken={sesion.accessToken} />
           {/if}

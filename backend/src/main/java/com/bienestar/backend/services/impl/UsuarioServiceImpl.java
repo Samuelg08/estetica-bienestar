@@ -11,7 +11,7 @@ import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.IUsuarioService;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,7 +79,7 @@ public class UsuarioServiceImpl implements IUsuarioService {
         Usuario guardado;
         try {
             guardado = usuarioRepository.saveAndFlush(usuario);
-        } catch (DataIntegrityViolationException exception) {
+        } catch (DuplicateKeyException exception) {
             throw new CorreoDuplicadoException();
         }
 

@@ -9,14 +9,14 @@
 Antes de modificar código, este es el propósito de los archivos activos del repositorio:
 
 ### A. Base de Datos (`database/`)
-* **`database/schema.sql`:** Contiene la estructura formal (DDL) de la base de datos `bienestar_en_casa`. Define las tablas `USUARIOS` (con `version_sesion`), `PROVEEDORES` y `SERVICIOS`.
+* **`database/schema.sql`:** Contiene la estructura formal (DDL) de la base de datos `bienestar_en_casa`. Define las tablas `usuarios` (con `version_sesion`), `proveedores` y `servicios`.
 * **`database/seed.sql`:** Registros semilla de prueba para pruebas manuales locales.
 
 ### B. Backend Spring Boot (`backend/src/main/java/com/bienestar/backend/`)
 * **`BackendApplication.java`:** Punto de entrada del servidor Spring Boot. **No se modifica.**
 * **`config/CorsConfig.java`:** Habilita la comunicación HTTP entre el puerto `5173` (Svelte) y el `8080` (Spring Boot).
 * **`entities/` (`Usuario.java`, `Proveedor.java`, `Servicio.java`):** Clases JPA que representan las tablas físicas de MySQL.
-* **`repositories/ServicioRepository.java`:** Interfaz de Spring Data JPA para consultar y persistir en la tabla `SERVICIOS`.
+* **`repositories/ServicioRepository.java`:** Interfaz de Spring Data JPA para consultar y persistir en la tabla `servicios`.
 * **`services/IServicioService.java` y `services/impl/ServicioServiceImpl.java`:** Lógica de negocio de la HU-06 (validaciones de precio, duración y asociación al proveedor).
 * **`controllers/ServicioController.java`:** Endpoint `POST /api/services` que recibe las solicitudes de creación de servicios.
 * **`dto/request/ServicioRequestDTO.java` y `dto/response/ServicioResponseDTO.java`:** Objetos de transferencia que definen el contrato JSON exacto que viaja por la red.
@@ -60,7 +60,7 @@ Sigue este orden de persistencia hacia la interfaz:
 
 ### Paso 1: Base de Datos (`database/schema.sql`)
 1. Verifica si los atributos requeridos ya existen en `schema.sql`.
-2. Si requieres tablas adicionales (ej. tabla `CLIENTES` para HU-04), agrégala al final del script mediante `CREATE TABLE IF NOT EXISTS` con llaves `VARCHAR(36)`.
+2. Si requieres tablas adicionales (ej. tabla `clientes` para HU-04), agrégala al final del script mediante `CREATE TABLE IF NOT EXISTS` con llaves `VARCHAR(36)`.
 
 ### Paso 2: Backend — DTOs y Entidad JPA
 1. Crea la entidad en `backend/src/main/java/com/bienestar/backend/entities/` mapeando tipos exactos de MySQL.

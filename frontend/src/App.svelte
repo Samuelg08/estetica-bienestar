@@ -126,15 +126,10 @@
 
 <div class="min-h-screen bg-[#101017] text-[#F7F5FC] flex flex-col justify-between">
   <div class="bg-[#1C1B26] text-[#A5A1B3] text-xs font-medium py-2 px-4 border-b border-[#34313F]">
-    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
-      <div class="flex items-center gap-2">
-        <span class="inline-block w-2 h-2 rounded-full bg-[#35D6D0] animate-pulse"></span>
-        <span class="text-[11px] sm:text-xs tracking-wide">
-          Cobertura activa en <strong class="text-[#F7F5FC]">Santiago de Cali</strong>: Zonas Sur, Norte, Oeste y Tequendama
-        </span>
-      </div>
-      <span class="text-[11px] text-[#A5A1B3] font-medium hidden sm:inline">
-        Protocolos de Bioseguridad Certificados • Especialistas Verificados
+    <div class="max-w-7xl mx-auto flex items-center justify-center sm:justify-start gap-2">
+      <span class="inline-block w-2 h-2 rounded-full bg-[#35D6D0] animate-pulse"></span>
+      <span class="text-[11px] sm:text-xs tracking-wide">
+        Cobertura activa en <strong class="text-[#F7F5FC]">Santiago de Cali</strong>: Zonas Sur, Norte, Oeste y Tequendama
       </span>
     </div>
   </div>
@@ -232,19 +227,21 @@
             onclick={() => theme.toggle()}
             title={theme.current === 'dark' ? 'Cambiar a modo claro (AURA Original)' : 'Cambiar a modo oscuro (Dark Neon)'}
             aria-label={theme.current === 'dark' ? 'Cambiar a modo claro (AURA Original)' : 'Cambiar a modo oscuro (Dark Neon)'}
-            class="motion-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl border bg-[#20202B] text-[#F7F5FC] border-[#34313F] hover:border-[#8060FF]/60 cursor-pointer text-xs font-semibold"
+            class="motion-btn w-9 h-9 flex items-center justify-center rounded-xl border bg-[#20202B] text-[#F7F5FC] border-[#34313F] hover:border-[#8060FF]/60 cursor-pointer"
           >
-            {#if theme.current === 'dark'}
-              <svg class="w-4 h-4 text-[#35D6D0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-              </svg>
-              <span class="text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3]">Claro</span>
-            {:else}
-              <svg class="w-4 h-4 text-[#8060FF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-              </svg>
-              <span class="text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3]">Oscuro</span>
-            {/if}
+            {#key theme.current}
+              <span class="motion-theme-icon flex items-center justify-center">
+                {#if theme.current === 'dark'}
+                  <svg class="w-4 h-4 text-[#35D6D0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                {:else}
+                  <svg class="w-4 h-4 text-[#8060FF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                  </svg>
+                {/if}
+              </span>
+            {/key}
           </button>
           <button
             type="button"
@@ -286,19 +283,21 @@
             onclick={() => theme.toggle()}
             title={theme.current === 'dark' ? 'Cambiar a modo claro (AURA Original)' : 'Cambiar a modo oscuro (Dark Neon)'}
             aria-label={theme.current === 'dark' ? 'Cambiar a modo claro (AURA Original)' : 'Cambiar a modo oscuro (Dark Neon)'}
-            class="motion-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl border bg-[#20202B] text-[#F7F5FC] border-[#34313F] hover:border-[#8060FF]/60 cursor-pointer text-xs font-semibold"
+            class="motion-btn w-9 h-9 flex items-center justify-center rounded-xl border bg-[#20202B] text-[#F7F5FC] border-[#34313F] hover:border-[#8060FF]/60 cursor-pointer"
           >
-            {#if theme.current === 'dark'}
-              <svg class="w-4 h-4 text-[#35D6D0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-              </svg>
-              <span class="text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3]">Claro</span>
-            {:else}
-              <svg class="w-4 h-4 text-[#8060FF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-              </svg>
-              <span class="text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3]">Oscuro</span>
-            {/if}
+            {#key theme.current}
+              <span class="motion-theme-icon flex items-center justify-center">
+                {#if theme.current === 'dark'}
+                  <svg class="w-4 h-4 text-[#35D6D0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                {:else}
+                  <svg class="w-4 h-4 text-[#8060FF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                  </svg>
+                {/if}
+              </span>
+            {/key}
           </button>
         </nav>
       {/if}
@@ -435,12 +434,9 @@
   </main>
 
   <footer class="border-t border-[#34313F] bg-[#101017] py-6 px-6 text-center text-xs text-[#A5A1B3]">
-    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-[#35D6D0]"></span>
-        <span>AURA • Estética y Bienestar en Casa (Santiago de Cali)</span>
-      </div>
-      <span class="text-[11px] text-[#A5A1B3]/70">{theme.current === 'dark' ? 'Dark Neon Edition' : 'AURA Clásico Edition'} • Plataforma Profesional</span>
+    <div class="max-w-7xl mx-auto flex items-center justify-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-[#35D6D0]"></span>
+      <span>AURA • Estética y Bienestar en Casa (Santiago de Cali)</span>
     </div>
   </footer>
 </div>

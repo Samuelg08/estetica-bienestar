@@ -247,6 +247,17 @@ html.dark .bg-\[\#0B1528\]:hover {
   }
 }
 
+@keyframes themeIconRotate {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
 .motion-screen-enter {
   animation: screenEnter var(--duration-base) var(--ease-out-quart) both;
 }
@@ -294,6 +305,11 @@ html.dark .bg-\[\#0B1528\]:hover {
   transition: transform var(--duration-fast) var(--ease-out-quart), color var(--duration-fast) var(--ease-out-quart);
 }
 
+.motion-theme-icon {
+  animation: themeIconRotate 280ms var(--ease-out-quart) both;
+  will-change: transform, opacity;
+}
+
 .motion-skeleton {
   background: linear-gradient(90deg, #20202B 0%, #2B293B 50%, #20202B 100%);
   animation: skeletonPulse 1.4s ease-in-out infinite;
@@ -314,7 +330,8 @@ html.dark .bg-\[\#0B1528\]:hover {
   .motion-card-stagger,
   .motion-card-interactive:hover,
   .motion-card-interactive:hover .motion-card-media,
-  .motion-btn:active:not(:disabled) {
+  .motion-btn:active:not(:disabled),
+  .motion-theme-icon {
     transform: none !important;
     animation: none !important;
   }

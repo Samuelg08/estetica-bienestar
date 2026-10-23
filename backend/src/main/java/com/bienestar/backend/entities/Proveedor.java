@@ -23,6 +23,61 @@ import lombok.Setter;
 @Builder
 public class Proveedor {
 
+    public static class ProveedorBuilder {
+        private String usuarioId;
+        private String zonaAtencion;
+        private String descripcionPerfil;
+        private String nombreCompleto;
+        private String tituloProfesional;
+        private Integer aniosExperiencia;
+        private String telefono;
+
+        public ProveedorBuilder id(String id) {
+            this.usuarioId = id;
+            return this;
+        }
+
+        public ProveedorBuilder usuarioId(String usuarioId) {
+            this.usuarioId = usuarioId;
+            return this;
+        }
+
+        public ProveedorBuilder zonaAtencion(String zonaAtencion) {
+            this.zonaAtencion = zonaAtencion;
+            return this;
+        }
+
+        public ProveedorBuilder descripcionPerfil(String descripcionPerfil) {
+            this.descripcionPerfil = descripcionPerfil;
+            return this;
+        }
+
+        public ProveedorBuilder nombreCompleto(String nombreCompleto) {
+            this.nombreCompleto = nombreCompleto;
+            return this;
+        }
+
+        public ProveedorBuilder tituloProfesional(String tituloProfesional) {
+            this.tituloProfesional = tituloProfesional;
+            return this;
+        }
+
+        public ProveedorBuilder aniosExperiencia(Integer aniosExperiencia) {
+            this.aniosExperiencia = aniosExperiencia;
+            return this;
+        }
+
+        public ProveedorBuilder telefono(String telefono) {
+            this.telefono = telefono;
+            return this;
+        }
+
+        public Proveedor build() {
+            return new Proveedor(usuarioId, nombreCompleto, tituloProfesional, aniosExperiencia, telefono);
+        }
+    }
+
+
     @Id
     @Column(name = "USUARIO_id", length = 36, nullable = false)
     private String usuarioId;

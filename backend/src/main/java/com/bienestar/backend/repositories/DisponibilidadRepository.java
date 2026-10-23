@@ -14,4 +14,5 @@ public interface DisponibilidadRepository extends JpaRepository<Disponibilidad, 
     List<Disponibilidad> findByProveedorIdAndTipoAndDiaSemana(String proveedorId, String tipo, String diaSemana);
     boolean existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
             String proveedorId, String tipo, LocalDate fechaFin, LocalDate fechaInicio);
+    java.util.Optional<com.bienestar.backend.entities.Disponibilidad> findByIdAndProveedorId(String id, String proveedorId);
 }

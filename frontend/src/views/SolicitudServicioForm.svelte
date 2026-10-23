@@ -12,6 +12,8 @@
     obtenerDisponibilidadProveedor,
     obtenerProveedores
   } from '../services/solicitud';
+  import CalendarPicker from '../components/CalendarPicker.svelte';
+  import ClockPicker from '../components/ClockPicker.svelte';
 
   let { accessToken } = $props<{ accessToken: string }>();
 
@@ -71,6 +73,35 @@
     const finalM = totalMinutos % 60;
     return `${String(finalH).padStart(2, '0')}:${String(finalM).padStart(2, '0')}`;
   });
+
+  const zonasProveedorActual = $derived.by<string[]>(() => {
+    if (!proveedorActual) return [];
+    if (proveedorActual.zonasAtencion && proveedorActual.zonasAtencion.length > 0) {
+      return proveedorActual.zonasAtencion;
+    }
+    if (proveedorActual.zonaAtencion) {
+      return proveedorActual.zonaAtencion.split(',').map((z) => z.trim()).filter(Boolean);
+    }
+    return [];
+  });
+
+  const diasAtencionProveedor = $derived.by<string[]>(() => {
+    return disponibilidadesProveedor
+      .filter((d) => d.tipo === 'D' && d.diaSemana)
+      .map((d) => d.diaSemana as string);
+  });
+
+  const fechaMinimaHoy = $derived.by(() => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  });
+
+  function seleccionarZonaSugerida(zona: string) {
+    barrio = zona;
+  }
 
   onMount(async () => {
     cargandoDatos = true;
@@ -221,6 +252,21 @@
             <span class="text-[#657082] block">Lugar de Atención:</span>
             <span class="font-bold text-[#0B1528]">{solicitudCreada.direccionAtencion}, {solicitudCreada.barrio}</span>
           </div>
+          {#if solicitudCreada.zonasAtencionProveedor && solicitudCreada.zonasAtencionProveedor.length > 0}
+            <div class="col-span-1 sm:col-span-2 pt-2 border-t border-[#E6DED8]">
+              <span class="text-[#657082] block">Zonas Generales de Atención del Especialista (HU-005):</span>
+              <div class="flex flex-wrap gap-1.5 mt-1">
+                {#each solicitudCreada.zonasAtencionProveedor as z}
+                  <span class="px-2.5 py-0.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-full font-medium text-[11px]">
+                    📍 {z}
+                  </span>
+                {/each}
+              </div>
+              <p class="text-[10.5px] text-[#657082] mt-1.5 italic">
+                {solicitudCreada.notaOrientativaZona || 'Información orientativa para coordinar el domicilio. Sin cálculo automático de distancias ni validación de cobertura.'}
+              </p>
+            </div>
+          {/if}
         </div>
       </div>
     {/if}
@@ -282,6 +328,44 @@
         </div>
       </div>
 
+      {#if proveedorActual}
+        <div class="p-4 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl text-xs space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2 font-bold text-[#0B1528]">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              <span>Zonas Generales de Atención del Especialista (HU-005)</span>
+            </div>
+            <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">
+              Informativo / Orientativo
+            </span>
+          </div>
+
+          {#if zonasProveedorActual.length > 0}
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <span class="text-[11px] text-[#657082]">Zonas de cobertura orientativa:</span>
+              {#each zonasProveedorActual as zona}
+                <button
+                  type="button"
+                  onclick={() => seleccionarZonaSugerida(zona)}
+                  title="Haz clic para seleccionar este sector en el formulario"
+                  class="px-2.5 py-0.5 bg-white border border-emerald-300 hover:border-emerald-600 hover:bg-emerald-50 text-[11px] text-[#0B1528] rounded-full transition-colors cursor-pointer"
+                >
+                  📍 {zona}
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <p class="text-[11px] text-[#657082]">
+              El especialista atiende en Santiago de Cali y coordinará la ubicación exacta contigo tras registrar la solicitud.
+            </p>
+          {/if}
+
+          <p class="text-[10.5px] text-[#657082] leading-tight pt-1 border-t border-emerald-200/60">
+            ℹ️ Carácter exclusivamente orientativo: Estas zonas orientan a los clientes sobre los sectores habituales del especialista. Puedes indicar libremente tu dirección y barrio en Cali; el sistema no calcula distancias ni restringe la creación de la solicitud.
+          </p>
+        </div>
+      {/if}
+
       {#if servicioActual}
         <div class="p-4 bg-[#FAF8F5] border border-[#E6DED8] rounded-2xl flex flex-wrap justify-between items-center gap-3 text-xs">
           <div>
@@ -324,38 +408,18 @@
       {/if}
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-        <div>
-          <label for="fecha" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
-            Fecha de Atención *
-          </label>
-          <input
-            type="date"
-            id="fecha"
-            bind:value={fecha}
-            disabled={guardando}
-            class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
-            required
-          />
-        </div>
+        <CalendarPicker
+          bind:value={fecha}
+          minDate={fechaMinimaHoy}
+          disabled={guardando}
+          diasDisponibles={diasAtencionProveedor}
+        />
 
-        <div>
-          <label for="hora" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
-            Hora de Inicio *
-          </label>
-          <input
-            type="time"
-            id="hora"
-            bind:value={hora}
-            disabled={guardando}
-            class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
-            required
-          />
-          {#if horaFinEstimada}
-            <p class="text-[11px] text-[#657082] mt-1.5">
-              Hora de finalización estimada: <strong>{horaFinEstimada}</strong>
-            </p>
-          {/if}
-        </div>
+        <ClockPicker
+          bind:value={hora}
+          disabled={guardando}
+          {horaFinEstimada}
+        />
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -389,6 +453,20 @@
             class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
             required
           />
+          {#if zonasProveedorActual.length > 0}
+            <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#657082]">
+              <span>Zonas orientativas del especialista:</span>
+              {#each zonasProveedorActual as zona}
+                <button
+                  type="button"
+                  onclick={() => seleccionarZonaSugerida(zona)}
+                  class="underline text-[#0B1528] hover:text-[#B8785E] text-[10.5px] cursor-pointer"
+                >
+                  {zona}
+                </button>
+              {/each}
+            </div>
+          {/if}
         </div>
       </div>
 

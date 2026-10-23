@@ -8,6 +8,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -30,6 +31,8 @@ public class SolicitudServicioResponseDTO {
     private String informacionComplementaria;
     private String observaciones;
     private String estado;
+    private List<String> zonasAtencionProveedor;
+    private String notaOrientativaZona;
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaUltimaActualizacion;
 }

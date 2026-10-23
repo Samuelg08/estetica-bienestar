@@ -6,14 +6,17 @@ import com.bienestar.backend.dto.ServicioResponseDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
 import com.bienestar.backend.entities.Disponibilidad;
+import com.bienestar.backend.entities.PerfilProveedor;
 import com.bienestar.backend.entities.Proveedor;
 import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Servicio;
 import com.bienestar.backend.entities.SolicitudServicio;
 import com.bienestar.backend.entities.Usuario;
+import com.bienestar.backend.entities.ZonaAtencion;
 import com.bienestar.backend.exceptions.AccesoDenegadoException;
 import com.bienestar.backend.exceptions.HorarioNoDisponibleException;
 import com.bienestar.backend.repositories.DisponibilidadRepository;
+import com.bienestar.backend.repositories.PerfilProveedorRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
 import com.bienestar.backend.repositories.SolicitudServicioRepository;
@@ -36,19 +39,22 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     private final ProveedorRepository proveedorRepository;
     private final ServicioRepository servicioRepository;
     private final UsuarioRepository usuarioRepository;
+    private final PerfilProveedorRepository perfilProveedorRepository;
 
     public SolicitudServicioServiceImpl(
             SolicitudServicioRepository solicitudServicioRepository,
             DisponibilidadRepository disponibilidadRepository,
             ProveedorRepository proveedorRepository,
             ServicioRepository servicioRepository,
-            UsuarioRepository usuarioRepository
+            UsuarioRepository usuarioRepository,
+            PerfilProveedorRepository perfilProveedorRepository
     ) {
         this.solicitudServicioRepository = solicitudServicioRepository;
         this.disponibilidadRepository = disponibilidadRepository;
         this.proveedorRepository = proveedorRepository;
         this.servicioRepository = servicioRepository;
         this.usuarioRepository = usuarioRepository;
+        this.perfilProveedorRepository = perfilProveedorRepository;
     }
 
     @Override
@@ -106,7 +112,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .build();
 
         SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
-        return mapearAResponseDTO(guardada);
+        List<String> zonasOrientativas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
+        return mapearAResponseDTO(guardada, zonasOrientativas);
     }
 
     @Override
@@ -129,10 +136,14 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                     ))
                     .toList();
 
+            List<String> zonas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
+            String zonaTexto = !zonas.isEmpty() ? String.join(", ", zonas) : proveedor.getZonaAtencion();
+
             return ProveedorResumenDTO.builder()
                     .id(proveedor.getId())
                     .nombreCompleto(nombreCompleto)
-                    .zonaAtencion(proveedor.getZonaAtencion())
+                    .zonaAtencion(zonaTexto)
+                    .zonasAtencion(zonas)
                     .descripcionPerfil(proveedor.getDescripcionPerfil())
                     .servicios(serviciosActivos)
                     .build();
@@ -151,7 +162,10 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Transactional(readOnly = true)
     public List<SolicitudServicioResponseDTO> listarSolicitudesCliente(String clienteId) {
         return solicitudServicioRepository.findByClienteId(clienteId).stream()
-                .map(this::mapearAResponseDTO)
+                .map(s -> {
+                    List<String> zonas = obtenerZonasOrientativasProveedor(s.getProveedorId(), null);
+                    return mapearAResponseDTO(s, zonas);
+                })
                 .toList();
     }
 
@@ -240,7 +254,28 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         };
     }
 
+    private List<String> obtenerZonasOrientativasProveedor(String proveedorId, Proveedor proveedor) {
+        if (perfilProveedorRepository != null) {
+            PerfilProveedor perfil = perfilProveedorRepository.findById(proveedorId).orElse(null);
+            if (perfil != null && perfil.getZonasAtencion() != null && !perfil.getZonasAtencion().isEmpty()) {
+                return perfil.getZonasAtencion().stream()
+                        .map(ZonaAtencion::getNombre)
+                        .sorted(String.CASE_INSENSITIVE_ORDER)
+                        .toList();
+            }
+        }
+        if (proveedor != null && proveedor.getZonaAtencion() != null && !proveedor.getZonaAtencion().isBlank()) {
+            return List.of(proveedor.getZonaAtencion().trim());
+        }
+        return List.of();
+    }
+
     private SolicitudServicioResponseDTO mapearAResponseDTO(SolicitudServicio s) {
+        List<String> zonas = obtenerZonasOrientativasProveedor(s.getProveedorId(), null);
+        return mapearAResponseDTO(s, zonas);
+    }
+
+    private SolicitudServicioResponseDTO mapearAResponseDTO(SolicitudServicio s, List<String> zonasOrientativas) {
         return SolicitudServicioResponseDTO.builder()
                 .id(s.getId())
                 .clienteId(s.getClienteId())
@@ -256,6 +291,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .informacionComplementaria(s.getInformacionComplementaria())
                 .observaciones(s.getObservaciones())
                 .estado(s.getEstado())
+                .zonasAtencionProveedor(zonasOrientativas)
+                .notaOrientativaZona("Zonas de atención generales registradas por el especialista de carácter orientativo. No se calcula distancia ni se valida automáticamente cobertura geográfica.")
                 .fechaCreacion(s.getFechaCreacion())
                 .fechaUltimaActualizacion(s.getFechaUltimaActualizacion())
                 .build();

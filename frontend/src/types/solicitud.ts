@@ -26,6 +26,8 @@ export interface SolicitudServicioResponse {
   informacionComplementaria: string | null;
   observaciones: string | null;
   estado: string;
+  zonasAtencionProveedor?: string[];
+  notaOrientativaZona?: string | null;
   fechaCreacion: string;
   fechaUltimaActualizacion: string;
 }
@@ -34,6 +36,7 @@ export interface ProveedorResumen {
   id: string;
   nombreCompleto: string;
   zonaAtencion: string;
+  zonasAtencion?: string[];
   descripcionPerfil: string | null;
   servicios: ServicioResponse[];
 }

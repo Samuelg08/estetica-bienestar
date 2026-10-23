@@ -17,6 +17,7 @@ public class ProveedorResumenDTO {
     private String id;
     private String nombreCompleto;
     private String zonaAtencion;
+    private List<String> zonasAtencion;
     private String descripcionPerfil;
     private List<ServicioResponseDTO> servicios;
 }

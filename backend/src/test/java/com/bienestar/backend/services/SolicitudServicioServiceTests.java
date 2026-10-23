@@ -1,17 +1,21 @@
 package com.bienestar.backend.services;
 
+import com.bienestar.backend.dto.ProveedorResumenDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
 import com.bienestar.backend.entities.Cliente;
 import com.bienestar.backend.entities.Disponibilidad;
+import com.bienestar.backend.entities.PerfilProveedor;
 import com.bienestar.backend.entities.Proveedor;
 import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Servicio;
 import com.bienestar.backend.entities.SolicitudServicio;
 import com.bienestar.backend.entities.Usuario;
+import com.bienestar.backend.entities.ZonaAtencion;
 import com.bienestar.backend.exceptions.AccesoDenegadoException;
 import com.bienestar.backend.exceptions.HorarioNoDisponibleException;
 import com.bienestar.backend.repositories.DisponibilidadRepository;
+import com.bienestar.backend.repositories.PerfilProveedorRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
 import com.bienestar.backend.repositories.SolicitudServicioRepository;
@@ -48,6 +52,7 @@ class SolicitudServicioServiceTests {
     private ProveedorRepository proveedorRepository;
     private ServicioRepository servicioRepository;
     private UsuarioRepository usuarioRepository;
+    private PerfilProveedorRepository perfilProveedorRepository;
     private ISolicitudServicioService service;
     private Validator validator;
 
@@ -58,13 +63,15 @@ class SolicitudServicioServiceTests {
         proveedorRepository = mock(ProveedorRepository.class);
         servicioRepository = mock(ServicioRepository.class);
         usuarioRepository = mock(UsuarioRepository.class);
+        perfilProveedorRepository = mock(PerfilProveedorRepository.class);
 
         service = new SolicitudServicioServiceImpl(
                 solicitudServicioRepository,
                 disponibilidadRepository,
                 proveedorRepository,
                 servicioRepository,
-                usuarioRepository
+                usuarioRepository,
+                perfilProveedorRepository
         );
 
         validator = Validation.buildDefaultValidatorFactory().getValidator();
@@ -390,5 +397,130 @@ class SolicitudServicioServiceTests {
         assertEquals("Drenaje Linfático", respuestaInicial.getServicioNombre());
         assertEquals(new BigDecimal("110000.00"), respuestaInicial.getServicioPrecio());
         assertEquals(50, respuestaInicial.getServicioDuracionMinutos());
+    }
+
+    @Test
+    void crearSolicitudIncluyeZonasAtencionOrientativasDelProveedorSinRestringirCoberturaGeografica() {
+        String clienteId = "cliente-uuid-hu5";
+        String proveedorId = "proveedor-uuid-hu5";
+        String servicioId = "servicio-uuid-hu5";
+
+        Usuario clienteUsuario = Usuario.builder()
+                .id(clienteId)
+                .correo("clientehu5@aura.com")
+                .rol(RolUsuario.CLIENTE)
+                .nombre("Andrea")
+                .apellido("Muñoz")
+                .build();
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(clienteUsuario));
+
+        Proveedor proveedor = Proveedor.builder()
+                .id(proveedorId)
+                .usuarioId(proveedorId)
+                .zonaAtencion("San Fernando")
+                .build();
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
+
+        Servicio servicio = Servicio.builder()
+                .id(servicioId)
+                .proveedorId(proveedorId)
+                .nombre("Masaje Descontracturante")
+                .categoria("Corporal")
+                .duracionMinutos(60)
+                .precio(new BigDecimal("85000.00"))
+                .estado("ACTIVO")
+                .build();
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(servicio));
+
+        PerfilProveedor perfil = PerfilProveedor.builder()
+                .proveedorId(proveedorId)
+                .descripcionProfesional("Especialista en masajes")
+                .zonasAtencion(java.util.Set.of(
+                        new ZonaAtencion("z1", "Granada"),
+                        new ZonaAtencion("z2", "Tequendama")
+                ))
+                .build();
+        when(perfilProveedorRepository.findById(proveedorId)).thenReturn(Optional.of(perfil));
+
+        LocalDateTime fechaHora = LocalDateTime.of(2026, 10, 27, 10, 0);
+        String diaCodigo = obtenerCodigoDiaSemana(fechaHora.getDayOfWeek().getValue());
+
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                eq(proveedorId), eq("N"), any(LocalDate.class), any(LocalDate.class))).thenReturn(false);
+
+        Disponibilidad franja = Disponibilidad.builder()
+                .id("disp-hu5")
+                .proveedorId(proveedorId)
+                .diaSemana(diaCodigo)
+                .horaInicio(LocalTime.of(8, 0))
+                .horaFin(LocalTime.of(18, 0))
+                .tipo("D")
+                .build();
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(franja));
+
+        when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(fechaHora)
+                .direccion("Carrera 100 # 16 - 20")
+                .barrio("Ciudad Jardín")
+                .build();
+
+        SolicitudServicioResponseDTO respuesta = service.crearSolicitud(request, clienteId);
+
+        assertNotNull(respuesta);
+        assertEquals("Ciudad Jardín", respuesta.getBarrio());
+        assertNotNull(respuesta.getZonasAtencionProveedor());
+        assertTrue(respuesta.getZonasAtencionProveedor().contains("Granada"));
+        assertTrue(respuesta.getZonasAtencionProveedor().contains("Tequendama"));
+        assertNotNull(respuesta.getNotaOrientativaZona());
+        assertTrue(respuesta.getNotaOrientativaZona().contains("orientativo"));
+    }
+
+    @Test
+    void listarProveedoresDisponiblesIncluyeZonasOrientativasDesdePerfilProveedor() {
+        String proveedorId = "prov-zonas-1";
+        Proveedor proveedor = Proveedor.builder()
+                .id(proveedorId)
+                .usuarioId(proveedorId)
+                .zonaAtencion("Comuna 19")
+                .nombreCompleto("Carlos Gómez")
+                .build();
+
+        Servicio servicio = Servicio.builder()
+                .id("serv-1")
+                .proveedorId(proveedorId)
+                .nombre("Limpieza Facial")
+                .categoria("Facial")
+                .duracionMinutos(45)
+                .precio(new BigDecimal("70000.00"))
+                .estado("ACTIVO")
+                .build();
+
+        PerfilProveedor perfil = PerfilProveedor.builder()
+                .proveedorId(proveedorId)
+                .zonasAtencion(java.util.Set.of(
+                        new ZonaAtencion("z1", "Granada"),
+                        new ZonaAtencion("z2", "San Fernando")
+                ))
+                .build();
+
+        when(proveedorRepository.findAll()).thenReturn(List.of(proveedor));
+        when(servicioRepository.findByProveedorId(proveedorId)).thenReturn(List.of(servicio));
+        when(perfilProveedorRepository.findById(proveedorId)).thenReturn(Optional.of(perfil));
+
+        List<ProveedorResumenDTO> lista = service.listarProveedoresDisponibles();
+
+        assertNotNull(lista);
+        assertEquals(1, lista.size());
+        ProveedorResumenDTO resumen = lista.get(0);
+        assertNotNull(resumen.getZonasAtencion());
+        assertEquals(2, resumen.getZonasAtencion().size());
+        assertTrue(resumen.getZonasAtencion().contains("Granada"));
+        assertTrue(resumen.getZonasAtencion().contains("San Fernando"));
     }
 }

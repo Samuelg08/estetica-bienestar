@@ -50,6 +50,7 @@ Reglas por capa:
     - Turquesa: `#35D6D0` (`text-[#35D6D0]`, `border-[#35D6D0]`).
 - Tipografía: Sans-serif moderna y funcional (`Plus Jakarta Sans`, sans-serif de interfaz). Prohibidas fuentes serif (`Playfair Display`).
 - Motion Design: Animaciones y microinteracciones fluidas y sutiles (CSS nativo y transiciones Svelte). Prohibidas dependencias pesadas externas de animación. Respeto incondicional a `prefers-reduced-motion`.
+- Selector de Tema: Conmutador en navegación superior para alternar entre Dark Neon (fondo `#101017`) y AURA Original (fondo marfil `#FAF8F5`, acento cobre `#B8785E`). Sincronización en `src/lib/theme.svelte.ts` y `src/app.css`.
 - Reglas detalladas de UI/UX y tokens frontend: Consultar `frontend/AGENTS.md`.
 
 ## 5. RESTRICCIONES EXPLÍCITAS DE DOMINIO (OUT OF SCOPE / R-01 a R-11)

@@ -84,7 +84,14 @@ La aplicación debe incorporar motion design de alta calidad mediante transicion
   - Las animaciones nunca deben bloquear ni demorar el ingreso de datos en formularios ni el envío de operaciones de negocio.
   - Mantener ratios de contraste legibles (WCAG AA) entre textos `#F7F5FC` / `#A5A1B3` y superficies `#101017` / `#1C1B26` / `#20202B`.
 
-## 8. CONSERVACIÓN DE REGLAS TÉCNICAS Y DE DOMINIO
+## 8. SISTEMA DUAL DE TEMAS (DARK NEON Y AURA ORIGINAL)
+La plataforma cuenta con un conmutador de tema interactivo accesible en la barra superior:
+- **Modo Oscuro (Dark Neon):** Fondo `#101017`, superficies `#1C1B26` / `#20202B`, bordes `#34313F`, textos `#F7F5FC` / `#A5A1B3`, acentos violeta eléctrico `#8060FF`, turquesa `#35D6D0` y magenta `#FF5597`.
+- **Modo Claro (AURA Original):** Fondo marfil `#FAF8F5`, superficies `#FFFFFF` / `#F3EFEB`, bordes `#D8CCC3` / `#E6DED8`, textos azul noche `#0B1528` / `#657082`, acentos cobre `#B8785E` y dorado `#DF9E7B`.
+- Estado y persistencia: Administrado reactivamente en `src/lib/theme.svelte.ts` con persistencia en `localStorage` (`aura.theme`) y sincronización automática de clases `dark` / `light` y atributo `data-theme` en `document.documentElement`.
+- Mapeo en CSS: Reglas simétricas en `src/app.css` garantizan que cualquier componente soporte ambos temas sin alterar su lógica ni sus props.
+
+## 9. CONSERVACIÓN DE REGLAS TÉCNICAS Y DE DOMINIO
 - Conservar intacta la arquitectura de comunicación con Spring Boot:
   - Endpoints de autenticación (`/api/auth/login`, `/api/auth/register`, `/api/auth/logout`, `/api/auth/me`).
   - Endpoints de catálogo y servicios (`/api/services`, `/api/services/{id}`, etc.).
@@ -95,13 +102,13 @@ La aplicación debe incorporar motion design de alta calidad mediante transicion
 - Cobertura territorial: nombres descriptivos en texto plano de comunas o barrios de Santiago de Cali, sin APIs externas de mapas (R-08 a R-10).
 - Prohibido cambiar el router o migrar de framework bajo el pretexto del rediseño.
 
-## 9. CONVENCIONES DE CÓDIGO
+## 10. CONVENCIONES DE CÓDIGO
 - Cero comentarios en el código fuente.
 - Tipos TypeScript espejados con los DTOs del backend dentro de `src/types/`.
 - Componentes en PascalCase dentro de `src/views/` o `src/components/`.
 - Servicios modulares dentro de `src/services/`.
 
-## 10. CHECKPOINTS DE VERIFICACIÓN
+## 11. CHECKPOINTS DE VERIFICACIÓN
 Antes de dar por concluida cualquier tarea de desarrollo o rediseño frontend:
 - Verificación estricta de tipos: `npm --prefix frontend run check` (debe pasar con 0 errores y 0 warnings).
 - Verificación de compilación de producción: `npm --prefix frontend run build`.

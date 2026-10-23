@@ -1,0 +1,76 @@
+package com.bienestar.backend.entities;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "SOLICITUDES_SERVICIO")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class SolicitudServicio {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name = "id", length = 36, nullable = false)
+    private String id;
+
+    @Column(name = "cliente_id", length = 36, nullable = false)
+    private String clienteId;
+
+    @Column(name = "proveedor_id", length = 36, nullable = false)
+    private String proveedorId;
+
+    @Column(name = "servicio_id", length = 36, nullable = false)
+    private String servicioId;
+
+    @Column(name = "servicio_nombre", length = 30, nullable = false)
+    private String servicioNombre;
+
+    @Column(name = "servicio_precio", precision = 10, scale = 2, nullable = false)
+    private BigDecimal servicioPrecio;
+
+    @Column(name = "servicio_duracion_minutos", nullable = false)
+    private Integer servicioDuracionMinutos;
+
+    @Column(name = "fecha_hora_inicio", nullable = false)
+    private LocalDateTime fechaHoraInicio;
+
+    @Column(name = "fecha_hora_fin", nullable = false)
+    private LocalDateTime fechaHoraFin;
+
+    @Column(name = "direccion_atencion", length = 100, nullable = false)
+    private String direccionAtencion;
+
+    @Column(name = "barrio", length = 50, nullable = false)
+    private String barrio;
+
+    @Column(name = "informacion_complementaria", length = 255)
+    private String informacionComplementaria;
+
+    @Column(name = "observaciones", length = 255)
+    private String observaciones;
+
+    @Column(name = "estado", length = 20, nullable = false)
+    private String estado;
+
+    @Column(name = "fecha_creacion", nullable = false)
+    private LocalDateTime fechaCreacion;
+
+    @Column(name = "fecha_ultima_actualizacion", nullable = false)
+    private LocalDateTime fechaUltimaActualizacion;
+}

@@ -9,7 +9,6 @@ import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -20,7 +19,6 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 public class Proveedor {
 
     @Id
@@ -59,6 +57,10 @@ public class Proveedor {
         this.telefono = telefono;
     }
 
+    public static ProveedorBuilder builder() {
+        return new ProveedorBuilder();
+    }
+
     public String getId() {
         return getUsuarioId();
     }
@@ -79,9 +81,9 @@ public class Proveedor {
             return nombreCompleto;
         }
         if (usuario != null) {
-            String n = usuario.getNombre() != null ? usuario.getNombre().trim() : "";
-            String a = usuario.getApellido() != null ? usuario.getApellido().trim() : "";
-            String combinado = (n + " " + a).trim();
+            String nombre = usuario.getNombre() != null ? usuario.getNombre().trim() : "";
+            String apellido = usuario.getApellido() != null ? usuario.getApellido().trim() : "";
+            String combinado = (nombre + " " + apellido).trim();
             if (!combinado.isEmpty()) {
                 return combinado;
             }
@@ -107,5 +109,75 @@ public class Proveedor {
     public void actualizarDatosProfesionales(String tituloProfesional, Integer aniosExperiencia) {
         this.tituloProfesional = tituloProfesional;
         this.aniosExperiencia = aniosExperiencia;
+    }
+
+    public static class ProveedorBuilder {
+        private String usuarioId;
+        private String zonaAtencion;
+        private String descripcionPerfil;
+        private String nombreCompleto;
+        private String tituloProfesional;
+        private Integer aniosExperiencia;
+        private String telefono;
+        private Usuario usuario;
+
+        public ProveedorBuilder id(String id) {
+            this.usuarioId = id;
+            return this;
+        }
+
+        public ProveedorBuilder usuarioId(String usuarioId) {
+            this.usuarioId = usuarioId;
+            return this;
+        }
+
+        public ProveedorBuilder zonaAtencion(String zonaAtencion) {
+            this.zonaAtencion = zonaAtencion;
+            return this;
+        }
+
+        public ProveedorBuilder descripcionPerfil(String descripcionPerfil) {
+            this.descripcionPerfil = descripcionPerfil;
+            return this;
+        }
+
+        public ProveedorBuilder nombreCompleto(String nombreCompleto) {
+            this.nombreCompleto = nombreCompleto;
+            return this;
+        }
+
+        public ProveedorBuilder tituloProfesional(String tituloProfesional) {
+            this.tituloProfesional = tituloProfesional;
+            return this;
+        }
+
+        public ProveedorBuilder aniosExperiencia(Integer aniosExperiencia) {
+            this.aniosExperiencia = aniosExperiencia;
+            return this;
+        }
+
+        public ProveedorBuilder telefono(String telefono) {
+            this.telefono = telefono;
+            return this;
+        }
+
+        public ProveedorBuilder usuario(Usuario usuario) {
+            this.usuario = usuario;
+            return this;
+        }
+
+        public Proveedor build() {
+            Proveedor proveedor = new Proveedor(
+                    usuarioId,
+                    nombreCompleto,
+                    tituloProfesional,
+                    aniosExperiencia,
+                    telefono
+            );
+            proveedor.setZonaAtencion(zonaAtencion);
+            proveedor.setDescripcionPerfil(descripcionPerfil);
+            proveedor.setUsuario(usuario);
+            return proveedor;
+        }
     }
 }

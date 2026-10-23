@@ -1,82 +1,87 @@
 <script lang="ts">
-  import { fade, fly } from 'svelte/transition';
-  import { solicitarRecuperacion } from '../services/auth';
-  import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+  let correo = '';
+  let mensaje = '';
+  let error = '';
+  let cargando = false;
 
-  let correo = $state('');
-  let mensaje = $state('');
-  let error = $state('');
-  let cargando = $state(false);
+  const API_URL = 'http://localhost:8080/api/v1/auth/recuperacion-password/solicitar';
 
-  async function handleSolicitar(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
+  async function handleSolicitar() {
     mensaje = '';
     error = '';
     cargando = true;
 
     try {
-      mensaje = await solicitarRecuperacion(correo.trim());
-    } catch (err) {
-      if (err instanceof TypeError) {
-        error = 'No se pudo conectar con el servidor backend.';
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ correo })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        mensaje = data.mensaje || 'Si el correo está registrado, recibirás un enlace de recuperación.';
       } else {
-        error = err instanceof Error ? err.message : 'Ocurrió un error al procesar la solicitud.';
+        error = data.mensaje || 'Ocurrió un error al procesar la solicitud.';
       }
+    } catch (err) {
+      error = 'No se pudo conectar con el servidor backend.';
     } finally {
       cargando = false;
     }
   }
 </script>
 
-<div class="w-full max-w-md mx-auto p-6 sm:p-8 bg-[#1C1B26] border border-[#34313F] rounded-2xl shadow-xl my-4 motion-screen-enter" in:fly={transicionEntradaVista()}>
+<div class="w-full max-w-md mx-auto p-6 sm:p-8 bg-white border border-[#E6DED8] rounded-2xl shadow-sm my-4">
   <div class="text-center mb-6">
-    <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#20202B] border border-[#8060FF]/50 flex items-center justify-center text-[#35D6D0]">
+    <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-[#0B1528] flex items-center justify-center text-[#DF9E7B]">
       <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
       </svg>
     </div>
-    <h2 class="text-xl font-extrabold text-[#F7F5FC] tracking-tight">Recuperar Contraseña</h2>
-    <p class="text-xs text-[#A5A1B3] mt-1">Ingresa tu correo registrado para enviarte las instrucciones de acceso.</p>
+    <h2 class="text-xl font-extrabold text-[#0B1528] tracking-tight">Recuperar Contraseña</h2>
+    <p class="text-xs text-[#657082] mt-1">Ingresa tu correo registrado para enviarte las instrucciones de acceso.</p>
   </div>
 
-  <form onsubmit={handleSolicitar} class="space-y-4">
+  <form on:submit|preventDefault={handleSolicitar} class="space-y-4">
     <div>
-      <label for="correo" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
+      <label for="correo" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-1">
         Correo Electrónico
       </label>
-      <input
+      <input 
         id="correo"
-        type="email"
+        type="correo" 
         bind:value={correo}
         placeholder="ejemplo@correo.com"
         required
-        class="w-full px-4 py-2.5 text-sm bg-[#20202B] border border-[#34313F] rounded-xl text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors"
+        class="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#D8CCC3] rounded-xl focus:outline-none focus:border-[#0B1528] transition-colors"
       />
     </div>
 
     {#if mensaje}
-      <div class="p-3.5 bg-[#20202B] border border-[#35D6D0]/60 text-[#35D6D0] text-xs rounded-xl" role="status" in:fade={transicionSuave()}>
+      <div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl">
         {mensaje}
       </div>
     {/if}
 
     {#if error}
-      <div class="p-3.5 bg-[#20202B] border border-[#FF5597]/60 text-[#FF5597] text-xs rounded-xl" role="alert" in:fade={transicionSuave()}>
+      <div class="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
         {error}
       </div>
     {/if}
 
-    <button
-      type="submit"
+    <button 
+      type="submit" 
       disabled={cargando}
-      class="motion-btn w-full py-3 px-4 bg-[#8060FF] hover:bg-[#6f4ef2] text-[#F7F5FC] text-xs font-bold tracking-wider uppercase rounded-xl disabled:opacity-50 cursor-pointer"
+      class="w-full py-2.5 px-4 bg-[#0B1528] hover:bg-[#15243f] text-[#FAF8F5] text-xs font-bold tracking-wider uppercase rounded-xl transition-colors disabled:opacity-50 shadow-sm"
     >
       {cargando ? 'Enviando...' : 'Enviar Enlace de Recuperación'}
     </button>
   </form>
 
   <div class="mt-5 text-center">
-    <a href="#/" class="motion-btn text-xs text-[#35D6D0] hover:underline font-semibold no-underline">
+    <a href="#/" class="text-xs text-[#B8785E] hover:underline font-medium no-underline">
       ← Volver al inicio
     </a>
   </div>

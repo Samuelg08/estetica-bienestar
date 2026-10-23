@@ -2,8 +2,12 @@ package com.bienestar.backend.entities;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -16,9 +20,12 @@ import java.time.LocalTime;
 @Getter
 @Setter
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Disponibilidad {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", length = 36, nullable = false)
     private String id;
 
@@ -37,7 +44,7 @@ public class Disponibilidad {
     @Column(name = "fecha_fin")
     private LocalDate fechaFin;
 
-    @Column(name = "tipo", length = 1)
+    @Column(name = "tipo", length = 1, nullable = false)
     private String tipo;
 
     @Column(name = "PROVEEDORES_USUARIO_id", length = 36, nullable = false)

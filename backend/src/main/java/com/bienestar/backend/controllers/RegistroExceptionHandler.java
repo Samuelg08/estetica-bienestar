@@ -2,15 +2,10 @@ package com.bienestar.backend.controllers;
 
 import com.bienestar.backend.exceptions.CredencialesInvalidasException;
 import com.bienestar.backend.exceptions.ErrorResponseDTO;
-import com.bienestar.backend.exceptions.PerfilProveedorAjenoException;
-import com.bienestar.backend.exceptions.ServicioAjenoException;
-import com.bienestar.backend.exceptions.ZonasAtencionInvalidasException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -23,7 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
-@Order(Ordered.HIGHEST_PRECEDENCE)
 public class RegistroExceptionHandler {
 
     @ExceptionHandler(CredencialesInvalidasException.class)
@@ -112,9 +106,9 @@ public class RegistroExceptionHandler {
                 ));
     }
 
-    @ExceptionHandler(ZonasAtencionInvalidasException.class)
-    public ResponseEntity<ErrorResponseDTO> manejarZonasInvalidas(ZonasAtencionInvalidasException exception) {
-        return ResponseEntity.badRequest()
+    @ExceptionHandler(com.bienestar.backend.exceptions.HorarioNoDisponibleException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarHorarioNoDisponible(com.bienestar.backend.exceptions.HorarioNoDisponibleException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponseDTO.of(
                         HttpStatus.BAD_REQUEST.value(),
                         HttpStatus.BAD_REQUEST.getReasonPhrase(),
@@ -122,8 +116,8 @@ public class RegistroExceptionHandler {
                 ));
     }
 
-    @ExceptionHandler(PerfilProveedorAjenoException.class)
-    public ResponseEntity<ErrorResponseDTO> manejarPerfilAjeno(PerfilProveedorAjenoException exception) {
+    @ExceptionHandler(com.bienestar.backend.exceptions.AccesoDenegadoException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarAccesoDenegado(com.bienestar.backend.exceptions.AccesoDenegadoException exception) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponseDTO.of(
                         HttpStatus.FORBIDDEN.value(),
@@ -132,12 +126,12 @@ public class RegistroExceptionHandler {
                 ));
     }
 
-    @ExceptionHandler(ServicioAjenoException.class)
-    public ResponseEntity<ErrorResponseDTO> manejarServicioAjeno(ServicioAjenoException exception) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarArgumentoInvalido(IllegalArgumentException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponseDTO.of(
-                        HttpStatus.FORBIDDEN.value(),
-                        HttpStatus.FORBIDDEN.getReasonPhrase(),
+                        HttpStatus.BAD_REQUEST.value(),
+                        HttpStatus.BAD_REQUEST.getReasonPhrase(),
                         exception.getMessage()
                 ));
     }

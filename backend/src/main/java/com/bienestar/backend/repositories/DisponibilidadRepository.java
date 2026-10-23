@@ -4,12 +4,15 @@ import com.bienestar.backend.entities.Disponibilidad;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface DisponibilidadRepository extends JpaRepository<Disponibilidad, String> {
     List<Disponibilidad> findByProveedorId(String proveedorId);
-
-    Optional<Disponibilidad> findByIdAndProveedorId(String id, String proveedorId);
+    List<Disponibilidad> findByProveedorIdAndTipo(String proveedorId, String tipo);
+    List<Disponibilidad> findByProveedorIdAndTipoAndDiaSemana(String proveedorId, String tipo, String diaSemana);
+    boolean existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+            String proveedorId, String tipo, LocalDate fechaFin, LocalDate fechaInicio);
+    java.util.Optional<com.bienestar.backend.entities.Disponibilidad> findByIdAndProveedorId(String id, String proveedorId);
 }

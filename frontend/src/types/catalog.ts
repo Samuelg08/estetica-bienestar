@@ -1,0 +1,1 @@
+export interface DetalleServicioPublico { servicioId: string; nombre: string; categoria: string; descripcion: string | null; duracionMinutos: number; precio: number; proveedorId: string; proveedorNombre: string; proveedorTitulo: string; aniosExperiencia: number; telefono: string; descripcionProfesional: string | null; especialidades: string | null; zonasCobertura: string[]; }

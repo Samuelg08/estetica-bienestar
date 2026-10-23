@@ -1,0 +1,32 @@
+package com.bienestar.backend.controllers;
+import com.bienestar.backend.dto.DetalleServicioPublicoDTO;
+import com.bienestar.backend.dto.ProveedorDisponibleResponseDTO;
+import com.bienestar.backend.dto.ServicioExploracionResponseDTO;
+import com.bienestar.backend.services.IExploracionService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api")
+public class ExploracionController {
+    private final IExploracionService exploracionService;
+    public ExploracionController(IExploracionService exploracionService) { this.exploracionService = exploracionService; }
+
+    @GetMapping("/providers")
+    public ResponseEntity<List<ProveedorDisponibleResponseDTO>> listarProveedores() { return ResponseEntity.ok(exploracionService.listarProveedoresDisponibles()); }
+
+    @GetMapping("/services")
+    public ResponseEntity<List<ServicioExploracionResponseDTO>> buscarServicios(@RequestParam(required = false) String nombre, @RequestParam(required = false) String categoria) {
+        return ResponseEntity.ok(exploracionService.buscarServicios(nombre, categoria));
+    }
+
+    @GetMapping("/catalog/services/{id}")
+    public ResponseEntity<DetalleServicioPublicoDTO> obtenerDetalleServicio(@PathVariable String id) {
+        return ResponseEntity.ok(exploracionService.obtenerDetalleServicio(id));
+    }
+}

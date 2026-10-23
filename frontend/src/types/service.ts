@@ -26,3 +26,7 @@ export interface ServicioResponse {
     estado: EstadoServicio;
     proveedorId: string;
 }
+
+export interface CambioEstadoServicioRequest {
+    estado: EstadoServicio;
+}

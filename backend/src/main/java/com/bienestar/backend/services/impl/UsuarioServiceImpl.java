@@ -50,22 +50,29 @@ public class UsuarioServiceImpl implements IUsuarioService {
             throw new CorreoDuplicadoException();
         }
 
-        // El id lo genera JPA (@GeneratedValue); no se asigna a mano.
+        String nombreLimpio = request.getNombre().trim();
+        String apellidoLimpio = request.getApellido().trim();
+        String nombreCompleto = (nombreLimpio + " " + apellidoLimpio).trim();
+        String telefonoLimpio = textoOpcional(request.getTelefono());
+
         Usuario usuario = Usuario.builder()
                 .correo(correo)
                 .passwordHash(passwordEncoder.encode(request.getContrasena()))
-                .nombre(request.getNombre().trim())
-                .apellido(request.getApellido().trim())
-                .telefono(textoOpcional(request.getTelefono()))
+                .nombre(nombreLimpio)
+                .apellido(apellidoLimpio)
+                .telefono(telefonoLimpio)
                 .rol(request.getRol())
                 .build();
 
         if (request.getRol() == RolUsuario.CLIENTE) {
+            String direccion = request.getDireccionPrincipal().trim();
             Cliente cliente = Cliente.builder()
-                    .direccionPrincipal(request.getDireccionPrincipal().trim())
+                    .direccionPrincipal(direccion)
+                    .direccionAtencion(direccion)
+                    .nombreCompleto(nombreCompleto)
+                    .telefono(telefonoLimpio)
                     .usuario(usuario)
                     .build();
-            // Usuario.cliente tiene cascade = ALL, así que se guarda junto con el usuario.
             usuario.setCliente(cliente);
         }
 
@@ -77,9 +84,12 @@ public class UsuarioServiceImpl implements IUsuarioService {
         }
 
         if (request.getRol() == RolUsuario.PROVEEDOR) {
-            // No se asigna id: @MapsId lo toma del usuario.
             Proveedor proveedor = Proveedor.builder()
                     .usuario(guardado)
+                    .nombreCompleto(nombreCompleto)
+                    .telefono(telefonoLimpio)
+                    .tituloProfesional("")
+                    .aniosExperiencia(0)
                     .zonaAtencion(request.getZonaAtencion().trim())
                     .descripcionPerfil(textoOpcional(request.getDescripcionPerfil()))
                     .build();

@@ -38,31 +38,28 @@ public class Usuario {
     @Column(name = "contrasena", length = 255, nullable = false)
     private String passwordHash;
 
-    @Column(name = "nombres", length = 30, nullable = false)
+    @Column(name = "nombres", length = 50, nullable = false)
     private String nombre;
 
-    @Column(name = "apellidos", length = 30, nullable = false)
+    @Column(name = "apellidos", length = 50, nullable = false)
     private String apellido;
 
-    @Column(name = "telefono", length = 15)
+    @Column(name = "telefono", length = 20)
     private String telefono;
 
     @Convert(converter = RolUsuarioConverter.class)
-    @Column(name = "rol", length = 1, nullable = false)
+    @Column(name = "rol", length = 20, nullable = false)
     private RolUsuario rol;
 
-    // OJO: esta columna NO está en tu esquema actual. Ejecuta el ALTER TABLE indicado.
     @Column(name = "version_sesion", nullable = false)
     private long versionSesion;
 
-    // OJO: esta columna NO está en tu esquema actual. Ejecuta el ALTER TABLE indicado.
     @Column(name = "fecha_creacion", insertable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 
     @OneToOne(mappedBy = "usuario", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Cliente cliente;
 
-    // Constructor de conveniencia (por si otras clases lo usan)
     public Usuario(String id, String correo, String passwordHash, RolUsuario rol) {
         this.id = id;
         this.correo = correo;

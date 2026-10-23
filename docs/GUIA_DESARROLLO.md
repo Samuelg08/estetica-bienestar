@@ -9,23 +9,23 @@
 Antes de modificar código, este es el propósito de los archivos activos del repositorio:
 
 ### A. Base de Datos (`database/`)
-* **`database/schema.sql`:** Contiene la estructura formal (DDL) de la base de datos `bienestar_en_casa`. Define las tablas `USUARIOS` (con `version_sesion`), `PROVEEDORES` y `SERVICIOS`.
+* **`database/schema.sql`:** Contiene la estructura formal (DDL) de la base de datos `bienestar_en_casa`. Define las tablas `usuarios` (con `version_sesion`), `proveedores` y `servicios`.
 * **`database/seed.sql`:** Registros semilla de prueba para pruebas manuales locales.
 
 ### B. Backend Spring Boot (`backend/src/main/java/com/bienestar/backend/`)
 * **`BackendApplication.java`:** Punto de entrada del servidor Spring Boot. **No se modifica.**
 * **`config/CorsConfig.java`:** Habilita la comunicación HTTP entre el puerto `5173` (Svelte) y el `8080` (Spring Boot).
 * **`entities/` (`Usuario.java`, `Proveedor.java`, `Servicio.java`):** Clases JPA que representan las tablas físicas de MySQL.
-* **`repositories/ServicioRepository.java`:** Interfaz de Spring Data JPA para consultar y persistir en la tabla `SERVICIOS`.
+* **`repositories/ServicioRepository.java`:** Interfaz de Spring Data JPA para consultar y persistir en la tabla `servicios`.
 * **`services/IServicioService.java` y `services/impl/ServicioServiceImpl.java`:** Lógica de negocio de la HU-06 (validaciones de precio, duración y asociación al proveedor).
 * **`controllers/ServicioController.java`:** Endpoint `POST /api/services` que recibe las solicitudes de creación de servicios.
 * **`dto/request/ServicioRequestDTO.java` y `dto/response/ServicioResponseDTO.java`:** Objetos de transferencia que definen el contrato JSON exacto que viaja por la red.
 * **`resources/application.properties`:** Parámetros de conexión JDBC a MySQL local.
 
 ### C. Frontend Svelte + TypeScript (`frontend/`)
-* **`index.html`:** Contenedor HTML base con las fuentes editoriales (`Playfair Display` y `Plus Jakarta Sans`).
+* **`index.html`:** Contenedor HTML base con las fuentes de interfaz sans-serif (`Plus Jakarta Sans`).
 * **`src/main.ts`:** Inicializa y monta la aplicación Svelte en el DOM. **No se modifica.**
-* **`src/app.css`:** Importa Tailwind CSS v4 y define los tokens de color corporativos (`--color-aura-sand`, `--color-aura-midnight`, `--color-aura-copper`).
+* **`src/app.css`:** Importa Tailwind CSS v4 y define los tokens visuales del sistema **Dark Neon** (`#101017`, superficies `#1C1B26` / `#20202B`, bordes `#34313F`, textos `#F7F5FC` / `#A5A1B3` y acentos violeta, magenta y turquesa).
 * **`src/App.svelte`:** Componente raíz integrador que renderiza condicionalmente las pantallas del sistema.
 * **`src/types/service.ts`:** Tipos TypeScript (`ServicioRequest`, `ServicioResponse`) que reflejan los DTOs del backend.
 * **`src/lib/ServiceForm.svelte`:** Formulario visual de registro de servicios de la HU-06.
@@ -60,7 +60,7 @@ Sigue este orden de persistencia hacia la interfaz:
 
 ### Paso 1: Base de Datos (`database/schema.sql`)
 1. Verifica si los atributos requeridos ya existen en `schema.sql`.
-2. Si requieres tablas adicionales (ej. tabla `CLIENTES` para HU-04), agrégala al final del script mediante `CREATE TABLE IF NOT EXISTS` con llaves `VARCHAR(36)`.
+2. Si requieres tablas adicionales (ej. tabla `clientes` para HU-04), agrégala al final del script mediante `CREATE TABLE IF NOT EXISTS` con llaves `VARCHAR(36)`.
 
 ### Paso 2: Backend — DTOs y Entidad JPA
 1. Crea la entidad en `backend/src/main/java/com/bienestar/backend/entities/` mapeando tipos exactos de MySQL.
@@ -79,10 +79,13 @@ Sigue este orden de persistencia hacia la interfaz:
 
 ### Paso 5: Frontend — Tipos TypeScript y Vista Svelte
 1. **Tipos:** Crea tus interfaces en `frontend/src/types/` replicando fielmente los DTOs de Java.
-2. **Vista:** Diseña el componente `.svelte` en `frontend/src/views/` utilizando `<script lang="ts">` y clases utilitarias de Tailwind CSS v4 con la paleta corporativa:
-   - Fondo marfil: `bg-[#FAF8F5]`
-   - Azul medianoche: `text-[#0B1528]`, `bg-[#0B1528]`
-   - Cobre: `text-[#B8785E]`, `border-[#B8785E]`, `bg-[#B8785E]`
+2. **Vista:** Diseña el componente `.svelte` en `frontend/src/views/` utilizando `<script lang="ts">` y clases utilitarias de Tailwind CSS v4 bajo la dirección visual **Dark Neon** (consultar `frontend/AGENTS.md`):
+   - Fondo principal: `bg-[#101017]`
+   - Superficies de tarjetas y paneles: `bg-[#1C1B26]`, secundaria `bg-[#20202B]`
+   - Bordes estructurales: `border-[#34313F]`
+   - Textos: principal `text-[#F7F5FC]`, secundario `text-[#A5A1B3]`
+   - Acentos funcionales: Violeta eléctrico (`#8060FF`), Magenta (`#FF5597`), Turquesa (`#35D6D0`)
+   - Tipografía y estructura: Sans-serif funcional (`Plus Jakarta Sans`), catálogo en cuadrícula amplia de escritorio, microinteracciones sutiles y transiciones nativas respetando `prefers-reduced-motion`.
 3. **Prueba:** Enlaza la vista en `frontend/src/App.svelte` mediante un selector condicional para probar la interacción sin pisar el trabajo de otros.
 
 ---

@@ -19,3 +19,19 @@ Authorization: Bearer <accessToken>
   "precio": 85000.00,
   "estado": "ACTIVO"
 }
+
+###
+GET http://localhost:8080/api/clients/profile
+Authorization: Bearer <accessTokenCliente>
+
+###
+PUT http://localhost:8080/api/clients/profile
+Content-Type: application/json
+Authorization: Bearer <accessTokenCliente>
+
+{
+  "nombreCompleto": "Laura Gómez",
+  "telefono": "300 123 4567",
+  "direccionAtencion": "Calle 5 # 38-20, Apto 301",
+  "barrioComuna": "Comuna 17 - Ciudad Jardín"
+}

@@ -1,0 +1,440 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import type {
+    Disponibilidad,
+    ProveedorResumen,
+    SolicitudServicioRequest,
+    SolicitudServicioResponse
+  } from '../types/solicitud';
+  import type { ServicioResponse } from '../types/service';
+  import {
+    crearSolicitud,
+    obtenerDisponibilidadProveedor,
+    obtenerProveedores
+  } from '../services/solicitud';
+
+  let { accessToken } = $props<{ accessToken: string }>();
+
+  let proveedores = $state<ProveedorResumen[]>([]);
+  let proveedorSeleccionadoId = $state<string>('');
+  let servicioSeleccionadoId = $state<string>('');
+  let serviciosDisponibles = $state<ServicioResponse[]>([]);
+  let disponibilidadesProveedor = $state<Disponibilidad[]>([]);
+
+  let fecha = $state<string>('');
+  let hora = $state<string>('');
+  let direccion = $state<string>('');
+  let barrio = $state<string>('');
+  let informacionComplementaria = $state<string>('');
+  let observaciones = $state<string>('');
+
+  let cargandoDatos = $state<boolean>(true);
+  let guardando = $state<boolean>(false);
+  let mensajeExito = $state<string | null>(null);
+  let mensajeError = $state<string | null>(null);
+  let solicitudCreada = $state<SolicitudServicioResponse | null>(null);
+
+  const diasSemanaNombres: Record<string, string> = {
+    'L': 'Lunes',
+    'M': 'Martes',
+    'W': 'Miércoles',
+    'J': 'Jueves',
+    'V': 'Viernes',
+    'S': 'Sábado',
+    'D': 'Domingo'
+  };
+
+  const formatoPrecio = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0
+  });
+
+  const servicioActual = $derived(
+    serviciosDisponibles.find((s) => s.id === servicioSeleccionadoId) || null
+  );
+
+  const proveedorActual = $derived(
+    proveedores.find((p) => p.id === proveedorSeleccionadoId) || null
+  );
+
+  const horaFinEstimada = $derived.by(() => {
+    if (!hora || !servicioActual) return null;
+    const partes = hora.split(':');
+    if (partes.length < 2) return null;
+    const h = parseInt(partes[0], 10);
+    const m = parseInt(partes[1], 10);
+    if (isNaN(h) || isNaN(m)) return null;
+
+    const totalMinutos = h * 60 + m + servicioActual.duracionMinutos;
+    const finalH = Math.floor(totalMinutos / 60) % 24;
+    const finalM = totalMinutos % 60;
+    return `${String(finalH).padStart(2, '0')}:${String(finalM).padStart(2, '0')}`;
+  });
+
+  onMount(async () => {
+    cargandoDatos = true;
+    try {
+      proveedores = await obtenerProveedores(accessToken);
+    } catch (err) {
+      mensajeError = err instanceof Error ? err.message : 'Error al cargar lista de proveedores.';
+    } finally {
+      cargandoDatos = false;
+    }
+  });
+
+  async function alCambiarProveedor() {
+    servicioSeleccionadoId = '';
+    disponibilidadesProveedor = [];
+    const prov = proveedores.find((p) => p.id === proveedorSeleccionadoId);
+    serviciosDisponibles = prov ? prov.servicios : [];
+
+    if (proveedorSeleccionadoId) {
+      try {
+        disponibilidadesProveedor = await obtenerDisponibilidadProveedor(
+          proveedorSeleccionadoId,
+          accessToken
+        );
+      } catch {
+        disponibilidadesProveedor = [];
+      }
+    }
+  }
+
+  async function handleSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    mensajeExito = null;
+    mensajeError = null;
+    solicitudCreada = null;
+
+    if (!proveedorSeleccionadoId) {
+      mensajeError = 'Por favor selecciona un proveedor.';
+      return;
+    }
+    if (!servicioSeleccionadoId) {
+      mensajeError = 'Por favor selecciona un servicio.';
+      return;
+    }
+    if (!fecha || !hora) {
+      mensajeError = 'Por favor ingresa la fecha y hora de atención.';
+      return;
+    }
+    if (!direccion.trim()) {
+      mensajeError = 'Por favor ingresa la dirección de atención.';
+      return;
+    }
+    if (!barrio.trim()) {
+      mensajeError = 'Por favor ingresa el barrio o sector.';
+      return;
+    }
+
+    const fechaHora = `${fecha}T${hora}:00`;
+
+    const requestPayload: SolicitudServicioRequest = {
+      proveedorId: proveedorSeleccionadoId,
+      servicioId: servicioSeleccionadoId,
+      fechaHora,
+      direccion: direccion.trim(),
+      barrio: barrio.trim(),
+      informacionComplementaria: informacionComplementaria.trim() || undefined,
+      observaciones: observaciones.trim() || undefined
+    };
+
+    guardando = true;
+    try {
+      solicitudCreada = await crearSolicitud(requestPayload, accessToken);
+      mensajeExito = `¡Solicitud registrada con éxito! Tu servicio está en estado "Pendiente" y conservará las tarifas vigentes acordadas.`;
+
+      proveedorSeleccionadoId = '';
+      servicioSeleccionadoId = '';
+      serviciosDisponibles = [];
+      disponibilidadesProveedor = [];
+      fecha = '';
+      hora = '';
+      direccion = '';
+      barrio = '';
+      informacionComplementaria = '';
+      observaciones = '';
+    } catch (err) {
+      mensajeError = err instanceof Error ? err.message : 'Error al registrar la solicitud.';
+    } finally {
+      guardando = false;
+    }
+  }
+</script>
+
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <div class="bg-white border border-[#D8CCC3] rounded-3xl shadow-[0_4px_25px_-4px_rgba(11,21,40,0.08)] p-6 sm:p-10">
+    <div class="border-b border-[#E6DED8] pb-6 mb-8">
+      <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#B8785E]">
+        Agendamiento a Domicilio • HU-012
+      </span>
+      <h2 class="font-editorial text-3xl font-extrabold text-[#0B1528] tracking-tight mt-2">
+        Crear Solicitud de Servicio
+      </h2>
+      <p class="text-[#657082] text-sm mt-2 leading-relaxed">
+        Selecciona un especialista de bienestar y el servicio que deseas recibir a domicilio en Santiago de Cali. Conservarás las condiciones del catálogo vigentes al momento del envío.
+      </p>
+    </div>
+
+    {#if mensajeError}
+      <div class="mb-6 p-4 bg-red-50/80 border border-red-200 text-red-800 rounded-2xl text-sm flex items-start gap-3" role="alert">
+        <svg class="w-5 h-5 text-red-600 shrink-0 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clip-rule="evenodd" />
+        </svg>
+        <span>{mensajeError}</span>
+      </div>
+    {/if}
+
+    {#if mensajeExito && solicitudCreada}
+      <div class="mb-8 p-6 bg-[#FAF8F5] border border-[#B8785E] rounded-3xl text-[#0B1528]" role="status">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+          <h3 class="font-bold text-base text-[#0B1528]">{mensajeExito}</h3>
+        </div>
+        <div class="mt-4 pt-4 border-t border-[#E6DED8] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <span class="text-[#657082] block">Código de Solicitud:</span>
+            <span class="font-mono font-bold text-[#0B1528] text-[11px] break-all">{solicitudCreada.id}</span>
+          </div>
+          <div>
+            <span class="text-[#657082] block">Estado inicial:</span>
+            <span class="inline-block px-2.5 py-0.5 mt-0.5 font-bold rounded-full bg-[#0B1528] text-[#FAF8F5]">
+              {solicitudCreada.estado}
+            </span>
+          </div>
+          <div>
+            <span class="text-[#657082] block">Servicio Solicitado (Snapshot):</span>
+            <span class="font-bold text-[#0B1528]">{solicitudCreada.servicioNombre}</span>
+          </div>
+          <div>
+            <span class="text-[#657082] block">Tarifa Congelada:</span>
+            <span class="font-bold text-[#B8785E]">{formatoPrecio.format(solicitudCreada.servicioPrecio)}</span>
+          </div>
+          <div>
+            <span class="text-[#657082] block">Periodo Calculado:</span>
+            <span class="font-bold text-[#0B1528]">
+              {solicitudCreada.fechaHoraInicio.replace('T', ' ')} a {solicitudCreada.fechaHoraFin.substring(11, 16)} ({solicitudCreada.servicioDuracionMinutos} min)
+            </span>
+          </div>
+          <div>
+            <span class="text-[#657082] block">Lugar de Atención:</span>
+            <span class="font-bold text-[#0B1528]">{solicitudCreada.direccionAtencion}, {solicitudCreada.barrio}</span>
+          </div>
+        </div>
+      </div>
+    {/if}
+
+    <form onsubmit={handleSubmit} class="space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div>
+          <label for="proveedor" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+            Proveedor / Especialista *
+          </label>
+          <select
+            id="proveedor"
+            bind:value={proveedorSeleccionadoId}
+            onchange={alCambiarProveedor}
+            disabled={cargandoDatos || guardando}
+            class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
+            required
+          >
+            <option value="">Selecciona un especialista…</option>
+            {#each proveedores as p}
+              <option value={p.id}>
+                {p.nombreCompleto} ({p.zonaAtencion})
+              </option>
+            {/each}
+          </select>
+          {#if proveedorActual?.descripcionPerfil}
+            <p class="text-[11px] text-[#657082] mt-1.5 italic">
+              "{proveedorActual.descripcionPerfil}"
+            </p>
+          {/if}
+        </div>
+
+        <div>
+          <label for="servicio" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+            Servicio a Domicilio *
+          </label>
+          <select
+            id="servicio"
+            bind:value={servicioSeleccionadoId}
+            disabled={!proveedorSeleccionadoId || guardando}
+            class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors disabled:opacity-60"
+            required
+          >
+            <option value="">
+              {#if !proveedorSeleccionadoId}
+                Primero selecciona un proveedor…
+              {:else if serviciosDisponibles.length === 0}
+                El proveedor no tiene servicios activos
+              {:else}
+                Selecciona un servicio…
+              {/if}
+            </option>
+            {#each serviciosDisponibles as s}
+              <option value={s.id}>
+                {s.nombre} — {formatoPrecio.format(s.precio)} ({s.duracionMinutos} min)
+              </option>
+            {/each}
+          </select>
+        </div>
+      </div>
+
+      {#if servicioActual}
+        <div class="p-4 bg-[#FAF8F5] border border-[#E6DED8] rounded-2xl flex flex-wrap justify-between items-center gap-3 text-xs">
+          <div>
+            <span class="text-[#657082] block text-[11px]">Categoría</span>
+            <span class="font-bold text-[#0B1528]">{servicioActual.categoria}</span>
+          </div>
+          <div>
+            <span class="text-[#657082] block text-[11px]">Duración Estimada</span>
+            <span class="font-bold text-[#0B1528]">{servicioActual.duracionMinutos} minutos</span>
+          </div>
+          <div>
+            <span class="text-[#657082] block text-[11px]">Tarifa Oficial</span>
+            <span class="font-bold text-[#B8785E] text-sm">{formatoPrecio.format(servicioActual.precio)}</span>
+          </div>
+          {#if servicioActual.descripcion}
+            <div class="w-full pt-2 border-t border-[#E6DED8] text-[#657082] text-[11px]">
+              {servicioActual.descripcion}
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+      {#if disponibilidadesProveedor.length > 0}
+        <div class="p-4 bg-amber-50/60 border border-amber-200/70 rounded-2xl text-xs">
+          <span class="font-bold text-[#0B1528] block mb-1">
+            Horarios de disponibilidad registrados por el proveedor:
+          </span>
+          <div class="flex flex-wrap gap-2 mt-1.5">
+            {#each disponibilidadesProveedor as d}
+              <span class="px-2.5 py-1 bg-white border border-amber-200 rounded-full text-[11px] text-[#0B1528] font-medium">
+                {#if d.tipo === 'D' && d.diaSemana && d.horaInicio && d.horaFin}
+                  {diasSemanaNombres[d.diaSemana] || `Día ${d.diaSemana}`}: {d.horaInicio.substring(0, 5)} - {d.horaFin.substring(0, 5)}
+                {:else if d.tipo === 'N' && d.fechaInicio && d.fechaFin}
+                  No disponible: {d.fechaInicio} a {d.fechaFin}
+                {/if}
+              </span>
+            {/each}
+          </div>
+        </div>
+      {/if}
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div>
+          <label for="fecha" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+            Fecha de Atención *
+          </label>
+          <input
+            type="date"
+            id="fecha"
+            bind:value={fecha}
+            disabled={guardando}
+            class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="hora" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+            Hora de Inicio *
+          </label>
+          <input
+            type="time"
+            id="hora"
+            bind:value={hora}
+            disabled={guardando}
+            class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
+            required
+          />
+          {#if horaFinEstimada}
+            <p class="text-[11px] text-[#657082] mt-1.5">
+              Hora de finalización estimada: <strong>{horaFinEstimada}</strong>
+            </p>
+          {/if}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div>
+          <label for="direccion" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+            Dirección de Atención *
+          </label>
+          <input
+            type="text"
+            id="direccion"
+            bind:value={direccion}
+            placeholder="Ej. Calle 5 # 38 - 25"
+            disabled={guardando}
+            maxlength="100"
+            class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="barrio" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+            Barrio o Sector (Cali) *
+          </label>
+          <input
+            type="text"
+            id="barrio"
+            bind:value={barrio}
+            placeholder="Ej. Tequendama, San Fernando, Granada"
+            disabled={guardando}
+            maxlength="50"
+            class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
+            required
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="complemento" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+          Información Complementaria del Lugar (Opcional)
+        </label>
+        <input
+          type="text"
+          id="complemento"
+          bind:value={informacionComplementaria}
+          placeholder="Ej. Edificio Las Palmas, Apto 401, Torre B"
+          disabled={guardando}
+          maxlength="255"
+          class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors"
+        />
+      </div>
+
+      <div>
+        <label for="observaciones" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+          Observaciones para el Especialista (Opcional)
+        </label>
+        <textarea
+          id="observaciones"
+          bind:value={observaciones}
+          rows="3"
+          placeholder="Ej. Disponer de espacio iluminado para camilla portátil; timbre no funciona."
+          disabled={guardando}
+          maxlength="255"
+          class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-colors resize-none"
+        ></textarea>
+      </div>
+
+      <div class="pt-4 border-t border-[#E6DED8] flex flex-col sm:flex-row items-center justify-between gap-4">
+        <p class="text-xs text-[#657082]">
+          Al confirmar, se enviará la solicitud al especialista en estado <strong>Pendiente</strong>.
+        </p>
+
+        <button
+          type="submit"
+          disabled={guardando || cargandoDatos}
+          class="w-full sm:w-auto px-8 py-3.5 bg-[#0B1528] text-[#FAF8F5] hover:bg-[#182A4A] disabled:opacity-50 text-xs font-bold uppercase tracking-widest rounded-full shadow-sm transition-colors cursor-pointer"
+        >
+          {guardando ? 'Registrando…' : 'Crear Solicitud de Servicio'}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

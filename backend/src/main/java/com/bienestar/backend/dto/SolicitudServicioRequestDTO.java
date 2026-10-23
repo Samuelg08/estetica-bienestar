@@ -1,0 +1,45 @@
+package com.bienestar.backend.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class SolicitudServicioRequestDTO {
+
+    @NotBlank(message = "El proveedor es obligatorio")
+    private String proveedorId;
+
+    @NotBlank(message = "El servicio es obligatorio")
+    private String servicioId;
+
+    @NotNull(message = "La fecha y hora son obligatorias")
+    private LocalDateTime fechaHora;
+
+    @NotBlank(message = "La dirección de atención es obligatoria")
+    @Size(max = 100, message = "La dirección no puede exceder 100 caracteres")
+    private String direccion;
+
+    @NotBlank(message = "El barrio o sector es obligatorio")
+    @Size(max = 50, message = "El barrio no puede exceder 50 caracteres")
+    private String barrio;
+
+    @Size(max = 255, message = "La información complementaria no puede exceder 255 caracteres")
+    private String informacionComplementaria;
+
+    @Size(max = 255, message = "Las observaciones no pueden exceder 255 caracteres")
+    private String observaciones;
+
+    private String clienteId;
+}

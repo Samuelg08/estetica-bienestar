@@ -45,3 +45,52 @@ CREATE TABLE IF NOT EXISTS SERVICIOS (
                                          CONSTRAINT chk_servicio_duracion CHECK (duracion_minutos > 0),
                                          CONSTRAINT chk_servicio_precio CHECK (precio > 0.00)
 ) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS disponibilidad (
+    id CHAR(36) NOT NULL,
+    dia_semana ENUM('L','M','W','J','V','S','D') NULL,
+    hora_inicio TIME NULL,
+    hora_fin TIME NULL,
+    fecha_inicio DATE NULL,
+    fecha_fin DATE NULL,
+    tipo ENUM('D','N') NOT NULL,
+    PROVEEDORES_USUARIO_id CHAR(36) NOT NULL,
+    CONSTRAINT pk_disponibilidad PRIMARY KEY (id),
+    CONSTRAINT fk_disponibilidad_proveedores FOREIGN KEY (PROVEEDORES_USUARIO_id)
+        REFERENCES PROVEEDORES (USUARIO_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
+    id VARCHAR(36) NOT NULL,
+    cliente_id VARCHAR(36) NOT NULL,
+    proveedor_id VARCHAR(36) NOT NULL,
+    servicio_id VARCHAR(36) NOT NULL,
+    servicio_nombre VARCHAR(30) NOT NULL,
+    servicio_precio DECIMAL(10,2) NOT NULL,
+    servicio_duracion_minutos INT NOT NULL,
+    fecha_hora_inicio DATETIME NOT NULL,
+    fecha_hora_fin DATETIME NOT NULL,
+    direccion_atencion VARCHAR(100) NOT NULL,
+    barrio VARCHAR(50) NOT NULL,
+    informacion_complementaria VARCHAR(255) NULL,
+    observaciones VARCHAR(255) NULL,
+    estado VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
+    fecha_creacion DATETIME NOT NULL,
+    fecha_ultima_actualizacion DATETIME NOT NULL,
+    CONSTRAINT pk_solicitudes_servicio PRIMARY KEY (id),
+    CONSTRAINT fk_solicitudes_cliente FOREIGN KEY (cliente_id)
+        REFERENCES USUARIOS (id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_solicitudes_proveedor FOREIGN KEY (proveedor_id)
+        REFERENCES PROVEEDORES (USUARIO_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_solicitudes_servicio FOREIGN KEY (servicio_id)
+        REFERENCES SERVICIOS (id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;

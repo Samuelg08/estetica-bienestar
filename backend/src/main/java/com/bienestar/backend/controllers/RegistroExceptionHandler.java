@@ -105,4 +105,34 @@ public class RegistroExceptionHandler {
                         exception.getMessage()
                 ));
     }
+
+    @ExceptionHandler(com.bienestar.backend.exceptions.HorarioNoDisponibleException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarHorarioNoDisponible(com.bienestar.backend.exceptions.HorarioNoDisponibleException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.BAD_REQUEST.value(),
+                        HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                        exception.getMessage()
+                ));
+    }
+
+    @ExceptionHandler(com.bienestar.backend.exceptions.AccesoDenegadoException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarAccesoDenegado(com.bienestar.backend.exceptions.AccesoDenegadoException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.FORBIDDEN.value(),
+                        HttpStatus.FORBIDDEN.getReasonPhrase(),
+                        exception.getMessage()
+                ));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarArgumentoInvalido(IllegalArgumentException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.BAD_REQUEST.value(),
+                        HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                        exception.getMessage()
+                ));
+    }
 }

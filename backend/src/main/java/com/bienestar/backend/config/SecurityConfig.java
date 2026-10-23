@@ -38,6 +38,8 @@ public class SecurityConfig {
                 "/api/auth/login",
                 "/api/v1/auth/recuperacion-password/solicitar",
                 "/api/v1/auth/recuperacion-password/restablecer").permitAll()
+        .requestMatchers(HttpMethod.POST, "/api/solicitudes").hasRole("CLIENTE")
+        .requestMatchers(HttpMethod.POST, "/api/solicitudes/disponibilidad").hasRole("PROVEEDOR")
         .requestMatchers("/api/services/**").hasRole("PROVEEDOR")
         .requestMatchers("/api/**").authenticated()
         .anyRequest().permitAll()

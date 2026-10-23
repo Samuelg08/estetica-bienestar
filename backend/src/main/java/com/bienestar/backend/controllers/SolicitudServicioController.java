@@ -1,0 +1,71 @@
+package com.bienestar.backend.controllers;
+
+import com.bienestar.backend.dto.DisponibilidadDTO;
+import com.bienestar.backend.dto.ProveedorResumenDTO;
+import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
+import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
+import com.bienestar.backend.services.ISolicitudServicioService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/solicitudes")
+public class SolicitudServicioController {
+
+    private final ISolicitudServicioService solicitudServicioService;
+
+    public SolicitudServicioController(ISolicitudServicioService solicitudServicioService) {
+        this.solicitudServicioService = solicitudServicioService;
+    }
+
+    @PostMapping
+    public ResponseEntity<SolicitudServicioResponseDTO> crearSolicitud(
+            @Valid @RequestBody SolicitudServicioRequestDTO request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        SolicitudServicioResponseDTO creada = solicitudServicioService.crearSolicitud(request, jwt.getSubject());
+        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
+    }
+
+    @GetMapping
+    public ResponseEntity<List<SolicitudServicioResponseDTO>> listarSolicitudes(
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        List<SolicitudServicioResponseDTO> solicitudes = solicitudServicioService.listarSolicitudesCliente(jwt.getSubject());
+        return ResponseEntity.ok(solicitudes);
+    }
+
+    @GetMapping("/proveedores")
+    public ResponseEntity<List<ProveedorResumenDTO>> listarProveedores() {
+        List<ProveedorResumenDTO> proveedores = solicitudServicioService.listarProveedoresDisponibles();
+        return ResponseEntity.ok(proveedores);
+    }
+
+    @GetMapping("/proveedores/{proveedorId}/disponibilidad")
+    public ResponseEntity<List<DisponibilidadDTO>> consultarDisponibilidad(
+            @PathVariable String proveedorId
+    ) {
+        List<DisponibilidadDTO> disponibilidad = solicitudServicioService.consultarDisponibilidadProveedor(proveedorId);
+        return ResponseEntity.ok(disponibilidad);
+    }
+
+    @PostMapping("/disponibilidad")
+    public ResponseEntity<DisponibilidadDTO> registrarDisponibilidad(
+            @Valid @RequestBody DisponibilidadDTO dto,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        DisponibilidadDTO creada = solicitudServicioService.registrarDisponibilidad(dto, jwt.getSubject());
+        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
+    }
+}

@@ -6,6 +6,7 @@
   import LoginForm from './views/LoginForm.svelte';
   import RegistrationForm from './views/RegistrationForm.svelte';
   import ServiceForm from './views/ServiceForm.svelte';
+  import SolicitudServicioForm from './views/SolicitudServicioForm.svelte';
   import { cerrarSesion, consultarSesion } from './services/auth';
   import type { AuthResponse, SesionActiva } from './types/auth';
 
@@ -184,6 +185,8 @@
         </section>
         {#if sesion.usuario.rol === 'PROVEEDOR'}
           <ServiceForm accessToken={sesion.accessToken} />
+        {:else if sesion.usuario.rol === 'CLIENTE'}
+          <SolicitudServicioForm accessToken={sesion.accessToken} />
         {/if}
       </div>
     {:else}

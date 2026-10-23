@@ -1,0 +1,280 @@
+package com.bienestar.backend.services.impl;
+
+import com.bienestar.backend.dto.DisponibilidadDTO;
+import com.bienestar.backend.dto.ProveedorResumenDTO;
+import com.bienestar.backend.dto.ServicioResponseDTO;
+import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
+import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
+import com.bienestar.backend.entities.Disponibilidad;
+import com.bienestar.backend.entities.Proveedor;
+import com.bienestar.backend.entities.RolUsuario;
+import com.bienestar.backend.entities.Servicio;
+import com.bienestar.backend.entities.SolicitudServicio;
+import com.bienestar.backend.entities.Usuario;
+import com.bienestar.backend.exceptions.AccesoDenegadoException;
+import com.bienestar.backend.exceptions.HorarioNoDisponibleException;
+import com.bienestar.backend.repositories.DisponibilidadRepository;
+import com.bienestar.backend.repositories.ProveedorRepository;
+import com.bienestar.backend.repositories.ServicioRepository;
+import com.bienestar.backend.repositories.SolicitudServicioRepository;
+import com.bienestar.backend.repositories.UsuarioRepository;
+import com.bienestar.backend.services.ISolicitudServicioService;
+import jakarta.persistence.EntityNotFoundException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+
+@Service
+public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
+
+    private final SolicitudServicioRepository solicitudServicioRepository;
+    private final DisponibilidadRepository disponibilidadRepository;
+    private final ProveedorRepository proveedorRepository;
+    private final ServicioRepository servicioRepository;
+    private final UsuarioRepository usuarioRepository;
+
+    public SolicitudServicioServiceImpl(
+            SolicitudServicioRepository solicitudServicioRepository,
+            DisponibilidadRepository disponibilidadRepository,
+            ProveedorRepository proveedorRepository,
+            ServicioRepository servicioRepository,
+            UsuarioRepository usuarioRepository
+    ) {
+        this.solicitudServicioRepository = solicitudServicioRepository;
+        this.disponibilidadRepository = disponibilidadRepository;
+        this.proveedorRepository = proveedorRepository;
+        this.servicioRepository = servicioRepository;
+        this.usuarioRepository = usuarioRepository;
+    }
+
+    @Override
+    @Transactional
+    public SolicitudServicioResponseDTO crearSolicitud(SolicitudServicioRequestDTO request, String usuarioAutenticadoId) {
+        Usuario usuario = usuarioRepository.findById(usuarioAutenticadoId)
+                .orElseThrow(() -> new EntityNotFoundException("El usuario autenticado no existe"));
+
+        if (usuario.getRol() != RolUsuario.CLIENTE) {
+            throw new AccesoDenegadoException("Solo los clientes pueden crear solicitudes de servicio");
+        }
+
+        if (request.getClienteId() != null && !request.getClienteId().isBlank() && !request.getClienteId().equals(usuarioAutenticadoId)) {
+            throw new AccesoDenegadoException("No está autorizado para crear solicitudes en nombre de otro cliente");
+        }
+
+        Proveedor proveedor = proveedorRepository.findById(request.getProveedorId())
+                .orElseThrow(() -> new EntityNotFoundException("El proveedor especificado no existe"));
+
+        Servicio servicio = servicioRepository.findById(request.getServicioId())
+                .orElseThrow(() -> new EntityNotFoundException("El servicio especificado no existe"));
+
+        if (!servicio.getProveedorId().equals(proveedor.getId())) {
+            throw new IllegalArgumentException("El servicio seleccionado no pertenece al proveedor especificado");
+        }
+
+        if (!"A".equalsIgnoreCase(servicio.getEstado()) && !"ACTIVO".equalsIgnoreCase(servicio.getEstado())) {
+            throw new IllegalArgumentException("El servicio seleccionado no se encuentra activo");
+        }
+
+        LocalDateTime fechaHoraInicio = request.getFechaHora();
+        Integer duracionMinutos = servicio.getDuracionMinutos();
+        LocalDateTime fechaHoraFin = fechaHoraInicio.plusMinutes(duracionMinutos);
+
+        validarDisponibilidadProveedor(proveedor.getId(), fechaHoraInicio, fechaHoraFin);
+
+        LocalDateTime ahora = LocalDateTime.now();
+
+        SolicitudServicio solicitud = SolicitudServicio.builder()
+                .clienteId(usuarioAutenticadoId)
+                .proveedorId(proveedor.getId())
+                .servicioId(servicio.getId())
+                .servicioNombre(servicio.getNombre())
+                .servicioPrecio(servicio.getPrecio())
+                .servicioDuracionMinutos(duracionMinutos)
+                .fechaHoraInicio(fechaHoraInicio)
+                .fechaHoraFin(fechaHoraFin)
+                .direccionAtencion(request.getDireccion().trim())
+                .barrio(request.getBarrio().trim())
+                .informacionComplementaria(textoOpcional(request.getInformacionComplementaria()))
+                .observaciones(textoOpcional(request.getObservaciones()))
+                .estado("Pendiente")
+                .fechaCreacion(ahora)
+                .fechaUltimaActualizacion(ahora)
+                .build();
+
+        SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
+        return mapearAResponseDTO(guardada);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProveedorResumenDTO> listarProveedoresDisponibles() {
+        return proveedorRepository.findAll().stream().map(proveedor -> {
+            Usuario usuario = proveedor.getUsuario();
+            String nombreCompleto = usuario != null ? usuario.getNombre() + " " + usuario.getApellido() : "Proveedor";
+            List<ServicioResponseDTO> serviciosActivos = servicioRepository.findByProveedorId(proveedor.getId()).stream()
+                    .filter(s -> "A".equalsIgnoreCase(s.getEstado()) || "ACTIVO".equalsIgnoreCase(s.getEstado()))
+                    .map(s -> new ServicioResponseDTO(
+                            s.getId(),
+                            s.getNombre(),
+                            s.getCategoria(),
+                            s.getDescripcion(),
+                            s.getDuracionMinutos(),
+                            s.getPrecio(),
+                            s.getEstado(),
+                            s.getProveedorId()
+                    ))
+                    .toList();
+
+            return ProveedorResumenDTO.builder()
+                    .id(proveedor.getId())
+                    .nombreCompleto(nombreCompleto)
+                    .zonaAtencion(proveedor.getZonaAtencion())
+                    .descripcionPerfil(proveedor.getDescripcionPerfil())
+                    .servicios(serviciosActivos)
+                    .build();
+        }).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DisponibilidadDTO> consultarDisponibilidadProveedor(String proveedorId) {
+        return disponibilidadRepository.findByProveedorId(proveedorId).stream()
+                .map(this::mapearADisponibilidadDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SolicitudServicioResponseDTO> listarSolicitudesCliente(String clienteId) {
+        return solicitudServicioRepository.findByClienteId(clienteId).stream()
+                .map(this::mapearAResponseDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public DisponibilidadDTO registrarDisponibilidad(DisponibilidadDTO dto, String proveedorId) {
+        String tipo = dto.getTipo() != null ? dto.getTipo().trim().toUpperCase() : "D";
+        if (!"D".equals(tipo) && !"N".equals(tipo)) {
+            throw new IllegalArgumentException("El tipo debe ser 'D' o 'N'");
+        }
+
+        if ("D".equals(tipo)) {
+            if (dto.getHoraInicio() == null || dto.getHoraFin() == null) {
+                throw new IllegalArgumentException("Las horas de inicio y fin son obligatorias para disponibilidad de tipo 'D'");
+            }
+            if (!dto.getHoraInicio().isBefore(dto.getHoraFin())) {
+                throw new IllegalArgumentException("La hora de inicio debe ser anterior a la hora de fin");
+            }
+            if (dto.getDiaSemana() == null || !List.of("L", "M", "W", "J", "V", "S", "D").contains(dto.getDiaSemana().trim().toUpperCase())) {
+                throw new IllegalArgumentException("El día de la semana debe ser uno de: L, M, W, J, V, S, D");
+            }
+        } else {
+            if (dto.getFechaInicio() == null || dto.getFechaFin() == null) {
+                throw new IllegalArgumentException("Las fechas de inicio y fin son obligatorias para periodos de tipo 'N'");
+            }
+            if (dto.getFechaInicio().isAfter(dto.getFechaFin())) {
+                throw new IllegalArgumentException("La fecha de inicio debe ser anterior o igual a la fecha de fin");
+            }
+        }
+
+        Disponibilidad disponibilidad = Disponibilidad.builder()
+                .proveedorId(proveedorId)
+                .diaSemana(dto.getDiaSemana() != null ? dto.getDiaSemana().trim().toUpperCase() : null)
+                .horaInicio(dto.getHoraInicio())
+                .horaFin(dto.getHoraFin())
+                .fechaInicio(dto.getFechaInicio())
+                .fechaFin(dto.getFechaFin())
+                .tipo(tipo)
+                .build();
+
+        Disponibilidad guardada = disponibilidadRepository.saveAndFlush(disponibilidad);
+        return mapearADisponibilidadDTO(guardada);
+    }
+
+    private void validarDisponibilidadProveedor(String proveedorId, LocalDateTime inicio, LocalDateTime fin) {
+        LocalDate fecha = inicio.toLocalDate();
+        LocalTime horaInicio = inicio.toLocalTime();
+        LocalTime horaFin = fin.toLocalTime();
+
+        boolean periodoBloqueado = disponibilidadRepository
+                .existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                        proveedorId, "N", fecha, fecha);
+
+        if (periodoBloqueado) {
+            throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible. El proveedor tiene un periodo no disponible registrado.");
+        }
+
+        String diaCodigo = obtenerCodigoDiaSemana(inicio.getDayOfWeek().getValue());
+        List<Disponibilidad> franjas = disponibilidadRepository
+                .findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo);
+
+        if (franjas.isEmpty()) {
+            throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible para el proveedor seleccionado.");
+        }
+
+        boolean dentroDeFranja = franjas.stream().anyMatch(slot ->
+                slot.getHoraInicio() != null && slot.getHoraFin() != null &&
+                !horaInicio.isBefore(slot.getHoraInicio()) && !horaFin.isAfter(slot.getHoraFin())
+        );
+
+        if (!dentroDeFranja) {
+            throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible para el proveedor seleccionado.");
+        }
+    }
+
+    private static String obtenerCodigoDiaSemana(int dayOfWeekValue) {
+        return switch (dayOfWeekValue) {
+            case 1 -> "L";
+            case 2 -> "M";
+            case 3 -> "W";
+            case 4 -> "J";
+            case 5 -> "V";
+            case 6 -> "S";
+            case 7 -> "D";
+            default -> throw new IllegalArgumentException("Día de la semana no válido: " + dayOfWeekValue);
+        };
+    }
+
+    private SolicitudServicioResponseDTO mapearAResponseDTO(SolicitudServicio s) {
+        return SolicitudServicioResponseDTO.builder()
+                .id(s.getId())
+                .clienteId(s.getClienteId())
+                .proveedorId(s.getProveedorId())
+                .servicioId(s.getServicioId())
+                .servicioNombre(s.getServicioNombre())
+                .servicioPrecio(s.getServicioPrecio())
+                .servicioDuracionMinutos(s.getServicioDuracionMinutos())
+                .fechaHoraInicio(s.getFechaHoraInicio())
+                .fechaHoraFin(s.getFechaHoraFin())
+                .direccionAtencion(s.getDireccionAtencion())
+                .barrio(s.getBarrio())
+                .informacionComplementaria(s.getInformacionComplementaria())
+                .observaciones(s.getObservaciones())
+                .estado(s.getEstado())
+                .fechaCreacion(s.getFechaCreacion())
+                .fechaUltimaActualizacion(s.getFechaUltimaActualizacion())
+                .build();
+    }
+
+    private DisponibilidadDTO mapearADisponibilidadDTO(Disponibilidad d) {
+        return DisponibilidadDTO.builder()
+                .id(d.getId())
+                .proveedorId(d.getProveedorId())
+                .diaSemana(d.getDiaSemana())
+                .horaInicio(d.getHoraInicio())
+                .horaFin(d.getHoraFin())
+                .fechaInicio(d.getFechaInicio())
+                .fechaFin(d.getFechaFin())
+                .tipo(d.getTipo())
+                .build();
+    }
+
+    private static String textoOpcional(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+}

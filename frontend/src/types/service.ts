@@ -30,3 +30,27 @@ export interface ServicioResponse {
 export interface CambioEstadoServicioRequest {
     estado: EstadoServicio;
 }
+
+export type TipoMultimedia = 'F' | 'V';
+
+export interface InsumoRequest {
+    nombre: string;
+}
+
+export interface InsumoResponse {
+    id: string;
+    nombre: string;
+}
+
+export interface MultimediaRequest {
+    url: string;
+    tipo: TipoMultimedia;
+    nombre: string;
+}
+
+export interface MultimediaResponse {
+    id: string;
+    url: string;
+    tipo: TipoMultimedia;
+    nombre: string;
+}

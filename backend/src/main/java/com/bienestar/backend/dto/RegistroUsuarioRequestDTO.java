@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import java.util.List;
 
 @Getter
 @Setter
@@ -51,6 +52,8 @@ public class RegistroUsuarioRequestDTO {
 
     @Size(max = 100, message = "La zona de atención no puede exceder 100 caracteres")
     private String zonaAtencion;
+
+    private List<String> zonasAtencionIds;
 
     @Size(max = 500, message = "La descripción del perfil no puede exceder 500 caracteres")
     private String descripcionPerfil; // opcional

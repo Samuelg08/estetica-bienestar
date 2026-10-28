@@ -10,7 +10,6 @@
         listarMisServicios
     } from '../services/service';
     import { transicionEntradaVista, transicionSuave, transicionTarjetaEscalonada } from '../lib/motion';
-    import ServiceComplementaryInfo from './ServiceComplementaryInfo.svelte';
 
     let { accessToken } = $props<{ accessToken: string }>();
 
@@ -31,7 +30,6 @@
     let cargandoServicioId = $state<string | null>(null);
     let cambiandoEstadoId = $state<string | null>(null);
     let servicioEditandoId = $state<string | null>(null);
-    let servicioComplementarioId = $state<string | null>(null);
 
     let isLoading = $state(false);
     let mensajeExito = $state<string | null>(null);
@@ -476,19 +474,8 @@
                                             {servicio.estado === 'ACTIVO' ? 'Desactivar' : 'Activar'}
                                         {/if}
                                     </button>
-                                    <button
-                                        type="button"
-                                        onclick={() => servicioComplementarioId = servicioComplementarioId === servicio.id ? null : servicio.id}
-                                        class="motion-btn py-1.5 px-3.5 bg-[#1C1B26] hover:bg-[#282838] text-[#35D6D0] border border-[#34313F] hover:border-[#35D6D0]/60 font-bold rounded-xl text-xs cursor-pointer"
-                                        aria-expanded={servicioComplementarioId === servicio.id}
-                                    >
-                                        {servicioComplementarioId === servicio.id ? 'Ocultar insumos y medios' : 'Gestionar insumos y medios'}
-                                    </button>
                                 </div>
                             </div>
-                            {#if servicioComplementarioId === servicio.id}
-                                <ServiceComplementaryInfo servicioId={servicio.id} {accessToken} />
-                            {/if}
                         </article>
                     {/each}
                 </div>

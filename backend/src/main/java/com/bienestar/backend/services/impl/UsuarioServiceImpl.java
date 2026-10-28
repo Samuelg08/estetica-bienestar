@@ -4,9 +4,13 @@ import com.bienestar.backend.dto.RegistroUsuarioRequestDTO;
 import com.bienestar.backend.dto.RegistroUsuarioResponseDTO;
 import com.bienestar.backend.entities.Cliente;
 import com.bienestar.backend.entities.Proveedor;
+import com.bienestar.backend.entities.PerfilProveedor;
+import com.bienestar.backend.entities.ZonaAtencion;
 import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.repositories.ProveedorRepository;
+import com.bienestar.backend.repositories.PerfilProveedorRepository;
+import com.bienestar.backend.repositories.ZonaAtencionRepository;
 import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.IUsuarioService;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
@@ -20,6 +24,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Service
 public class UsuarioServiceImpl implements IUsuarioService {
@@ -29,12 +36,18 @@ public class UsuarioServiceImpl implements IUsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final ProveedorRepository proveedorRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PerfilProveedorRepository perfilProveedorRepository;
+    private final ZonaAtencionRepository zonaAtencionRepository;
 
     public UsuarioServiceImpl(UsuarioRepository usuarioRepository, ProveedorRepository proveedorRepository,
-                              PasswordEncoder passwordEncoder) {
+                              PasswordEncoder passwordEncoder,
+                              PerfilProveedorRepository perfilProveedorRepository,
+                              ZonaAtencionRepository zonaAtencionRepository) {
         this.usuarioRepository = usuarioRepository;
         this.proveedorRepository = proveedorRepository;
         this.passwordEncoder = passwordEncoder;
+        this.perfilProveedorRepository = perfilProveedorRepository;
+        this.zonaAtencionRepository = zonaAtencionRepository;
     }
 
     @Override
@@ -94,6 +107,21 @@ public class UsuarioServiceImpl implements IUsuarioService {
                     .descripcionPerfil(textoOpcional(request.getDescripcionPerfil()))
                     .build();
             proveedorRepository.saveAndFlush(proveedor);
+            List<String> zonaIds = request.getZonasAtencionIds() == null ? List.of() : request.getZonasAtencionIds();
+            Set<String> idsUnicos = new HashSet<>(zonaIds);
+            if (idsUnicos.size() != zonaIds.size() || idsUnicos.size() > 37) {
+                throw new DatosRegistroInvalidosException(Map.of("zonasAtencionIds", "Selecciona hasta 37 zonas sin duplicados"));
+            }
+            List<ZonaAtencion> zonas = zonaAtencionRepository.findAllById(idsUnicos);
+            if (zonas.size() != idsUnicos.size()) {
+                throw new DatosRegistroInvalidosException(Map.of("zonasAtencionIds", "Selecciona únicamente zonas disponibles"));
+            }
+            PerfilProveedor perfil = PerfilProveedor.builder()
+                    .proveedorId(guardado.getId())
+                    .descripcionProfesional(textoOpcional(request.getDescripcionPerfil()))
+                    .zonasAtencion(new HashSet<>(zonas))
+                    .build();
+            perfilProveedorRepository.save(perfil);
         }
 
         return new RegistroUsuarioResponseDTO(guardado.getId(), correo, request.getRol());
@@ -122,6 +150,9 @@ public class UsuarioServiceImpl implements IUsuarioService {
             }
             if (esVacio(request.getZonaAtencion())) {
                 errores.put("zonaAtencion", "La zona de atención es obligatoria para proveedores");
+            }
+            if (request.getZonasAtencionIds() == null || request.getZonasAtencionIds().isEmpty()) {
+                errores.put("zonasAtencionIds", "Selecciona al menos una zona de atención");
             }
         }
         return errores;

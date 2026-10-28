@@ -1,14 +1,15 @@
 <script lang="ts">
     import { fade, fly } from 'svelte/transition';
     import type { RegistroRequest, RolUsuario } from '../types/auth';
+    import type { ZonaAtencion } from '../types/provider-profile';
     import { registrarUsuario } from '../services/auth';
+    import { consultarZonasAtencion } from '../services/provider-profile';
     import { transicionEntradaVista, transicionSuave } from '../lib/motion';
 
     const MAX_CORREO = 50;
     const MAX_NOMBRE = 30;
     const MAX_TELEFONO = 20;
     const MAX_DIRECCION = 60;
-    const MAX_ZONA = 100;
     const MAX_DESCRIPCION = 500;
 
     let rol = $state<RolUsuario>('CLIENTE');
@@ -18,12 +19,54 @@
     let apellido = $state('');
     let direccionPrincipal = $state('');
     let telefono = $state('');
-    let zonaAtencion = $state('');
+    let zonasDisponibles = $state<ZonaAtencion[]>([]);
+    let zonasSeleccionadas = $state<ZonaAtencion[]>([]);
+    let busquedaZona = $state('');
+    let mostrarOpciones = $state(false);
+    let errorCargaZonas = $state<string | null>(null);
     let descripcionPerfil = $state('');
     let cargando = $state(false);
     let mensajeExito = $state<string | null>(null);
     let mensajeError = $state<string | null>(null);
     let errores = $state<Record<string, string>>({});
+    let zonasFiltradas = $derived(zonasDisponibles.filter((zona) =>
+        !zonasSeleccionadas.some((seleccionada) => seleccionada.id === zona.id)
+        && zona.nombre.toLocaleLowerCase('es').includes(busquedaZona.trim().toLocaleLowerCase('es'))
+    ));
+
+    $effect(() => {
+        if (rol === 'PROVEEDOR' && zonasDisponibles.length === 0) void cargarZonas();
+    });
+
+    async function cargarZonas(): Promise<void> {
+        try {
+            zonasDisponibles = await consultarZonasAtencionPublicas();
+            errorCargaZonas = null;
+        } catch (error) {
+            errorCargaZonas = error instanceof Error ? error.message : 'No se pudo cargar el catálogo de zonas.';
+        }
+    }
+
+    async function consultarZonasAtencionPublicas(): Promise<ZonaAtencion[]> {
+        const response = await fetch(`${import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api')}/providers/profile/zones`);
+        const payload: unknown = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(payload) || !payload.every((zona) =>
+            typeof zona === 'object' && zona !== null && 'id' in zona && typeof zona.id === 'string'
+            && 'nombre' in zona && typeof zona.nombre === 'string'
+        )) throw new Error('No fue posible cargar las zonas de atención.');
+        return payload as ZonaAtencion[];
+    }
+
+    function agregarZona(zona: ZonaAtencion): void {
+        if (zonasSeleccionadas.length >= 37 || zonasSeleccionadas.some((seleccionada) => seleccionada.id === zona.id)) return;
+        zonasSeleccionadas = [...zonasSeleccionadas, zona];
+        busquedaZona = '';
+        mostrarOpciones = false;
+    }
+
+    function quitarZona(zonaId: string): void {
+        zonasSeleccionadas = zonasSeleccionadas.filter((zona) => zona.id !== zonaId);
+    }
 
     function validar(): boolean {
         errores = {};
@@ -59,8 +102,8 @@
             if (!telefono.trim()) errores.telefono = 'Ingresa tu teléfono.';
             else if (telefono.trim().length > MAX_TELEFONO) errores.telefono = `Máximo ${MAX_TELEFONO} caracteres.`;
 
-            if (!zonaAtencion.trim()) errores.zonaAtencion = 'Ingresa tu zona de atención.';
-            else if (zonaAtencion.trim().length > MAX_ZONA) errores.zonaAtencion = `Máximo ${MAX_ZONA} caracteres.`;
+            if (zonasSeleccionadas.length === 0) errores.zonaAtencion = 'Selecciona al menos una zona de atención.';
+            if (zonasSeleccionadas.length > 37) errores.zonaAtencion = 'Puedes seleccionar hasta 37 zonas.';
 
             if (descripcionPerfil.trim().length > MAX_DESCRIPCION) {
                 errores.descripcionPerfil = `Máximo ${MAX_DESCRIPCION} caracteres.`;
@@ -77,7 +120,8 @@
         apellido = '';
         direccionPrincipal = '';
         telefono = '';
-        zonaAtencion = '';
+        zonasSeleccionadas = [];
+        busquedaZona = '';
         descripcionPerfil = '';
     }
 
@@ -100,7 +144,8 @@
             registro.direccionPrincipal = direccionPrincipal.trim();
         } else {
             registro.telefono = telefono.trim();
-            registro.zonaAtencion = zonaAtencion.trim();
+            registro.zonaAtencion = zonasSeleccionadas.map((zona) => zona.nombre).join(', ');
+            registro.zonasAtencionIds = zonasSeleccionadas.map((zona) => zona.id);
             const descripcion = descripcionPerfil.trim();
             if (descripcion) registro.descripcionPerfil = descripcion;
         }
@@ -209,7 +254,29 @@
                         </div>
                         <div>
                             <label for="zonaAtencion" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Zona de atención <span class="text-[#FF5597]">*</span></label>
-                            <input id="zonaAtencion" type="text" bind:value={zonaAtencion} maxlength={MAX_ZONA} required aria-invalid={!!errores.zonaAtencion} aria-describedby={errores.zonaAtencion ? 'error-zona' : undefined} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" placeholder="Ej. Sur de Cali" />
+                            <div class="relative rounded-xl border border-[#34313F] bg-[#20202B] p-3 focus-within:border-[#8060FF] focus-within:ring-2 focus-within:ring-[#8060FF]/30 transition-colors">
+                                <div class="mb-2 flex flex-wrap gap-2" aria-label="Zonas seleccionadas">
+                                    {#each zonasSeleccionadas as zona (zona.id)}
+                                        <span class="inline-flex items-center gap-2 rounded-full border border-[#8060FF]/50 bg-[#1C1B26] px-3 py-1 text-xs font-semibold text-[#F7F5FC]">
+                                            {zona.nombre}
+                                            <button type="button" onclick={() => quitarZona(zona.id)} aria-label={`Eliminar ${zona.nombre}`} class="font-bold text-[#FF5597]">×</button>
+                                        </span>
+                                    {/each}
+                                </div>
+                                <input id="zonaAtencion" value={busquedaZona} oninput={(event) => { busquedaZona = event.currentTarget.value; mostrarOpciones = true; }} onfocus={() => mostrarOpciones = true} onkeydown={(event) => { if (event.key === 'Escape') mostrarOpciones = false; }} disabled={zonasSeleccionadas.length >= 37} aria-expanded={mostrarOpciones && zonasSeleccionadas.length < 37} aria-controls="opciones-zonas-registro" autocomplete="off" required={zonasSeleccionadas.length === 0} aria-invalid={!!errores.zonaAtencion} aria-describedby={errores.zonaAtencion ? 'error-zona' : undefined} class="w-full bg-transparent px-1 py-2 text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 outline-none disabled:opacity-60" placeholder={zonasSeleccionadas.length >= 37 ? 'Seleccionaste las 37 zonas disponibles' : 'Busca y selecciona tus comunas o corregimientos...'} />
+                                {#if mostrarOpciones && zonasSeleccionadas.length < 37}
+                                    <div id="opciones-zonas-registro" role="listbox" aria-label="Zonas disponibles" class="absolute left-0 right-0 top-full z-20 mt-2 max-h-56 overflow-y-auto rounded-xl border border-[#34313F] bg-[#1C1B26] p-2 shadow-2xl">
+                                        {#each zonasFiltradas as zona (zona.id)}
+                                            <button type="button" role="option" aria-selected="false" onclick={() => agregarZona(zona)} class="block w-full rounded-lg px-3 py-2 text-left text-sm text-[#F7F5FC] hover:bg-[#20202B] hover:text-[#35D6D0]">{zona.nombre}</button>
+                                        {:else}
+                                            <p class="px-3 py-2 text-sm text-[#A5A1B3]">No hay zonas que coincidan con la búsqueda.</p>
+                                        {/each}
+                                    </div>
+                                {/if}
+                            </div>
+                            <p class="mt-2 text-xs text-[#A5A1B3]">ℹ️ Tenemos 37 zonas. Son informativas; es decir, no calculamos distancias ni validamos cobertura.</p>
+                            <p class="mt-1 text-xs font-semibold text-[#35D6D0]">{zonasSeleccionadas.length} {zonasSeleccionadas.length === 1 ? 'seleccionada' : 'seleccionadas'}</p>
+                            {#if errorCargaZonas}<span class="mt-1 block text-xs text-[#FF5597]">{errorCargaZonas}</span>{/if}
                             {#if errores.zonaAtencion}<span id="error-zona" class="text-xs text-[#FF5597] mt-1 block">{errores.zonaAtencion}</span>{/if}
                         </div>
                     </div>

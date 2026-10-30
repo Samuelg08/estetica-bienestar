@@ -60,11 +60,17 @@ export async function consultarPerfilProveedor(token: string): Promise<PerfilPro
     return leerPerfil(response);
 }
 
-export async function consultarZonasAtencion(token: string): Promise<ZonaAtencion[]> {
-    const response = await fetch(ZONAS_URL, {
-        headers: { Authorization: `Bearer ${token}` }
-    });
+export async function consultarZonasAtencion(token?: string): Promise<ZonaAtencion[]> {
+    const headers: Record<string, string> = {};
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(ZONAS_URL, { headers });
     return leerZonas(response);
+}
+
+export async function consultarZonasAtencionPublicas(): Promise<ZonaAtencion[]> {
+    return consultarZonasAtencion();
 }
 
 export async function actualizarPerfilProveedor(

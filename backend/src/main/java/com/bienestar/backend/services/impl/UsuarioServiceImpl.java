@@ -63,6 +63,16 @@ public class UsuarioServiceImpl implements IUsuarioService {
             throw new CorreoDuplicadoException();
         }
 
+        List<ZonaAtencion> zonas = List.of();
+        if (request.getRol() == RolUsuario.PROVEEDOR) {
+            List<String> zonaIds = request.getZonasAtencionIds();
+            Set<String> idsUnicos = new HashSet<>(zonaIds);
+            zonas = zonaAtencionRepository.findAllById(idsUnicos);
+            if (zonas.size() != idsUnicos.size()) {
+                throw new DatosRegistroInvalidosException(Map.of("zonasAtencionIds", "Selecciona únicamente zonas disponibles"));
+            }
+        }
+
         String nombreLimpio = request.getNombre().trim();
         String apellidoLimpio = request.getApellido().trim();
         String nombreCompleto = (nombreLimpio + " " + apellidoLimpio).trim();
@@ -97,25 +107,25 @@ public class UsuarioServiceImpl implements IUsuarioService {
         }
 
         if (request.getRol() == RolUsuario.PROVEEDOR) {
+            String zonaAtencionTexto = request.getZonaAtencion() != null ? request.getZonaAtencion().trim() : "";
+            if (zonaAtencionTexto.isEmpty() && !zonas.isEmpty()) {
+                zonaAtencionTexto = String.join(", ", zonas.stream().map(ZonaAtencion::getNombre).toList());
+            }
+            if (zonaAtencionTexto.length() > 100) {
+                zonaAtencionTexto = zonaAtencionTexto.substring(0, 97) + "...";
+            }
+
             Proveedor proveedor = Proveedor.builder()
                     .usuario(guardado)
                     .nombreCompleto(nombreCompleto)
                     .telefono(telefonoLimpio)
                     .tituloProfesional("")
                     .aniosExperiencia(0)
-                    .zonaAtencion(request.getZonaAtencion().trim())
+                    .zonaAtencion(zonaAtencionTexto)
                     .descripcionPerfil(textoOpcional(request.getDescripcionPerfil()))
                     .build();
             proveedorRepository.saveAndFlush(proveedor);
-            List<String> zonaIds = request.getZonasAtencionIds() == null ? List.of() : request.getZonasAtencionIds();
-            Set<String> idsUnicos = new HashSet<>(zonaIds);
-            if (idsUnicos.size() != zonaIds.size() || idsUnicos.size() > 37) {
-                throw new DatosRegistroInvalidosException(Map.of("zonasAtencionIds", "Selecciona hasta 37 zonas sin duplicados"));
-            }
-            List<ZonaAtencion> zonas = zonaAtencionRepository.findAllById(idsUnicos);
-            if (zonas.size() != idsUnicos.size()) {
-                throw new DatosRegistroInvalidosException(Map.of("zonasAtencionIds", "Selecciona únicamente zonas disponibles"));
-            }
+
             PerfilProveedor perfil = PerfilProveedor.builder()
                     .proveedorId(guardado.getId())
                     .descripcionProfesional(textoOpcional(request.getDescripcionPerfil()))
@@ -148,11 +158,18 @@ public class UsuarioServiceImpl implements IUsuarioService {
             if (esVacio(request.getTelefono())) {
                 errores.put("telefono", "El teléfono es obligatorio para proveedores");
             }
-            if (esVacio(request.getZonaAtencion())) {
+            if (esVacio(request.getZonaAtencion()) && (request.getZonasAtencionIds() == null || request.getZonasAtencionIds().isEmpty())) {
                 errores.put("zonaAtencion", "La zona de atención es obligatoria para proveedores");
             }
             if (request.getZonasAtencionIds() == null || request.getZonasAtencionIds().isEmpty()) {
                 errores.put("zonasAtencionIds", "Selecciona al menos una zona de atención");
+            } else {
+                List<String> zonaIds = request.getZonasAtencionIds();
+                boolean tieneIdsInvalidos = zonaIds.stream().anyMatch(id -> id == null || id.isBlank());
+                Set<String> idsUnicos = new HashSet<>(zonaIds);
+                if (tieneIdsInvalidos || idsUnicos.size() != zonaIds.size() || idsUnicos.size() > 37) {
+                    errores.put("zonasAtencionIds", "Selecciona hasta 37 zonas sin duplicados");
+                }
             }
         }
         return errores;

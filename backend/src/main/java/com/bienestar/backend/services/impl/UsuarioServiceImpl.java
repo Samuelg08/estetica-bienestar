@@ -4,9 +4,13 @@ import com.bienestar.backend.dto.RegistroUsuarioRequestDTO;
 import com.bienestar.backend.dto.RegistroUsuarioResponseDTO;
 import com.bienestar.backend.entities.Cliente;
 import com.bienestar.backend.entities.Proveedor;
+import com.bienestar.backend.entities.PerfilProveedor;
+import com.bienestar.backend.entities.ZonaAtencion;
 import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.repositories.ProveedorRepository;
+import com.bienestar.backend.repositories.PerfilProveedorRepository;
+import com.bienestar.backend.repositories.ZonaAtencionRepository;
 import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.IUsuarioService;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
@@ -20,6 +24,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Service
 public class UsuarioServiceImpl implements IUsuarioService {
@@ -29,12 +36,18 @@ public class UsuarioServiceImpl implements IUsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final ProveedorRepository proveedorRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PerfilProveedorRepository perfilProveedorRepository;
+    private final ZonaAtencionRepository zonaAtencionRepository;
 
     public UsuarioServiceImpl(UsuarioRepository usuarioRepository, ProveedorRepository proveedorRepository,
-                              PasswordEncoder passwordEncoder) {
+                              PasswordEncoder passwordEncoder,
+                              PerfilProveedorRepository perfilProveedorRepository,
+                              ZonaAtencionRepository zonaAtencionRepository) {
         this.usuarioRepository = usuarioRepository;
         this.proveedorRepository = proveedorRepository;
         this.passwordEncoder = passwordEncoder;
+        this.perfilProveedorRepository = perfilProveedorRepository;
+        this.zonaAtencionRepository = zonaAtencionRepository;
     }
 
     @Override
@@ -48,6 +61,16 @@ public class UsuarioServiceImpl implements IUsuarioService {
 
         if (usuarioRepository.existsByCorreo(correo)) {
             throw new CorreoDuplicadoException();
+        }
+
+        List<ZonaAtencion> zonas = List.of();
+        if (request.getRol() == RolUsuario.PROVEEDOR) {
+            List<String> zonaIds = request.getZonasAtencionIds();
+            Set<String> idsUnicos = new HashSet<>(zonaIds);
+            zonas = zonaAtencionRepository.findAllById(idsUnicos);
+            if (zonas.size() != idsUnicos.size()) {
+                throw new DatosRegistroInvalidosException(Map.of("zonasAtencionIds", "Selecciona únicamente zonas disponibles"));
+            }
         }
 
         String nombreLimpio = request.getNombre().trim();
@@ -84,16 +107,31 @@ public class UsuarioServiceImpl implements IUsuarioService {
         }
 
         if (request.getRol() == RolUsuario.PROVEEDOR) {
+            String zonaAtencionTexto = request.getZonaAtencion() != null ? request.getZonaAtencion().trim() : "";
+            if (zonaAtencionTexto.isEmpty() && !zonas.isEmpty()) {
+                zonaAtencionTexto = String.join(", ", zonas.stream().map(ZonaAtencion::getNombre).toList());
+            }
+            if (zonaAtencionTexto.length() > 100) {
+                zonaAtencionTexto = zonaAtencionTexto.substring(0, 97) + "...";
+            }
+
             Proveedor proveedor = Proveedor.builder()
                     .usuario(guardado)
                     .nombreCompleto(nombreCompleto)
                     .telefono(telefonoLimpio)
                     .tituloProfesional("")
                     .aniosExperiencia(0)
-                    .zonaAtencion(request.getZonaAtencion().trim())
+                    .zonaAtencion(zonaAtencionTexto)
                     .descripcionPerfil(textoOpcional(request.getDescripcionPerfil()))
                     .build();
             proveedorRepository.saveAndFlush(proveedor);
+
+            PerfilProveedor perfil = PerfilProveedor.builder()
+                    .proveedorId(guardado.getId())
+                    .descripcionProfesional(textoOpcional(request.getDescripcionPerfil()))
+                    .zonasAtencion(new HashSet<>(zonas))
+                    .build();
+            perfilProveedorRepository.save(perfil);
         }
 
         return new RegistroUsuarioResponseDTO(guardado.getId(), correo, request.getRol());
@@ -120,8 +158,18 @@ public class UsuarioServiceImpl implements IUsuarioService {
             if (esVacio(request.getTelefono())) {
                 errores.put("telefono", "El teléfono es obligatorio para proveedores");
             }
-            if (esVacio(request.getZonaAtencion())) {
+            if (esVacio(request.getZonaAtencion()) && (request.getZonasAtencionIds() == null || request.getZonasAtencionIds().isEmpty())) {
                 errores.put("zonaAtencion", "La zona de atención es obligatoria para proveedores");
+            }
+            if (request.getZonasAtencionIds() == null || request.getZonasAtencionIds().isEmpty()) {
+                errores.put("zonasAtencionIds", "Selecciona al menos una zona de atención");
+            } else {
+                List<String> zonaIds = request.getZonasAtencionIds();
+                boolean tieneIdsInvalidos = zonaIds.stream().anyMatch(id -> id == null || id.isBlank());
+                Set<String> idsUnicos = new HashSet<>(zonaIds);
+                if (tieneIdsInvalidos || idsUnicos.size() != zonaIds.size() || idsUnicos.size() > 37) {
+                    errores.put("zonasAtencionIds", "Selecciona hasta 37 zonas sin duplicados");
+                }
             }
         }
         return errores;

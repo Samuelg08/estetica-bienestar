@@ -183,8 +183,8 @@
               </div>
             {/if}
           </div>
-          <p class="mt-2 text-xs text-[#A5A1B3]">ℹ️ Hasta 37 zonas. Son informativas; no calculamos distancias ni validamos cobertura.</p>
-          <p class="mt-1 text-xs font-semibold text-[#35D6D0]">{zonasSeleccionadas.length}/37 seleccionadas</p>
+          <p class="mt-2 text-xs text-[#A5A1B3]">ℹ️ Tenemos 37 zonas. Son informativas; es decir, no calculamos distancias ni validamos cobertura.</p>
+          <p class="mt-1 text-xs font-semibold text-[#35D6D0]">{zonasSeleccionadas.length} {zonasSeleccionadas.length === 1 ? 'seleccionada' : 'seleccionadas'}</p>
         </div>
         <button type="submit" disabled={guardando || cargando} class="motion-btn w-full py-3.5 px-6 bg-[#8060FF] hover:bg-[#6f4ef2] text-[#F7F5FC] font-bold rounded-xl text-sm disabled:opacity-60 cursor-pointer">
           {guardando ? 'Guardando…' : 'Guardar perfil'}

@@ -10,4 +10,5 @@ import java.util.List;
 public interface SolicitudServicioRepository extends JpaRepository<SolicitudServicio, String> {
     List<SolicitudServicio> findByClienteId(String clienteId);
     List<SolicitudServicio> findByProveedorId(String proveedorId);
+    List<SolicitudServicio> findByProveedorIdOrderByFechaCreacionDesc(String proveedorId);
 }

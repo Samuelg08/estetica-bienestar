@@ -51,3 +51,20 @@ export interface Disponibilidad {
   fechaFin?: string | null;
   tipo: 'D' | 'N';
 }
+
+export interface SolicitudProveedorResponse {
+  id: string;
+  servicioNombre: string;
+  servicioPrecio: number;
+  servicioDuracionMinutos: number;
+  fechaHoraInicio: string;
+  fechaHoraFin: string;
+  direccionAtencion: string;
+  barrio: string;
+  informacionComplementaria: string | null;
+  observaciones: string | null;
+  estado: string;
+  motivoCierre: string | null;
+  fechaCreacion: string;
+  fechaUltimaActualizacion: string;
+}

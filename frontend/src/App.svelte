@@ -8,6 +8,7 @@
   import ProviderProfileForm from './views/ProviderProfileForm.svelte';
   import ServiceForm from './views/ServiceForm.svelte';
   import AvailabilityManager from './views/AvailabilityManager.svelte';
+  import SolicitudesRecibidasView from './views/SolicitudesRecibidasView.svelte';
   import ClientProfileView from './views/ClientProfileView.svelte';
   import ExploracionCatalogo from './views/ExploracionCatalogo.svelte';
   import ServiceDetailView from './views/ServiceDetailView.svelte';
@@ -23,7 +24,7 @@
   let cargandoSesion = $state(true);
   let cerrandoSesion = $state(false);
   let mensajeError = $state<string | null>(null);
-  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo' | 'disponibilidad'>('login');
+  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo' | 'disponibilidad' | 'solicitudes'>('login');
   let vistaCliente = $state<'perfil' | 'catalogo' | 'solicitar' | 'detalle'>('perfil');
   let servicioSeleccionadoId = $state<string | null>(null);
 
@@ -186,6 +187,17 @@
               }`}
             >
               Disponibilidad
+            </button>
+            <button
+              type="button"
+              onclick={() => (vista = 'solicitudes')}
+              class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
+                vista === 'solicitudes'
+                  ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                  : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+              }`}
+            >
+              Solicitudes
             </button>
           {:else}
             <button
@@ -354,6 +366,8 @@
                 <ProviderProfileForm accessToken={sesion.accessToken} providerId={sesion.usuario.id} />
               {:else if vista === 'disponibilidad'}
                 <AvailabilityManager accessToken={sesion.accessToken} />
+              {:else if vista === 'solicitudes'}
+                <SolicitudesRecibidasView accessToken={sesion.accessToken} />
               {:else}
                 <ServiceForm accessToken={sesion.accessToken} />
               {/if}

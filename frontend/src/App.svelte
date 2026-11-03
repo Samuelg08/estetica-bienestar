@@ -12,6 +12,7 @@
   import ExploracionCatalogo from './views/ExploracionCatalogo.svelte';
   import ServiceDetailView from './views/ServiceDetailView.svelte';
   import SolicitudServicioForm from './views/SolicitudServicioForm.svelte';
+  import MisSolicitudesView from './views/MisSolicitudesView.svelte';
   import { cerrarSesion, consultarSesion } from './services/auth';
   import type { AuthResponse, SesionActiva } from './types/auth';
   import { transicionEntradaVista, transicionSuave } from './lib/motion';
@@ -24,7 +25,7 @@
   let cerrandoSesion = $state(false);
   let mensajeError = $state<string | null>(null);
   let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo' | 'disponibilidad'>('login');
-  let vistaCliente = $state<'perfil' | 'catalogo' | 'solicitar' | 'detalle'>('perfil');
+  let vistaCliente = $state<'perfil' | 'catalogo' | 'solicitar' | 'solicitudes' | 'detalle'>('perfil');
   let servicioSeleccionadoId = $state<string | null>(null);
 
   function rutaActual(): string {
@@ -212,6 +213,17 @@
             </button>
             <button
               type="button"
+              onclick={() => { vistaCliente = 'solicitudes'; servicioSeleccionadoId = null; }}
+              class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
+                vistaCliente === 'solicitudes'
+                  ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                  : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
+              }`}
+            >
+              Mis Solicitudes
+            </button>
+            <button
+              type="button"
               onclick={() => { vistaCliente = 'perfil'; servicioSeleccionadoId = null; }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'perfil'
@@ -370,6 +382,12 @@
             {#key 'cliente-solicitar'}
               <div in:fly={transicionEntradaVista()}>
                 <SolicitudServicioForm accessToken={sesion.accessToken} />
+              </div>
+            {/key}
+          {:else if vistaCliente === 'solicitudes'}
+            {#key 'cliente-solicitudes'}
+              <div in:fly={transicionEntradaVista()}>
+                <MisSolicitudesView accessToken={sesion.accessToken} />
               </div>
             {/key}
           {:else}

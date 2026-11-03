@@ -1,29 +1,39 @@
 package com.bienestar.backend.controllers;
 
+import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
+import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
 import com.bienestar.backend.exceptions.HorarioNoDisponibleException;
 import com.bienestar.backend.services.ISolicitudServicioService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityNotFoundException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -41,7 +51,11 @@ class SolicitudServicioControllerTests {
         controller = new SolicitudServicioController(solicitudServicioService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new RegistroExceptionHandler())
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
+        Jwt jwt = new Jwt("token-value", Instant.now(), Instant.now().plusSeconds(3600),
+                Map.of("alg", "none"), Map.of("sub", "cliente-1", "rol", "CLIENTE"));
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
         objectMapper = new ObjectMapper();
         objectMapper.findAndRegisterModules();
     }
@@ -128,5 +142,99 @@ class SolicitudServicioControllerTests {
         assertEquals(403, response.getStatusCode().value());
         assertEquals(403, response.getBody().status());
         assertEquals("No está autorizado para crear solicitudes en nombre de otro cliente", response.getBody().message());
+    }
+
+    @AfterEach
+    void limpiarContexto() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void listadoRetornaPaginaConParametrosPorDefecto() throws Exception {
+        PaginaResponseDTO<SolicitudServicioResponseDTO> pagina = PaginaResponseDTO.<SolicitudServicioResponseDTO>builder()
+                .contenido(List.of(SolicitudServicioResponseDTO.builder().id("s1").estado("Pendiente").build()))
+                .pagina(0).tamano(10).totalElementos(1).totalPaginas(1).build();
+        when(solicitudServicioService.consultarSolicitudesCliente(eq("cliente-1"), argThat(f ->
+                f.getTamano() == 10 && f.getPagina() == 0 && "fechaCreacion".equals(f.getOrden())
+                        && "desc".equals(f.getDireccion()) && f.getEstado() == null)))
+                .thenReturn(pagina);
+
+        mockMvc.perform(get("/api/solicitudes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[0].id").value("s1"))
+                .andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.totalPaginas").value(1));
+    }
+
+    @Test
+    void listadoRetorna400CuandoTamanoSuperaElMaximo() throws Exception {
+        mockMvc.perform(get("/api/solicitudes").param("tamano", "51"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listadoRetorna400CuandoTamanoNoEsNumerico() throws Exception {
+        mockMvc.perform(get("/api/solicitudes").param("tamano", "abc"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listadoRetorna400CuandoPaginaEsNegativa() throws Exception {
+        mockMvc.perform(get("/api/solicitudes").param("pagina", "-1"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listadoRetorna400CuandoElEstadoNoEsValido() throws Exception {
+        when(solicitudServicioService.consultarSolicitudesCliente(eq("cliente-1"), any(FiltroSolicitudClienteDTO.class)))
+                .thenThrow(new IllegalArgumentException("El estado de filtro no es válido"));
+
+        mockMvc.perform(get("/api/solicitudes").param("estado", "Xyz"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void detalleRetorna200ConEstadoYFechas() throws Exception {
+        when(solicitudServicioService.consultarDetalleSolicitud("s1", "cliente-1")).thenReturn(
+                SolicitudServicioResponseDTO.builder().id("s1").estado("Rechazada").motivoRechazo("Sin cupo")
+                        .fechaCreacion(LocalDateTime.of(2026, 10, 20, 9, 0))
+                        .fechaUltimaActualizacion(LocalDateTime.of(2026, 10, 20, 10, 0)).build());
+
+        mockMvc.perform(get("/api/solicitudes/s1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("Rechazada"))
+                .andExpect(jsonPath("$.motivoRechazo").value("Sin cupo"))
+                .andExpect(jsonPath("$.fechaCreacion").exists())
+                .andExpect(jsonPath("$.fechaUltimaActualizacion").exists());
+    }
+
+    @Test
+    void detalleDeSolicitudAjenaRetorna403SinDatos() throws Exception {
+        when(solicitudServicioService.consultarDetalleSolicitud("s9", "cliente-1"))
+                .thenThrow(new com.bienestar.backend.exceptions.AccesoDenegadoException("No tiene acceso a esta solicitud"));
+
+        mockMvc.perform(get("/api/solicitudes/s9"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.servicioNombre").doesNotExist());
+    }
+
+    @Test
+    void detalleInexistenteRetorna404() throws Exception {
+        when(solicitudServicioService.consultarDetalleSolicitud("nope", "cliente-1"))
+                .thenThrow(new EntityNotFoundException("La solicitud especificada no existe"));
+
+        mockMvc.perform(get("/api/solicitudes/nope"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rutaDeProveedoresSigueResolviendoseFrenteAlDetalle() throws Exception {
+        when(solicitudServicioService.listarProveedoresDisponibles()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/solicitudes/proveedores"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
     }
 }

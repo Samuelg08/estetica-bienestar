@@ -1,5 +1,7 @@
 import type {
   Disponibilidad,
+  FiltroSolicitudes,
+  PaginaResponse,
   ProveedorResumen,
   SolicitudServicioRequest,
   SolicitudServicioResponse
@@ -81,8 +83,26 @@ export async function obtenerDisponibilidadProveedor(
   return (payload as Disponibilidad[]) || [];
 }
 
-export async function obtenerMisSolicitudes(token: string): Promise<SolicitudServicioResponse[]> {
-  const response = await fetch(SOLICITUDES_URL, {
+function extraerMensaje(payload: unknown, porDefecto: string): string {
+  if (typeof payload === 'object' && payload !== null && 'message' in payload && payload.message) {
+    return String(payload.message);
+  }
+  return porDefecto;
+}
+
+export async function obtenerMisSolicitudes(
+  token: string,
+  filtro: FiltroSolicitudes = {}
+): Promise<PaginaResponse<SolicitudServicioResponse>> {
+  const params = new URLSearchParams();
+  if (filtro.estado) params.set('estado', filtro.estado);
+  if (filtro.pagina !== undefined) params.set('pagina', String(filtro.pagina));
+  if (filtro.tamano !== undefined) params.set('tamano', String(filtro.tamano));
+  if (filtro.orden) params.set('orden', filtro.orden);
+  if (filtro.direccion) params.set('direccion', filtro.direccion);
+  const query = params.toString();
+
+  const response = await fetch(query ? `${SOLICITUDES_URL}?${query}` : SOLICITUDES_URL, {
     headers: {
       Authorization: `Bearer ${token}`
     }
@@ -90,11 +110,32 @@ export async function obtenerMisSolicitudes(token: string): Promise<SolicitudSer
 
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const message = typeof payload === 'object' && payload !== null && 'message' in payload
-      ? String(payload.message)
-      : `Error al consultar solicitudes (${response.status})`;
-    throw new Error(message);
+    throw new Error(extraerMensaje(payload, `Error al consultar solicitudes (${response.status})`));
   }
 
-  return (payload as SolicitudServicioResponse[]) || [];
+  return payload as PaginaResponse<SolicitudServicioResponse>;
+}
+
+export async function obtenerDetalleSolicitud(
+  id: string,
+  token: string
+): Promise<SolicitudServicioResponse> {
+  const response = await fetch(`${SOLICITUDES_URL}/${encodeURIComponent(id)}`, {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (response.status === 403) {
+    throw new Error('No tienes acceso a esta solicitud');
+  }
+  if (response.status === 404) {
+    throw new Error('No se encontró la solicitud');
+  }
+  if (!response.ok) {
+    throw new Error(extraerMensaje(payload, `Error al consultar la solicitud (${response.status})`));
+  }
+
+  return payload as SolicitudServicioResponse;
 }

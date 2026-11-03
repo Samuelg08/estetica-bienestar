@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
     observaciones VARCHAR(255) NULL,
     estado VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
     motivo_cierre VARCHAR(255) NULL,
+    motivo_rechazo VARCHAR(255) NULL,
+    motivo_cancelacion VARCHAR(255) NULL,
     fecha_creacion DATETIME NOT NULL,
     fecha_ultima_actualizacion DATETIME NOT NULL,
     CONSTRAINT pk_solicitudes_servicio PRIMARY KEY (id),

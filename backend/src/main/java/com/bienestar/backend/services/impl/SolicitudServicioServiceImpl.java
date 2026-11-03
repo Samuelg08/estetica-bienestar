@@ -1,6 +1,8 @@
 package com.bienestar.backend.services.impl;
 
 import com.bienestar.backend.dto.DisponibilidadDTO;
+import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
+import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
@@ -23,16 +25,27 @@ import com.bienestar.backend.repositories.SolicitudServicioRepository;
 import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.ISolicitudServicioService;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
+
+    private static final Set<String> ESTADOS_SOLICITUD = Set.of("Pendiente", "Aceptada", "Rechazada", "Cancelada", "Completada");
+    private static final Set<String> ORDENES_PERMITIDOS = Set.of("fechaCreacion", "fechaHoraInicio");
+    private static final int TAMANO_MAXIMO_PAGINA = 50;
 
     private final SolicitudServicioRepository solicitudServicioRepository;
     private final DisponibilidadRepository disponibilidadRepository;
@@ -160,13 +173,68 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<SolicitudServicioResponseDTO> listarSolicitudesCliente(String clienteId) {
-        return solicitudServicioRepository.findByClienteId(clienteId).stream()
-                .map(s -> {
-                    List<String> zonas = obtenerZonasOrientativasProveedor(s.getProveedorId(), null);
-                    return mapearAResponseDTO(s, zonas);
-                })
+    public PaginaResponseDTO<SolicitudServicioResponseDTO> consultarSolicitudesCliente(String clienteId, FiltroSolicitudClienteDTO filtro) {
+        validarUsuarioCliente(clienteId);
+
+        FiltroSolicitudClienteDTO criterios = filtro != null ? filtro : new FiltroSolicitudClienteDTO();
+        String estado = textoOpcional(criterios.getEstado());
+        if (estado != null && !ESTADOS_SOLICITUD.contains(estado)) {
+            throw new IllegalArgumentException("El estado de filtro no es válido");
+        }
+        String orden = criterios.getOrden() == null ? "fechaCreacion" : criterios.getOrden();
+        if (!ORDENES_PERMITIDOS.contains(orden)) {
+            throw new IllegalArgumentException("El campo de orden no es válido");
+        }
+        String direccionTexto = criterios.getDireccion() == null ? "desc" : criterios.getDireccion();
+        if (!"asc".equalsIgnoreCase(direccionTexto) && !"desc".equalsIgnoreCase(direccionTexto)) {
+            throw new IllegalArgumentException("La dirección de orden no es válida");
+        }
+        if (criterios.getPagina() < 0 || criterios.getTamano() < 1 || criterios.getTamano() > TAMANO_MAXIMO_PAGINA) {
+            throw new IllegalArgumentException("Los parámetros de paginación no son válidos");
+        }
+
+        Sort.Direction direccion = Sort.Direction.fromString(direccionTexto);
+        Pageable pageable = PageRequest.of(criterios.getPagina(), criterios.getTamano(), Sort.by(direccion, orden));
+        Page<SolicitudServicio> pagina = estado == null
+                ? solicitudServicioRepository.findByClienteId(clienteId, pageable)
+                : solicitudServicioRepository.findByClienteIdAndEstado(clienteId, estado, pageable);
+
+        Map<String, List<String>> zonasPorProveedor = new HashMap<>();
+        List<SolicitudServicioResponseDTO> contenido = pagina.getContent().stream()
+                .map(s -> mapearAResponseDTO(s, zonasPorProveedor.computeIfAbsent(
+                        s.getProveedorId(), id -> obtenerZonasOrientativasProveedor(id, null))))
                 .toList();
+
+        return PaginaResponseDTO.<SolicitudServicioResponseDTO>builder()
+                .contenido(contenido)
+                .pagina(pagina.getNumber())
+                .tamano(pagina.getSize())
+                .totalElementos(pagina.getTotalElements())
+                .totalPaginas(pagina.getTotalPages())
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SolicitudServicioResponseDTO consultarDetalleSolicitud(String solicitudId, String clienteId) {
+        validarUsuarioCliente(clienteId);
+
+        SolicitudServicio solicitud = solicitudServicioRepository.findById(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+
+        if (!solicitud.getClienteId().equals(clienteId)) {
+            throw new AccesoDenegadoException("No tiene acceso a esta solicitud");
+        }
+
+        return mapearAResponseDTO(solicitud);
+    }
+
+    private void validarUsuarioCliente(String usuarioId) {
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new EntityNotFoundException("El usuario autenticado no existe"));
+        if (usuario.getRol() != RolUsuario.CLIENTE) {
+            throw new AccesoDenegadoException("Solo los clientes pueden consultar sus solicitudes de servicio");
+        }
     }
 
     @Override
@@ -291,6 +359,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .informacionComplementaria(s.getInformacionComplementaria())
                 .observaciones(s.getObservaciones())
                 .estado(s.getEstado())
+                .motivoRechazo("Rechazada".equals(s.getEstado()) ? s.getMotivoRechazo() : null)
+                .motivoCancelacion("Cancelada".equals(s.getEstado()) ? s.getMotivoCancelacion() : null)
                 .zonasAtencionProveedor(zonasOrientativas)
                 .notaOrientativaZona("Zonas de atención generales registradas por el especialista de carácter orientativo. No se calcula distancia ni se valida automáticamente cobertura geográfica.")
                 .fechaCreacion(s.getFechaCreacion())

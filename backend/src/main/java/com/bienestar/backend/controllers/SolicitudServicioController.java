@@ -1,6 +1,8 @@
 package com.bienestar.backend.controllers;
 
 import com.bienestar.backend.dto.DisponibilidadDTO;
+import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
+import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
@@ -11,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,11 +42,19 @@ public class SolicitudServicioController {
     }
 
     @GetMapping
-    public ResponseEntity<List<SolicitudServicioResponseDTO>> listarSolicitudes(
+    public ResponseEntity<PaginaResponseDTO<SolicitudServicioResponseDTO>> consultarSolicitudes(
+            @Valid @ModelAttribute FiltroSolicitudClienteDTO filtro,
             @AuthenticationPrincipal Jwt jwt
     ) {
-        List<SolicitudServicioResponseDTO> solicitudes = solicitudServicioService.listarSolicitudesCliente(jwt.getSubject());
-        return ResponseEntity.ok(solicitudes);
+        return ResponseEntity.ok(solicitudServicioService.consultarSolicitudesCliente(jwt.getSubject(), filtro));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<SolicitudServicioResponseDTO> consultarDetalle(
+            @PathVariable String id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ResponseEntity.ok(solicitudServicioService.consultarDetalleSolicitud(id, jwt.getSubject()));
     }
 
     @GetMapping("/proveedores")

@@ -26,10 +26,34 @@ export interface SolicitudServicioResponse {
   informacionComplementaria: string | null;
   observaciones: string | null;
   estado: string;
+  motivoRechazo: string | null;
+  motivoCancelacion: string | null;
   zonasAtencionProveedor?: string[];
   notaOrientativaZona?: string | null;
   fechaCreacion: string;
   fechaUltimaActualizacion: string;
+}
+
+export type EstadoSolicitud = 'Pendiente' | 'Aceptada' | 'Rechazada' | 'Cancelada' | 'Completada';
+
+export type OrdenSolicitud = 'fechaCreacion' | 'fechaHoraInicio';
+
+export type DireccionOrden = 'asc' | 'desc';
+
+export interface FiltroSolicitudes {
+  estado?: EstadoSolicitud;
+  pagina?: number;
+  tamano?: number;
+  orden?: OrdenSolicitud;
+  direccion?: DireccionOrden;
+}
+
+export interface PaginaResponse<T> {
+  contenido: T[];
+  pagina: number;
+  tamano: number;
+  totalElementos: number;
+  totalPaginas: number;
 }
 
 export interface ProveedorResumen {

@@ -95,3 +95,18 @@ CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
         ON DELETE RESTRICT
         ON UPDATE CASCADE
 ) ENGINE=InnoDB;
+
+SET @motivo_cierre_existe := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND LOWER(TABLE_NAME) = 'solicitudes_servicio'
+      AND COLUMN_NAME = 'motivo_cierre'
+);
+SET @motivo_cierre_ddl := IF(
+    @motivo_cierre_existe = 0,
+    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN motivo_cierre VARCHAR(255) NULL AFTER estado',
+    'SELECT 1'
+);
+PREPARE motivo_cierre_stmt FROM @motivo_cierre_ddl;
+EXECUTE motivo_cierre_stmt;
+DEALLOCATE PREPARE motivo_cierre_stmt;

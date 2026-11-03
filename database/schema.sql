@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
     informacion_complementaria VARCHAR(255) NULL,
     observaciones VARCHAR(255) NULL,
     estado VARCHAR(20) NOT NULL DEFAULT 'Pendiente',
+    motivo_cierre VARCHAR(255) NULL,
     motivo_rechazo VARCHAR(255) NULL,
     motivo_cancelacion VARCHAR(255) NULL,
     fecha_creacion DATETIME NOT NULL,
@@ -94,5 +95,47 @@ CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
     CONSTRAINT fk_solicitudes_servicio FOREIGN KEY (servicio_id)
         REFERENCES SERVICIOS (id)
         ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+SET @motivo_cierre_existe := (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND LOWER(TABLE_NAME) = 'solicitudes_servicio'
+      AND COLUMN_NAME = 'motivo_cierre'
+);
+SET @motivo_cierre_ddl := IF(
+    @motivo_cierre_existe = 0,
+    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN motivo_cierre VARCHAR(255) NULL AFTER estado',
+    'SELECT 1'
+);
+PREPARE motivo_cierre_stmt FROM @motivo_cierre_ddl;
+EXECUTE motivo_cierre_stmt;
+DEALLOCATE PREPARE motivo_cierre_stmt;
+
+-- HU-08: insumos y contenido multimedia asociado a cada servicio.
+CREATE TABLE IF NOT EXISTS insumos (
+    id VARCHAR(36) NOT NULL,
+    nombre VARCHAR(30) NOT NULL,
+    SERVICIO_id VARCHAR(36) NOT NULL,
+    CONSTRAINT pk_insumos PRIMARY KEY (id),
+    KEY idx_insumos_servicio (SERVICIO_id),
+    CONSTRAINT fk_insumos_servicios FOREIGN KEY (SERVICIO_id)
+        REFERENCES SERVICIOS (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS multimedia (
+    id VARCHAR(36) NOT NULL,
+    url TEXT NOT NULL,
+    tipo ENUM('F', 'V') NOT NULL,
+    nombre VARCHAR(50) NOT NULL,
+    SERVICIO_id VARCHAR(36) NOT NULL,
+    CONSTRAINT pk_multimedia PRIMARY KEY (id),
+    KEY idx_multimedia_servicio (SERVICIO_id),
+    CONSTRAINT fk_multimedia_servicios FOREIGN KEY (SERVICIO_id)
+        REFERENCES SERVICIOS (id)
+        ON DELETE CASCADE
         ON UPDATE CASCADE
 ) ENGINE=InnoDB;

@@ -1,6 +1,10 @@
 import type {
     CambioEstadoServicioRequest,
     EstadoServicio,
+    InsumoRequest,
+    InsumoResponse,
+    MultimediaRequest,
+    MultimediaResponse,
     ServicioRequest,
     ServicioResponse
 } from '../types/service';
@@ -110,4 +114,54 @@ export async function cambiarEstadoServicio(id: string, estado: EstadoServicio, 
     }
 
     return payload as ServicioResponse;
+}
+
+async function solicitarContenido<T>(url: string, token: string, method = 'GET', body?: unknown): Promise<T> {
+    const response = await fetch(url, {
+        method,
+        headers: {
+            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            'Authorization': `Bearer ${token}`
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    });
+
+    if (!response.ok) {
+        const payload: unknown = await response.json().catch(() => null);
+        throw new Error(extraerMensajeError(payload, `Error al gestionar el contenido (${response.status})`));
+    }
+
+    if (response.status === 204) {
+        return undefined as T;
+    }
+
+    return await response.json() as T;
+}
+
+function contenidoUrl(servicioId: string, tipo: 'insumos' | 'multimedia'): string {
+    return `${SERVICIOS_URL}/${encodeURIComponent(servicioId)}/${tipo}`;
+}
+
+export function listarInsumos(servicioId: string, token: string): Promise<InsumoResponse[]> {
+    return solicitarContenido(contenidoUrl(servicioId, 'insumos'), token);
+}
+
+export function agregarInsumo(servicioId: string, insumo: InsumoRequest, token: string): Promise<InsumoResponse> {
+    return solicitarContenido(contenidoUrl(servicioId, 'insumos'), token, 'POST', insumo);
+}
+
+export function eliminarInsumo(servicioId: string, insumoId: string, token: string): Promise<void> {
+    return solicitarContenido(`${contenidoUrl(servicioId, 'insumos')}/${encodeURIComponent(insumoId)}`, token, 'DELETE');
+}
+
+export function listarMultimedia(servicioId: string, token: string): Promise<MultimediaResponse[]> {
+    return solicitarContenido(contenidoUrl(servicioId, 'multimedia'), token);
+}
+
+export function agregarMultimedia(servicioId: string, multimedia: MultimediaRequest, token: string): Promise<MultimediaResponse> {
+    return solicitarContenido(contenidoUrl(servicioId, 'multimedia'), token, 'POST', multimedia);
+}
+
+export function eliminarMultimedia(servicioId: string, multimediaId: string, token: string): Promise<void> {
+    return solicitarContenido(`${contenidoUrl(servicioId, 'multimedia')}/${encodeURIComponent(multimediaId)}`, token, 'DELETE');
 }

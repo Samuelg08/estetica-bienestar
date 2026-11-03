@@ -14,4 +14,5 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
     List<SolicitudServicio> findByProveedorId(String proveedorId);
     Page<SolicitudServicio> findByClienteId(String clienteId, Pageable pageable);
     Page<SolicitudServicio> findByClienteIdAndEstado(String clienteId, String estado, Pageable pageable);
+    List<SolicitudServicio> findByProveedorIdOrderByFechaCreacionDesc(String proveedorId);
 }

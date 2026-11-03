@@ -32,6 +32,7 @@ export interface RegistroRequest {
     telefono?: string;
     direccionPrincipal?: string;
     zonaAtencion?: string;
+    zonasAtencionIds?: string[];
     descripcionPerfil?: string;
 }
 

@@ -38,8 +38,10 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/v1/auth/recuperacion-password/solicitar",
                                 "/api/v1/auth/recuperacion-password/restablecer").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/providers/profile/zones").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/providers", "/api/services", "/api/catalog/**").hasAnyRole("CLIENTE", "PROVEEDOR")
                         .requestMatchers(HttpMethod.POST, "/api/solicitudes/disponibilidad").hasRole("PROVEEDOR")
+                        .requestMatchers("/api/proveedor/solicitudes/**").hasRole("PROVEEDOR")
                         .requestMatchers("/api/solicitudes/**").hasRole("CLIENTE")
                         .requestMatchers("/api/services/**", "/api/providers/**").hasRole("PROVEEDOR")
                         .requestMatchers("/api/clients/**").hasRole("CLIENTE")

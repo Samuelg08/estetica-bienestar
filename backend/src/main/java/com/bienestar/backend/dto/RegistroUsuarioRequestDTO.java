@@ -16,8 +16,6 @@ import java.util.List;
 @NoArgsConstructor
 public class RegistroUsuarioRequestDTO {
 
-    // ---- Datos comunes a todos los usuarios ----
-
     @NotBlank(message = "El correo electrónico es obligatorio")
     @Email(message = "El formato del correo electrónico no es válido")
     @Size(max = 50, message = "El correo no puede exceder 50 caracteres")
@@ -39,16 +37,11 @@ public class RegistroUsuarioRequestDTO {
     @Size(max = 30, message = "El apellido no puede exceder 30 caracteres")
     private String apellido;
 
-    // Opcional para clientes, obligatorio para proveedores (se valida en el servicio)
     @Size(max = 15, message = "El teléfono no puede exceder 15 caracteres")
     private String telefono;
 
-    // ---- Solo CLIENTE ----
-
     @Size(max = 60, message = "La dirección principal no puede exceder 60 caracteres")
     private String direccionPrincipal;
-
-    // ---- Solo PROVEEDOR ----
 
     @Size(max = 100, message = "La zona de atención no puede exceder 100 caracteres")
     private String zonaAtencion;
@@ -56,5 +49,18 @@ public class RegistroUsuarioRequestDTO {
     private List<String> zonasAtencionIds;
 
     @Size(max = 500, message = "La descripción del perfil no puede exceder 500 caracteres")
-    private String descripcionPerfil; // opcional
+    private String descripcionPerfil;
+
+    public void setZonaAtencion(String zonaAtencion) {
+        if (zonaAtencion == null) {
+            this.zonaAtencion = null;
+            return;
+        }
+        String limpia = zonaAtencion.trim();
+        if (limpia.length() > 100) {
+            this.zonaAtencion = limpia.substring(0, 97) + "...";
+        } else {
+            this.zonaAtencion = limpia;
+        }
+    }
 }

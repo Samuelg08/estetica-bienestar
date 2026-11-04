@@ -336,6 +336,86 @@ html.light .motion-skeleton {
   background: linear-gradient(90deg, #F3EFEB 0%, #E6DED8 50%, #F3EFEB 100%) !important;
 }
 
+html.dark .hover\:bg-\[\#282838\]:hover {
+  background-color: #2E3144 !important;
+}
+
+html.dark .border-\[\#8060FF\]\/70,
+html.dark .hover\:border-\[\#8060FF\]\/70:hover,
+html.dark .hover\:border-\[\#8060FF\]:hover {
+  border-color: #5B67B4 !important;
+}
+
+html.dark .ring-\[\#8060FF\] {
+  --tw-ring-color: #5B67B4 !important;
+}
+
+html.dark .from-\[\#8060FF\]\/20,
+html.dark .from-\[\#8060FF\]\/25,
+html.dark .from-\[\#35D6D0\]\/20,
+html.dark .from-\[\#FF5597\]\/20 {
+  --tw-gradient-from: rgba(74, 85, 155, 0.28) !important;
+}
+
+html.dark .via-\[\#20202B\] {
+  --tw-gradient-via: #252736 !important;
+}
+
+html.dark .via-\[\#1C1B26\] {
+  --tw-gradient-via: #20212D !important;
+}
+
+html.dark .to-\[\#1C1B26\] {
+  --tw-gradient-to: #20212D !important;
+}
+
+html.dark .to-\[\#20202B\] {
+  --tw-gradient-to: #252736 !important;
+}
+
+html.light .hover\:bg-\[\#282838\]:hover {
+  background-color: #E6DED8 !important;
+}
+
+html.light .hover\:bg-\[\#6f4ef2\]:hover,
+html.light .bg-\[\#8060FF\]:hover {
+  background-color: #162644 !important;
+  color: #FAF8F5 !important;
+}
+
+html.light .border-\[\#8060FF\]\/70,
+html.light .hover\:border-\[\#8060FF\]\/70:hover,
+html.light .hover\:border-\[\#8060FF\]:hover {
+  border-color: #B8785E !important;
+}
+
+html.light .ring-\[\#8060FF\] {
+  --tw-ring-color: #B8785E !important;
+}
+
+html.light .from-\[\#8060FF\]\/20,
+html.light .from-\[\#8060FF\]\/25,
+html.light .from-\[\#35D6D0\]\/20,
+html.light .from-\[\#FF5597\]\/20 {
+  --tw-gradient-from: rgba(184, 120, 94, 0.18) !important;
+}
+
+html.light .via-\[\#FF5597\]\/10 {
+  --tw-gradient-via: rgba(223, 158, 123, 0.12) !important;
+}
+
+html.light .via-\[\#20202B\],
+html.light .to-\[\#20202B\] {
+  --tw-gradient-via: #F3EFEB !important;
+  --tw-gradient-to: #F3EFEB !important;
+}
+
+html.light .via-\[\#1C1B26\],
+html.light .to-\[\#1C1B26\] {
+  --tw-gradient-via: #FFFFFF !important;
+  --tw-gradient-to: #FFFFFF !important;
+}
+
 @keyframes screenEnter {
   from {
     opacity: 0;

@@ -68,6 +68,15 @@ public class SolicitudServicio {
     @Column(name = "estado", length = 20, nullable = false)
     private String estado;
 
+    @Column(name = "motivo_cierre", length = 255)
+    private String motivoCierre;
+
+    @Column(name = "motivo_rechazo", length = 255)
+    private String motivoRechazo;
+
+    @Column(name = "motivo_cancelacion", length = 255)
+    private String motivoCancelacion;
+
     @Column(name = "fecha_creacion", nullable = false)
     private LocalDateTime fechaCreacion;
 

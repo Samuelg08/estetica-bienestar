@@ -31,6 +31,8 @@ public class SolicitudServicioResponseDTO {
     private String informacionComplementaria;
     private String observaciones;
     private String estado;
+    private String motivoRechazo;
+    private String motivoCancelacion;
     private List<String> zonasAtencionProveedor;
     private String notaOrientativaZona;
     private LocalDateTime fechaCreacion;

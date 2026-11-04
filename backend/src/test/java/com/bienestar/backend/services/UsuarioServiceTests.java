@@ -2,11 +2,13 @@ package com.bienestar.backend.services;
 
 import com.bienestar.backend.dto.RegistroUsuarioRequestDTO;
 import com.bienestar.backend.dto.RegistroUsuarioResponseDTO;
+import com.bienestar.backend.entities.PerfilProveedor;
 import com.bienestar.backend.entities.Proveedor;
 import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Usuario;
-import com.bienestar.backend.repositories.ProveedorRepository;
+import com.bienestar.backend.entities.ZonaAtencion;
 import com.bienestar.backend.repositories.PerfilProveedorRepository;
+import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.ZonaAtencionRepository;
 import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
@@ -22,6 +24,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,8 +60,13 @@ class UsuarioServiceTests {
     @BeforeEach
     void setUp() {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-        usuarioService = new UsuarioServiceImpl(usuarioRepository, proveedorRepository, passwordEncoder,
-                perfilProveedorRepository, zonaAtencionRepository);
+        usuarioService = new UsuarioServiceImpl(
+                usuarioRepository,
+                proveedorRepository,
+                passwordEncoder,
+                perfilProveedorRepository,
+                zonaAtencionRepository
+        );
     }
 
     @Test
@@ -75,10 +86,10 @@ class UsuarioServiceTests {
         assertEquals("Perez", guardado.getApellido());
         assertNotEquals("ClaveSegura1", guardado.getPasswordHash());
         assertTrue(new BCryptPasswordEncoder().matches("ClaveSegura1", guardado.getPasswordHash()));
-        // El perfil de cliente se guarda en cascada junto con el usuario
         assertNotNull(guardado.getCliente());
         assertEquals("Calle 10 # 5-20", guardado.getCliente().getDireccionPrincipal());
         verify(proveedorRepository, never()).saveAndFlush(any(Proveedor.class));
+        verify(perfilProveedorRepository, never()).save(any(PerfilProveedor.class));
     }
 
     @Test
@@ -87,9 +98,13 @@ class UsuarioServiceTests {
         simularGuardadoDeUsuarioConId();
         when(proveedorRepository.saveAndFlush(any(Proveedor.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
+        ZonaAtencion zona = new ZonaAtencion("zona-1", "Comuna 1 - San Antonio");
+        when(zonaAtencionRepository.findAllById(Set.of("zona-1"))).thenReturn(List.of(zona));
+
         RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
         request.setTelefono("3001234567");
-        request.setZonaAtencion("Cali norte");
+        request.setZonaAtencion("Comuna 1 - San Antonio");
+        request.setZonasAtencionIds(List.of("zona-1"));
         request.setDescripcionPerfil("Esteticista con experiencia en tratamientos faciales");
 
         RegistroUsuarioResponseDTO response = usuarioService.registrar(request);
@@ -97,12 +112,145 @@ class UsuarioServiceTests {
         ArgumentCaptor<Proveedor> proveedorCaptor = ArgumentCaptor.forClass(Proveedor.class);
         verify(proveedorRepository).saveAndFlush(proveedorCaptor.capture());
         Proveedor proveedor = proveedorCaptor.getValue();
-        // El id del proveedor lo deriva Hibernate (@MapsId) a partir de su usuario;
-        // en un test con mocks se comprueba a través de la relación.
         assertEquals(response.id(), proveedor.getUsuario().getId());
-        assertEquals("Cali norte", proveedor.getZonaAtencion());
+        assertEquals("Comuna 1 - San Antonio", proveedor.getZonaAtencion());
         assertEquals("3001234567", proveedor.getUsuario().getTelefono());
         assertEquals(RolUsuario.PROVEEDOR, response.rol());
+
+        ArgumentCaptor<PerfilProveedor> perfilCaptor = ArgumentCaptor.forClass(PerfilProveedor.class);
+        verify(perfilProveedorRepository).save(perfilCaptor.capture());
+        PerfilProveedor perfil = perfilCaptor.getValue();
+        assertEquals(response.id(), perfil.getProveedorId());
+        assertEquals("Esteticista con experiencia en tratamientos faciales", perfil.getDescripcionProfesional());
+        assertEquals(1, perfil.getZonasAtencion().size());
+        assertTrue(perfil.getZonasAtencion().contains(zona));
+    }
+
+    @Test
+    void registraProveedorTruncandoZonaAtencionSiExcedeCienCaracteres() {
+        when(usuarioRepository.existsByCorreo("cliente@example.com")).thenReturn(false);
+        simularGuardadoDeUsuarioConId();
+        when(proveedorRepository.saveAndFlush(any(Proveedor.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ZonaAtencion zona1 = new ZonaAtencion("zona-1", "Comuna 1 - San Antonio de Padua y los Cerros Orientales de Cali");
+        ZonaAtencion zona2 = new ZonaAtencion("zona-2", "Comuna 2 - Santa Rita y Santa Teresita del Valle de Santiago de Cali");
+        when(zonaAtencionRepository.findAllById(Set.of("zona-1", "zona-2"))).thenReturn(List.of(zona1, zona2));
+
+        RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
+        request.setTelefono("3001234567");
+        String textoLargo = "Comuna 1 - San Antonio de Padua y los Cerros Orientales de Cali, Comuna 2 - Santa Rita y Santa Teresita del Valle de Santiago de Cali";
+        request.setZonaAtencion(textoLargo);
+        request.setZonasAtencionIds(List.of("zona-1", "zona-2"));
+
+        RegistroUsuarioResponseDTO response = usuarioService.registrar(request);
+
+        ArgumentCaptor<Proveedor> proveedorCaptor = ArgumentCaptor.forClass(Proveedor.class);
+        verify(proveedorRepository).saveAndFlush(proveedorCaptor.capture());
+        Proveedor proveedor = proveedorCaptor.getValue();
+        assertTrue(proveedor.getZonaAtencion().length() <= 100);
+        assertTrue(proveedor.getZonaAtencion().endsWith("..."));
+    }
+
+    @Test
+    void registraProveedorDerivandoZonaAtencionSiNoSeEnviaTextoExplicito() {
+        when(usuarioRepository.existsByCorreo("cliente@example.com")).thenReturn(false);
+        simularGuardadoDeUsuarioConId();
+        when(proveedorRepository.saveAndFlush(any(Proveedor.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ZonaAtencion zona = new ZonaAtencion("zona-1", "Comuna 1 - San Antonio");
+        when(zonaAtencionRepository.findAllById(Set.of("zona-1"))).thenReturn(List.of(zona));
+
+        RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
+        request.setTelefono("3001234567");
+        request.setZonasAtencionIds(List.of("zona-1"));
+
+        RegistroUsuarioResponseDTO response = usuarioService.registrar(request);
+
+        ArgumentCaptor<Proveedor> proveedorCaptor = ArgumentCaptor.forClass(Proveedor.class);
+        verify(proveedorRepository).saveAndFlush(proveedorCaptor.capture());
+        Proveedor proveedor = proveedorCaptor.getValue();
+        assertEquals("Comuna 1 - San Antonio", proveedor.getZonaAtencion());
+    }
+
+    @Test
+    void rechazaProveedorConZonasAtencionDuplicadas() {
+        RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
+        request.setTelefono("3001234567");
+        request.setZonasAtencionIds(List.of("zona-1", "zona-1"));
+
+        DatosRegistroInvalidosException exception = assertThrows(
+                DatosRegistroInvalidosException.class,
+                () -> usuarioService.registrar(request)
+        );
+
+        assertTrue(exception.getErrores().containsKey("zonasAtencionIds"));
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
+    @Test
+    void rechazaProveedorConMasDeTreintaYSieteZonas() {
+        List<String> muchasZonas = new ArrayList<>();
+        for (int i = 1; i <= 38; i++) {
+            muchasZonas.add("zona-" + i);
+        }
+
+        RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
+        request.setTelefono("3001234567");
+        request.setZonasAtencionIds(muchasZonas);
+
+        DatosRegistroInvalidosException exception = assertThrows(
+                DatosRegistroInvalidosException.class,
+                () -> usuarioService.registrar(request)
+        );
+
+        assertTrue(exception.getErrores().containsKey("zonasAtencionIds"));
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
+    @Test
+    void rechazaProveedorConZonasInexistentes() {
+        when(usuarioRepository.existsByCorreo("cliente@example.com")).thenReturn(false);
+        when(zonaAtencionRepository.findAllById(Set.of("zona-inexistente"))).thenReturn(List.of());
+
+        RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
+        request.setTelefono("3001234567");
+        request.setZonasAtencionIds(List.of("zona-inexistente"));
+
+        DatosRegistroInvalidosException exception = assertThrows(
+                DatosRegistroInvalidosException.class,
+                () -> usuarioService.registrar(request)
+        );
+
+        assertTrue(exception.getErrores().containsKey("zonasAtencionIds"));
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+        verify(proveedorRepository, never()).saveAndFlush(any(Proveedor.class));
+        verify(perfilProveedorRepository, never()).save(any(PerfilProveedor.class));
+    }
+
+    @Test
+    void rechazaProveedorConIdsDeZonaInvalidos() {
+        RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
+        request.setTelefono("3001234567");
+        request.setZonasAtencionIds(List.of("   "));
+
+        DatosRegistroInvalidosException exception = assertThrows(
+                DatosRegistroInvalidosException.class,
+                () -> usuarioService.registrar(request)
+        );
+
+        assertTrue(exception.getErrores().containsKey("zonasAtencionIds"));
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
+    @Test
+    void setterZonaAtencionTruncaEspaciosYTextoMayorACienCaracteres() {
+        RegistroUsuarioRequestDTO request = new RegistroUsuarioRequestDTO();
+        request.setZonaAtencion("  " + "A".repeat(110) + "  ");
+        assertEquals(100, request.getZonaAtencion().length());
+        assertTrue(request.getZonaAtencion().endsWith("..."));
+
+        request.setZonaAtencion("  Comuna 1  ");
+        assertEquals("Comuna 1", request.getZonaAtencion());
     }
 
     @Test
@@ -125,7 +273,7 @@ class UsuarioServiceTests {
 
         assertTrue(exception.getErrores().containsKey("telefono"));
         assertTrue(exception.getErrores().containsKey("zonaAtencion"));
-        // La descripción del perfil es opcional
+        assertTrue(exception.getErrores().containsKey("zonasAtencionIds"));
         assertFalse(exception.getErrores().containsKey("descripcionPerfil"));
         verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
     }
@@ -171,7 +319,6 @@ class UsuarioServiceTests {
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("contrasena")));
     }
 
-    /** Simula el guardado de JPA: devuelve el mismo usuario con el id ya generado. */
     private void simularGuardadoDeUsuarioConId() {
         when(usuarioRepository.saveAndFlush(any(Usuario.class))).thenAnswer(invocation -> {
             Usuario usuario = invocation.getArgument(0);
@@ -180,7 +327,6 @@ class UsuarioServiceTests {
         });
     }
 
-    /** Datos comunes a todos los roles. */
     private RegistroUsuarioRequestDTO request(RolUsuario rol) {
         RegistroUsuarioRequestDTO request = new RegistroUsuarioRequestDTO();
         request.setCorreo("  Cliente@Example.com ");
@@ -191,7 +337,6 @@ class UsuarioServiceTests {
         return request;
     }
 
-    /** Datos completos de un cliente. */
     private RegistroUsuarioRequestDTO requestCliente() {
         RegistroUsuarioRequestDTO request = request(RolUsuario.CLIENTE);
         request.setDireccionPrincipal("Calle 10 # 5-20");

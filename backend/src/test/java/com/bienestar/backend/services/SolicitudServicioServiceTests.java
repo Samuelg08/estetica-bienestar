@@ -1,5 +1,7 @@
 package com.bienestar.backend.services;
 
+import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
+import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
@@ -23,9 +25,14 @@ import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.impl.SolicitudServicioServiceImpl;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -522,5 +529,156 @@ class SolicitudServicioServiceTests {
         assertEquals(2, resumen.getZonasAtencion().size());
         assertTrue(resumen.getZonasAtencion().contains("Granada"));
         assertTrue(resumen.getZonasAtencion().contains("San Fernando"));
+    }
+
+    private void simularUsuario(String id, RolUsuario rol) {
+        when(usuarioRepository.findById(id)).thenReturn(Optional.of(Usuario.builder().id(id).rol(rol).build()));
+    }
+
+    private SolicitudServicio solicitudDe(String id, String clienteId, String estado) {
+        LocalDateTime ahora = LocalDateTime.of(2026, 10, 20, 9, 0);
+        return SolicitudServicio.builder()
+                .id(id)
+                .clienteId(clienteId)
+                .proveedorId("prov-1")
+                .servicioId("serv-1")
+                .servicioNombre("Masaje")
+                .servicioPrecio(new BigDecimal("90000.00"))
+                .servicioDuracionMinutos(60)
+                .fechaHoraInicio(ahora.plusDays(3))
+                .fechaHoraFin(ahora.plusDays(3).plusHours(1))
+                .direccionAtencion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .estado(estado)
+                .fechaCreacion(ahora)
+                .fechaUltimaActualizacion(ahora.plusHours(2))
+                .build();
+    }
+
+    @Test
+    void consultaDeSolicitudesRetornaSoloLasDelClienteConEstadoYOrdenPorDefecto() {
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+        Page<SolicitudServicio> pagina = new PageImpl<>(
+                List.of(solicitudDe("s1", "cli-1", "Pendiente"), solicitudDe("s2", "cli-1", "Aceptada")),
+                PageRequest.of(0, 10), 2);
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        when(solicitudServicioRepository.findByClienteId(eq("cli-1"), captor.capture())).thenReturn(pagina);
+
+        PaginaResponseDTO<SolicitudServicioResponseDTO> resultado =
+                service.consultarSolicitudesCliente("cli-1", new FiltroSolicitudClienteDTO());
+
+        assertEquals(2, resultado.getContenido().size());
+        assertEquals("Pendiente", resultado.getContenido().get(0).getEstado());
+        assertEquals("cli-1", resultado.getContenido().get(1).getClienteId());
+        assertEquals(2, resultado.getTotalElementos());
+        assertEquals(1, resultado.getTotalPaginas());
+        Pageable usado = captor.getValue();
+        assertEquals(10, usado.getPageSize());
+        assertEquals("DESC", usado.getSort().getOrderFor("fechaCreacion").getDirection().name());
+    }
+
+    @Test
+    void consultaDeSolicitudesAplicaFiltroDeEstadoPaginacionYOrden() {
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        when(solicitudServicioRepository.findByClienteIdAndEstado(eq("cli-1"), eq("Rechazada"), captor.capture()))
+                .thenReturn(new PageImpl<>(List.of(solicitudDe("s1", "cli-1", "Rechazada")), PageRequest.of(2, 5), 11));
+
+        FiltroSolicitudClienteDTO filtro = FiltroSolicitudClienteDTO.builder()
+                .estado("Rechazada").pagina(2).tamano(5).orden("fechaHoraInicio").direccion("asc").build();
+        PaginaResponseDTO<SolicitudServicioResponseDTO> resultado = service.consultarSolicitudesCliente("cli-1", filtro);
+
+        assertEquals(1, resultado.getContenido().size());
+        assertEquals(2, resultado.getPagina());
+        assertEquals(5, resultado.getTamano());
+        assertEquals(3, resultado.getTotalPaginas());
+        assertEquals("ASC", captor.getValue().getSort().getOrderFor("fechaHoraInicio").getDirection().name());
+    }
+
+    @Test
+    void consultaDeSolicitudesRechazaEstadoOrdenYTamanoInvalidos() {
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+
+        assertThrows(IllegalArgumentException.class, () -> service.consultarSolicitudesCliente("cli-1",
+                FiltroSolicitudClienteDTO.builder().estado("Inexistente").build()));
+        assertThrows(IllegalArgumentException.class, () -> service.consultarSolicitudesCliente("cli-1",
+                FiltroSolicitudClienteDTO.builder().orden("clienteId").build()));
+        assertThrows(IllegalArgumentException.class, () -> service.consultarSolicitudesCliente("cli-1",
+                FiltroSolicitudClienteDTO.builder().tamano(51).build()));
+    }
+
+    @Test
+    void consultaDeSolicitudesSinRegistrosRetornaPaginaVacia() {
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+        when(solicitudServicioRepository.findByClienteId(eq("cli-1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        PaginaResponseDTO<SolicitudServicioResponseDTO> resultado =
+                service.consultarSolicitudesCliente("cli-1", new FiltroSolicitudClienteDTO());
+
+        assertTrue(resultado.getContenido().isEmpty());
+        assertEquals(0, resultado.getTotalElementos());
+    }
+
+    @Test
+    void consultaDeSolicitudesDeProveedorEsDenegada() {
+        simularUsuario("prov-1", RolUsuario.PROVEEDOR);
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.consultarSolicitudesCliente("prov-1", new FiltroSolicitudClienteDTO()));
+    }
+
+    @Test
+    void detalleDeSolicitudPropiaIncluyeEstadoYFechas() {
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+        when(solicitudServicioRepository.findById("s1")).thenReturn(Optional.of(solicitudDe("s1", "cli-1", "Pendiente")));
+
+        SolicitudServicioResponseDTO dto = service.consultarDetalleSolicitud("s1", "cli-1");
+
+        assertEquals("Pendiente", dto.getEstado());
+        assertNotNull(dto.getFechaCreacion());
+        assertNotNull(dto.getFechaUltimaActualizacion());
+    }
+
+    @Test
+    void detalleDeSolicitudRechazadaExponeMotivoDeRechazo() {
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+        SolicitudServicio s = solicitudDe("s1", "cli-1", "Rechazada");
+        s.setMotivoRechazo("Sin disponibilidad");
+        when(solicitudServicioRepository.findById("s1")).thenReturn(Optional.of(s));
+
+        SolicitudServicioResponseDTO dto = service.consultarDetalleSolicitud("s1", "cli-1");
+
+        assertEquals("Sin disponibilidad", dto.getMotivoRechazo());
+        assertEquals(null, dto.getMotivoCancelacion());
+    }
+
+    @Test
+    void detalleDeSolicitudCanceladaExponeMotivoDeCancelacion() {
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+        SolicitudServicio s = solicitudDe("s1", "cli-1", "Cancelada");
+        s.setMotivoCancelacion("Cambio de planes");
+        when(solicitudServicioRepository.findById("s1")).thenReturn(Optional.of(s));
+
+        SolicitudServicioResponseDTO dto = service.consultarDetalleSolicitud("s1", "cli-1");
+
+        assertEquals("Cambio de planes", dto.getMotivoCancelacion());
+        assertEquals(null, dto.getMotivoRechazo());
+    }
+
+    @Test
+    void detalleDeSolicitudAjenaEsDenegado() {
+        simularUsuario("cli-2", RolUsuario.CLIENTE);
+        when(solicitudServicioRepository.findById("s1")).thenReturn(Optional.of(solicitudDe("s1", "cli-1", "Pendiente")));
+
+        assertThrows(AccesoDenegadoException.class, () -> service.consultarDetalleSolicitud("s1", "cli-2"));
+    }
+
+    @Test
+    void detalleDeSolicitudInexistenteLanzaNoEncontrado() {
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+        when(solicitudServicioRepository.findById("nope")).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> service.consultarDetalleSolicitud("nope", "cli-1"));
     }
 }

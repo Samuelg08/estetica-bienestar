@@ -32,6 +32,9 @@ public class ServicioServiceImpl implements IServicioService {
     @Override
     @Transactional
     public ServicioResponseDTO registrarServicio(ServicioRequestDTO dto, String proveedorId) {
+        if (dto.getProveedorId() != null && !dto.getProveedorId().equals(proveedorId)) {
+            throw new ServicioAjenoException();
+        }
         if (!proveedorRepository.existsById(proveedorId)) {
             throw new EntityNotFoundException("El proveedor con id " + proveedorId + " no existe");
         }

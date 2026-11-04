@@ -6,6 +6,8 @@ import com.bienestar.backend.entities.Proveedor;
 import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.repositories.ProveedorRepository;
+import com.bienestar.backend.repositories.PerfilProveedorRepository;
+import com.bienestar.backend.repositories.ZonaAtencionRepository;
 import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
@@ -41,12 +43,19 @@ class UsuarioServiceTests {
     @Mock
     private ProveedorRepository proveedorRepository;
 
+    @Mock
+    private PerfilProveedorRepository perfilProveedorRepository;
+
+    @Mock
+    private ZonaAtencionRepository zonaAtencionRepository;
+
     private IUsuarioService usuarioService;
 
     @BeforeEach
     void setUp() {
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-        usuarioService = new UsuarioServiceImpl(usuarioRepository, proveedorRepository, passwordEncoder);
+        usuarioService = new UsuarioServiceImpl(usuarioRepository, proveedorRepository, passwordEncoder,
+                perfilProveedorRepository, zonaAtencionRepository);
     }
 
     @Test

@@ -8,11 +8,13 @@
     let {
         accessToken,
         servicioActivoId = null,
-        onSeleccionarServicio
+        onSeleccionarServicio,
+        onSeleccionarProveedor
     } = $props<{
         accessToken: string;
         servicioActivoId?: string | null;
         onSeleccionarServicio?: (id: string) => void;
+        onSeleccionarProveedor?: (proveedorId: string) => void;
     }>();
 
     let nombre = $state('');
@@ -84,6 +86,14 @@
         await buscar();
     }
 
+    function resumirZonas(zonas: string[]): string {
+        if (!zonas || zonas.length === 0) {
+            return 'Sin zonas de atención registradas';
+        }
+        const primeras = zonas.slice(0, 2).join(', ');
+        return zonas.length > 2 ? `${primeras} +${zonas.length - 2}` : primeras;
+    }
+
     function estiloAcentoCategoria(cat: string): {
         badge: string;
         dot: string;
@@ -136,13 +146,13 @@
             <div>
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#20202B] border border-[#34313F] mb-3">
                     <span class="w-2 h-2 rounded-full bg-[#35D6D0]"></span>
-                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#A5A1B3]">Exploración • HU-09</span>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#A5A1B3]">Exploración • HU-09 / HU-10</span>
                 </div>
                 <h1 class="text-2xl lg:text-3xl font-extrabold text-[#F7F5FC] tracking-tight">
                     Encuentra tu próximo servicio
                 </h1>
                 <p class="text-sm text-[#A5A1B3] mt-1">
-                    Compara tarifas, duraciones y especialistas disponibles a domicilio en Santiago de Cali.
+                    Compara tarifas, duraciones y consulta el perfil profesional de especialistas en Santiago de Cali.
                 </p>
             </div>
 
@@ -185,7 +195,7 @@
                     class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors cursor-pointer"
                 >
                     <option value="">Todas</option>
-                    {#each categorias as c}
+                    {#each categorias as c (c)}
                         <option value={c}>{c}</option>
                     {/each}
                 </select>
@@ -225,7 +235,7 @@
             >
                 Todas
             </button>
-            {#each categorias as cat}
+            {#each categorias as cat (cat)}
                 <button
                     type="button"
                     onclick={() => void seleccionarCategoriaRapida(cat)}
@@ -242,8 +252,10 @@
         </div>
 
         <div class="mt-5 pt-4 border-t border-[#34313F]/70">
-            <div class="flex items-center justify-between mb-2.5">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3]">Especialistas con agenda disponible</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3]">
+                    Especialistas disponibles (selecciona uno para ver su perfil y catálogo)
+                </span>
             </div>
             {#if cargandoProveedores}
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3" role="status" aria-label="Cargando especialistas disponibles">
@@ -264,14 +276,21 @@
             {:else if proveedores.length > 0}
                 <div class="flex flex-wrap gap-2.5">
                     {#each proveedores as prov (prov.usuarioId)}
-                        <div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#20202B] border border-[#34313F] text-xs">
+                        <button
+                            type="button"
+                            onclick={() => onSeleccionarProveedor?.(prov.usuarioId)}
+                            class="motion-btn inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#20202B] hover:bg-[#282838] border border-[#34313F] hover:border-[#8060FF] text-xs cursor-pointer group text-left"
+                        >
                             <span class="w-2 h-2 rounded-full bg-[#35D6D0]"></span>
-                            <span class="font-bold text-[#F7F5FC]">{prov.nombreCompleto}</span>
-                            <span class="text-[#A5A1B3]">• {prov.tituloProfesional}</span>
+                            <span class="font-bold text-[#F7F5FC] group-hover:text-[#8060FF] transition-colors">{prov.nombreCompleto}</span>
+                            {#if prov.tituloProfesional}
+                                <span class="text-[#A5A1B3]">• {prov.tituloProfesional}</span>
+                            {/if}
                             <span class="px-2 py-0.5 rounded-md bg-[#1C1B26] border border-[#34313F] text-[10px] font-bold text-[#35D6D0]">
                                 {prov.serviciosActivos} {prov.serviciosActivos === 1 ? 'servicio' : 'servicios'}
                             </span>
-                        </div>
+                            <span class="text-[11px] font-bold text-[#8060FF]">Ver perfil →</span>
+                        </button>
                     {/each}
                 </div>
             {/if}
@@ -341,7 +360,7 @@
                     {@const acento = estiloAcentoCategoria(servicio.categoria)}
                     {@const activo = servicioActivoId === servicio.id}
                     <article
-                        style={`--stagger-index: ${indice}`}
+                        style:--stagger-index={indice}
                         in:fly={transicionTarjetaEscalonada(indice)}
                         out:fade={transicionSuave(130)}
                         class={`motion-card-interactive group rounded-2xl overflow-hidden flex flex-col justify-between border ${
@@ -383,12 +402,24 @@
                                 <p class="text-sm text-[#A5A1B3] mt-2.5 line-clamp-2 leading-relaxed">
                                     {servicio.descripcion || 'Sin descripción disponible.'}
                                 </p>
-                                <p class="text-xs text-[#A5A1B3] mt-2.5">
-                                    Ofrecido por <span class="text-[#F7F5FC] font-medium">{servicio.proveedorNombre}</span>
-                                    {#if servicio.proveedorTitulo}
-                                        <span>• {servicio.proveedorTitulo}</span>
-                                    {/if}
-                                </p>
+
+                                <div class="mt-3 pt-2.5 border-t border-[#34313F]/60 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2 text-xs">
+                                        <span class="text-[#A5A1B3] truncate">
+                                            Ofrecido por <span class="text-[#F7F5FC] font-medium">{servicio.proveedorNombre}</span>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onclick={() => onSeleccionarProveedor?.(servicio.proveedorId)}
+                                            class="shrink-0 text-[11px] font-bold text-[#8060FF] hover:text-[#35D6D0] hover:underline cursor-pointer"
+                                        >
+                                            Ver perfil
+                                        </button>
+                                    </div>
+                                    <p class="text-[11px] text-[#A5A1B3] truncate">
+                                        📍 {resumirZonas(servicio.zonasCobertura)}
+                                    </p>
+                                </div>
                             </div>
                         </div>
 

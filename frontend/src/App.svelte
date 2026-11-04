@@ -11,6 +11,7 @@
   import SolicitudesRecibidasView from './views/SolicitudesRecibidasView.svelte';
   import ClientProfileView from './views/ClientProfileView.svelte';
   import ExploracionCatalogo from './views/ExploracionCatalogo.svelte';
+  import ProviderPublicProfileView from './views/ProviderPublicProfileView.svelte';
   import ServiceDetailView from './views/ServiceDetailView.svelte';
   import SolicitudServicioForm from './views/SolicitudServicioForm.svelte';
   import MisSolicitudesView from './views/MisSolicitudesView.svelte';
@@ -26,24 +27,229 @@
   let cerrandoSesion = $state(false);
   let mensajeError = $state<string | null>(null);
   let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo' | 'disponibilidad' | 'solicitudes'>('login');
-  let vistaCliente = $state<'perfil' | 'catalogo' | 'solicitar' | 'solicitudes' | 'detalle'>('perfil');
+  let vistaCliente = $state<'perfil' | 'catalogo' | 'proveedor' | 'solicitar' | 'solicitudes' | 'detalle'>('perfil');
+  let origenDetalle = $state<'catalogo' | 'proveedor' | 'directo'>('directo');
+  let proveedorSeleccionadoId = $state<string | null>(null);
   let servicioSeleccionadoId = $state<string | null>(null);
 
+  function decodificarSeguro(valor: string): string {
+    try {
+      return decodeURIComponent(valor);
+    } catch {
+      return valor;
+    }
+  }
+
   function rutaActual(): string {
-    const hash = window.location.hash.replace(/^#/, '');
-    return hash.split('?')[0] || '/';
+    if (window.location.hash.length > 0) {
+      const hash = window.location.hash.replace(/^#/, '').split('?')[0];
+      if (!hash || hash === '/') {
+        return '/';
+      }
+      return hash.startsWith('/') ? hash : `/${hash}`;
+    }
+    const path = window.location.pathname.split('?')[0];
+    return path && path !== '/' ? path : '/';
+  }
+
+  function normalizarSegmentoId(crudo: string): string {
+    const decodificado = decodificarSeguro(crudo);
+    const limpio = decodificado.trim();
+    return limpio || ' ';
+  }
+
+  function extraerProveedorRuta(valor: string): string | null {
+    const limpio = valor.replace(/\/+$/, '');
+    const coincidenciaCatalogo = /^\/(?:catalog\/providers|catalogo\/proveedores)\/(.+)$/i.exec(limpio);
+    if (coincidenciaCatalogo) {
+      return normalizarSegmentoId(coincidenciaCatalogo[1]);
+    }
+    const coincidenciaDirecta = /^\/(?:providers|proveedores|provider|proveedor)\/(.+)$/i.exec(limpio);
+    if (!coincidenciaDirecta) return null;
+    const resto = coincidenciaDirecta[1];
+    if (/^(?:profile|availability)(?:\/|$)/i.test(resto.trim())) {
+      return null;
+    }
+    return normalizarSegmentoId(resto);
+  }
+
+  function extraerServicioRuta(valor: string): string | null {
+    const limpio = valor.replace(/\/+$/, '');
+    const coincidenciaCatalogo = /^\/(?:catalog\/services|catalogo\/servicios)\/(.+)$/i.exec(limpio);
+    if (coincidenciaCatalogo) {
+      return normalizarSegmentoId(coincidenciaCatalogo[1]);
+    }
+    const coincidenciaDirecta = /^\/(?:services|servicios|service|servicio)\/(.+)$/i.exec(limpio);
+    if (!coincidenciaDirecta) return null;
+    const resto = coincidenciaDirecta[1];
+    if (/^me(?:\/|$)/i.test(resto.trim())) {
+      return null;
+    }
+    return normalizarSegmentoId(resto);
+  }
+
+  function esRutaCatalogoGeneral(valor: string): boolean {
+    const limpio = valor.replace(/\/+$/, '').toLowerCase();
+    return (
+      limpio === '/catalog' ||
+      limpio === '/catalogo' ||
+      limpio === '/catalog/providers' ||
+      limpio === '/catalogo/proveedores' ||
+      limpio === '/catalog/services' ||
+      limpio === '/catalogo/servicios' ||
+      limpio === '/providers' ||
+      limpio === '/proveedores' ||
+      limpio === '/services' ||
+      limpio === '/servicios'
+    );
+  }
+
+  function esRutaProtegidaCatalogo(valor: string): boolean {
+    const limpio = valor.replace(/\/+$/, '');
+    if (/^\/providers\/profile\/zones$/i.test(limpio)) {
+      return false;
+    }
+    return /^\/(?:catalog|catalogo|providers|proveedores|provider|proveedor|services|servicios|service|servicio)(?:\/|$)/i.test(limpio);
   }
 
   let ruta = $state(rutaActual());
   const enSolicitudRecuperacion = $derived(ruta.startsWith('/solicitar-recuperacion'));
   const enRestablecerPassword = $derived(ruta.startsWith('/restablecer-password'));
+  const intentoAccesoSinSesion = $derived(
+    !cargandoSesion &&
+    !sesion &&
+    !enSolicitudRecuperacion &&
+    !enRestablecerPassword &&
+    esRutaProtegidaCatalogo(ruta)
+  );
+
+  function actualizarUrlHash(nuevoHash: string): void {
+    if (window.location.pathname !== '/') {
+      window.history.pushState(null, '', `/${nuevoHash}`);
+    } else if (window.location.hash !== nuevoHash) {
+      window.location.hash = nuevoHash;
+    }
+    ruta = rutaActual();
+  }
+
+  function irAInicio(event?: MouseEvent): void {
+    event?.preventDefault();
+    if (sesion) {
+      if (sesion.usuario.rol === 'PROVEEDOR') {
+        vista = 'perfil';
+        actualizarUrlHash('#/');
+      } else {
+        irACatalogoCliente();
+      }
+      return;
+    }
+    vista = 'login';
+    actualizarUrlHash('#/');
+  }
+
+  function aplicarRutaCliente(rutaDestino: string): boolean {
+    const provId = extraerProveedorRuta(rutaDestino);
+    if (provId !== null) {
+      proveedorSeleccionadoId = provId;
+      servicioSeleccionadoId = null;
+      origenDetalle = 'directo';
+      vistaCliente = 'proveedor';
+      return true;
+    }
+    const servId = extraerServicioRuta(rutaDestino);
+    if (servId !== null) {
+      proveedorSeleccionadoId = null;
+      servicioSeleccionadoId = servId;
+      origenDetalle = 'directo';
+      vistaCliente = 'detalle';
+      return true;
+    }
+    if (esRutaCatalogoGeneral(rutaDestino)) {
+      proveedorSeleccionadoId = null;
+      servicioSeleccionadoId = null;
+      origenDetalle = 'directo';
+      vistaCliente = 'catalogo';
+      return true;
+    }
+    return false;
+  }
+
+  function irACatalogoCliente(): void {
+    proveedorSeleccionadoId = null;
+    servicioSeleccionadoId = null;
+    origenDetalle = 'directo';
+    vistaCliente = 'catalogo';
+    actualizarUrlHash('#/catalog');
+  }
+
+  function irAPerfilProveedor(id: string): void {
+    proveedorSeleccionadoId = id;
+    servicioSeleccionadoId = null;
+    origenDetalle = 'directo';
+    vistaCliente = 'proveedor';
+    actualizarUrlHash(`#/catalog/providers/${encodeURIComponent(id)}`);
+  }
+
+  function irADetalleServicioDesdeCatalogo(id: string): void {
+    proveedorSeleccionadoId = null;
+    servicioSeleccionadoId = id;
+    origenDetalle = 'catalogo';
+    vistaCliente = 'detalle';
+    actualizarUrlHash(`#/catalog/services/${encodeURIComponent(id)}`);
+  }
+
+  function irADetalleServicioDesdeProveedor(id: string): void {
+    servicioSeleccionadoId = id;
+    origenDetalle = 'proveedor';
+    vistaCliente = 'detalle';
+    actualizarUrlHash(`#/catalog/services/${encodeURIComponent(id)}`);
+  }
+
+  function cerrarDetalleServicio(): void {
+    servicioSeleccionadoId = null;
+    if (origenDetalle === 'proveedor' && proveedorSeleccionadoId) {
+      origenDetalle = 'directo';
+      vistaCliente = 'proveedor';
+      actualizarUrlHash(`#/catalog/providers/${encodeURIComponent(proveedorSeleccionadoId)}`);
+    } else {
+      proveedorSeleccionadoId = null;
+      origenDetalle = 'directo';
+      vistaCliente = 'catalogo';
+      actualizarUrlHash('#/catalog');
+    }
+  }
+
+  function manejarSesionExpirada(mensaje: string): void {
+    borrarToken();
+    sesion = null;
+    proveedorSeleccionadoId = null;
+    servicioSeleccionadoId = null;
+    origenDetalle = 'directo';
+    vista = 'login';
+    mensajeError = mensaje;
+  }
 
   onMount(() => {
     const actualizarRuta = () => {
-      ruta = rutaActual();
+      const nueva = rutaActual();
+      ruta = nueva;
+      if (sesion && sesion.usuario.rol === 'CLIENTE') {
+        if (!aplicarRutaCliente(nueva) && nueva === '/' && (vistaCliente === 'detalle' || vistaCliente === 'proveedor')) {
+          proveedorSeleccionadoId = null;
+          servicioSeleccionadoId = null;
+          origenDetalle = 'directo';
+          vistaCliente = 'catalogo';
+        }
+      } else if (!sesion && esRutaProtegidaCatalogo(nueva)) {
+        vista = 'login';
+      }
     };
     window.addEventListener('hashchange', actualizarRuta);
-    return () => window.removeEventListener('hashchange', actualizarRuta);
+    window.addEventListener('popstate', actualizarRuta);
+    return () => {
+      window.removeEventListener('hashchange', actualizarRuta);
+      window.removeEventListener('popstate', actualizarRuta);
+    };
   });
 
   function leerToken(): string | null {
@@ -72,18 +278,24 @@
 
   onMount(async () => {
     const token = leerToken();
+    const rutaInicial = rutaActual();
     if (token) {
       try {
         const usuario = await consultarSesion(token);
         sesion = { accessToken: token, usuario };
         if (usuario.rol === 'PROVEEDOR') {
           vista = 'perfil';
-        } else {
+        } else if (!aplicarRutaCliente(rutaInicial)) {
           vistaCliente = 'catalogo';
         }
       } catch {
         borrarToken();
+        if (esRutaProtegidaCatalogo(rutaInicial)) {
+          vista = 'login';
+        }
       }
+    } else if (esRutaProtegidaCatalogo(rutaInicial)) {
+      vista = 'login';
     }
     cargandoSesion = false;
   });
@@ -97,8 +309,18 @@
     };
     if (auth.rol === 'PROVEEDOR') {
       vista = 'perfil';
+      actualizarUrlHash('#/');
     } else {
-      vistaCliente = 'catalogo';
+      const destinoInicial = rutaActual();
+      if (aplicarRutaCliente(destinoInicial)) {
+        if (window.location.pathname !== '/') {
+          window.history.replaceState(null, '', `/#${destinoInicial}`);
+          ruta = rutaActual();
+        }
+      } else {
+        vistaCliente = 'catalogo';
+        actualizarUrlHash('#/catalog');
+      }
     }
   }
 
@@ -122,7 +344,10 @@
     sesion = null;
     vista = 'login';
     vistaCliente = 'catalogo';
+    origenDetalle = 'directo';
+    proveedorSeleccionadoId = null;
     servicioSeleccionadoId = null;
+    actualizarUrlHash('#/');
   }
 </script>
 
@@ -138,7 +363,7 @@
 
   <header class="bg-[#1C1B26]/90 backdrop-blur-md border-b border-[#34313F] sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-6 min-h-20 py-3 flex flex-wrap items-center justify-between gap-4">
-      <a href="#/" class="flex items-center gap-3 no-underline group">
+      <a href="#/" onclick={irAInicio} class="flex items-center gap-3 no-underline group">
         <div class="w-10 h-10 rounded-xl bg-[#20202B] border border-[#8060FF]/50 group-hover:border-[#8060FF] flex items-center justify-center text-[#35D6D0] transition-colors">
           <svg class="w-5 h-5 motion-icon group-hover:rotate-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -158,7 +383,7 @@
           {#if sesion.usuario.rol === 'PROVEEDOR'}
             <button
               type="button"
-              onclick={() => (vista = 'perfil')}
+              onclick={() => { vista = 'perfil'; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'perfil'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -169,7 +394,7 @@
             </button>
             <button
               type="button"
-              onclick={() => (vista = 'catalogo')}
+              onclick={() => { vista = 'catalogo'; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'catalogo'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -180,7 +405,7 @@
             </button>
             <button
               type="button"
-              onclick={() => (vista = 'disponibilidad')}
+              onclick={() => { vista = 'disponibilidad'; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'disponibilidad'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -191,7 +416,7 @@
             </button>
             <button
               type="button"
-              onclick={() => (vista = 'solicitudes')}
+              onclick={() => { vista = 'solicitudes'; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'solicitudes'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -203,9 +428,9 @@
           {:else}
             <button
               type="button"
-              onclick={() => { vistaCliente = 'catalogo'; servicioSeleccionadoId = null; }}
+              onclick={irACatalogoCliente}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
-                vistaCliente === 'catalogo' || vistaCliente === 'detalle'
+                vistaCliente === 'catalogo' || vistaCliente === 'detalle' || vistaCliente === 'proveedor'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
                   : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
               }`}
@@ -214,7 +439,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vistaCliente = 'solicitar'; servicioSeleccionadoId = null; }}
+              onclick={() => { vistaCliente = 'solicitar'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'solicitar'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -225,7 +450,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vistaCliente = 'solicitudes'; servicioSeleccionadoId = null; }}
+              onclick={() => { vistaCliente = 'solicitudes'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'solicitudes'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -236,7 +461,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vistaCliente = 'perfil'; servicioSeleccionadoId = null; }}
+              onclick={() => { vistaCliente = 'perfil'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'perfil'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -280,7 +505,7 @@
         <nav class="flex flex-wrap items-center gap-2" aria-label="Acceso a la cuenta">
           <button
             type="button"
-            onclick={() => { window.location.hash = '#/'; vista = 'login'; }}
+            onclick={() => { actualizarUrlHash('#/'); vista = 'login'; }}
             aria-current={!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login' ? 'page' : undefined}
             class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
               !enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login'
@@ -292,7 +517,7 @@
           </button>
           <button
             type="button"
-            onclick={() => { window.location.hash = '#/'; vista = 'registro'; }}
+            onclick={() => { actualizarUrlHash('#/'); vista = 'registro'; }}
             aria-current={!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro' ? 'page' : undefined}
             class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
               !enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro'
@@ -404,23 +629,49 @@
                 <MisSolicitudesView accessToken={sesion.accessToken} />
               </div>
             {/key}
+          {:else if vistaCliente === 'detalle' && origenDetalle === 'directo' && servicioSeleccionadoId !== null}
+            <ServiceDetailView
+              servicioId={servicioSeleccionadoId}
+              accessToken={sesion.accessToken}
+              modo="pagina"
+              onVolver={cerrarDetalleServicio}
+              onVerPerfilProveedor={irAPerfilProveedor}
+              onSesionExpirada={manejarSesionExpirada}
+            />
+          {:else if (vistaCliente === 'proveedor' || (vistaCliente === 'detalle' && origenDetalle === 'proveedor')) && proveedorSeleccionadoId !== null}
+            <ProviderPublicProfileView
+              proveedorId={proveedorSeleccionadoId}
+              accessToken={sesion.accessToken}
+              servicioActivoId={servicioSeleccionadoId}
+              onVolver={irACatalogoCliente}
+              onSeleccionarServicio={irADetalleServicioDesdeProveedor}
+              onSesionExpirada={manejarSesionExpirada}
+            />
+            {#if vistaCliente === 'detalle' && servicioSeleccionadoId !== null}
+              <ServiceDetailView
+                servicioId={servicioSeleccionadoId}
+                accessToken={sesion.accessToken}
+                modo="panel"
+                onVolver={cerrarDetalleServicio}
+                onVerPerfilProveedor={irAPerfilProveedor}
+                onSesionExpirada={manejarSesionExpirada}
+              />
+            {/if}
           {:else}
             <ExploracionCatalogo
               accessToken={sesion.accessToken}
               servicioActivoId={servicioSeleccionadoId}
-              onSeleccionarServicio={(id) => {
-                servicioSeleccionadoId = id;
-                vistaCliente = 'detalle';
-              }}
+              onSeleccionarServicio={irADetalleServicioDesdeCatalogo}
+              onSeleccionarProveedor={irAPerfilProveedor}
             />
-            {#if vistaCliente === 'detalle' && servicioSeleccionadoId}
+            {#if vistaCliente === 'detalle' && servicioSeleccionadoId !== null}
               <ServiceDetailView
                 servicioId={servicioSeleccionadoId}
                 accessToken={sesion.accessToken}
-                onVolver={() => {
-                  servicioSeleccionadoId = null;
-                  vistaCliente = 'catalogo';
-                }}
+                modo="panel"
+                onVolver={cerrarDetalleServicio}
+                onVerPerfilProveedor={irAPerfilProveedor}
+                onSesionExpirada={manejarSesionExpirada}
               />
             {/if}
           {/if}
@@ -428,6 +679,14 @@
       </div>
     {:else}
       <div class="w-full">
+        {#if intentoAccesoSinSesion}
+          <div class="max-w-xl mx-auto w-full px-6 mb-6" in:fade={transicionSuave()}>
+            <div class="p-4 bg-[#1C1B26] border border-[#FF5597]/60 rounded-2xl text-sm text-[#F7F5FC]" role="alert">
+              <strong class="text-[#FF5597]">Acceso restringido:</strong> Debes iniciar sesión para consultar el perfil de un proveedor, su catálogo o el detalle de un servicio.
+            </div>
+          </div>
+        {/if}
+
         {#if mensajeError}
           <div class="max-w-xl mx-auto w-full px-6 mb-6" in:fade={transicionSuave()}>
             <div class="p-4 bg-[#1C1B26] border border-[#FF5597]/60 rounded-2xl text-sm text-[#F7F5FC]" role="alert">
@@ -446,7 +705,11 @@
                   Crear cuenta
                 </button>
                 <span class="mx-1.5 text-[#34313F]" aria-hidden="true">•</span>
-                <a href="#/solicitar-recuperacion" class="motion-btn text-[#35D6D0] font-bold hover:underline no-underline">
+                <a
+                  href="#/solicitar-recuperacion"
+                  onclick={(event) => { event.preventDefault(); actualizarUrlHash('#/solicitar-recuperacion'); }}
+                  class="motion-btn text-[#35D6D0] font-bold hover:underline no-underline"
+                >
                   Olvidé mi contraseña
                 </a>
               </p>

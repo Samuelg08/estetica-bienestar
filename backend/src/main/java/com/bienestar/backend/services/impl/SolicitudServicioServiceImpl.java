@@ -150,7 +150,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                     .toList();
 
             List<String> zonas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
-            String zonaTexto = !zonas.isEmpty() ? String.join(", ", zonas) : proveedor.getZonaAtencion();
+            String zonaTexto = !zonas.isEmpty() ? String.join(", ", zonas) : null;
 
             return ProveedorResumenDTO.builder()
                     .id(proveedor.getId())
@@ -325,7 +325,10 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     private List<String> obtenerZonasOrientativasProveedor(String proveedorId, Proveedor proveedor) {
         if (perfilProveedorRepository != null) {
             PerfilProveedor perfil = perfilProveedorRepository.findById(proveedorId).orElse(null);
-            if (perfil != null && perfil.getZonasAtencion() != null && !perfil.getZonasAtencion().isEmpty()) {
+            if (perfil != null) {
+                if (perfil.getZonasAtencion() == null || perfil.getZonasAtencion().isEmpty()) {
+                    return List.of();
+                }
                 return perfil.getZonasAtencion().stream()
                         .map(ZonaAtencion::getNombre)
                         .sorted(String.CASE_INSENSITIVE_ORDER)

@@ -79,6 +79,15 @@ public class PerfilProveedorServiceImpl implements IPerfilProveedorService {
                         && !zonasLegadasActuales.contains(zona.getId()))) {
             throw new ZonasAtencionInvalidasException("Selecciona únicamente zonas del catálogo predeterminado");
         }
+        String resumenZonas = zonas.stream()
+                .sorted(comparadorZonas())
+                .map(ZonaAtencion::getNombre)
+                .collect(Collectors.joining(", "));
+        if (resumenZonas.length() > 100) {
+            resumenZonas = resumenZonas.substring(0, 97) + "...";
+        }
+        proveedor.setZonaAtencion(resumenZonas.isEmpty() ? null : resumenZonas);
+
         perfil.setZonasAtencion(new HashSet<>(zonas));
         perfilRepository.save(perfil);
         return respuesta(proveedor, perfil, zonas);

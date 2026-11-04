@@ -13,9 +13,6 @@ import com.bienestar.backend.repositories.MultimediaRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
 import com.bienestar.backend.services.IContenidoServicioService;
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -45,7 +42,7 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<InsumoResponseDTO> listarInsumos(@NotBlank String servicioId, @NotBlank String proveedorId) {
+    public List<InsumoResponseDTO> listarInsumos(String servicioId, String proveedorId) {
         verificarPropiedadServicio(servicioId, proveedorId);
         return insumoRepository.findByServicioIdOrderByNombreAsc(servicioId).stream()
                 .map(this::mapearInsumo)
@@ -55,9 +52,9 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
     @Override
     @Transactional
     public InsumoResponseDTO agregarInsumo(
-            @NotBlank String servicioId,
-            @NotNull @Valid InsumoRequestDTO request,
-            @NotBlank String proveedorId
+            String servicioId,
+            InsumoRequestDTO request,
+            String proveedorId
     ) {
         verificarPropiedadServicio(servicioId, proveedorId);
         Insumo insumo = Insumo.builder()
@@ -70,7 +67,7 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
 
     @Override
     @Transactional
-    public void eliminarInsumo(@NotBlank String servicioId, @NotBlank String insumoId, @NotBlank String proveedorId) {
+    public void eliminarInsumo(String servicioId, String insumoId, String proveedorId) {
         verificarPropiedadServicio(servicioId, proveedorId);
         Insumo insumo = insumoRepository.findByIdAndServicioId(insumoId, servicioId)
                 .orElseThrow(() -> new EntityNotFoundException("El insumo no existe en este servicio"));
@@ -79,7 +76,7 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<MultimediaResponseDTO> listarMultimedia(@NotBlank String servicioId, @NotBlank String proveedorId) {
+    public List<MultimediaResponseDTO> listarMultimedia(String servicioId, String proveedorId) {
         verificarPropiedadServicio(servicioId, proveedorId);
         return multimediaRepository.findByServicioIdOrderByNombreAsc(servicioId).stream()
                 .map(this::mapearMultimedia)
@@ -89,9 +86,9 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
     @Override
     @Transactional
     public MultimediaResponseDTO agregarMultimedia(
-            @NotBlank String servicioId,
-            @NotNull @Valid MultimediaRequestDTO request,
-            @NotBlank String proveedorId
+            String servicioId,
+            MultimediaRequestDTO request,
+            String proveedorId
     ) {
         verificarPropiedadServicio(servicioId, proveedorId);
         String url = request.url().trim();
@@ -110,9 +107,9 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
     @Override
     @Transactional
     public void eliminarMultimedia(
-            @NotBlank String servicioId,
-            @NotBlank String multimediaId,
-            @NotBlank String proveedorId
+            String servicioId,
+            String multimediaId,
+            String proveedorId
     ) {
         verificarPropiedadServicio(servicioId, proveedorId);
         Multimedia multimedia = multimediaRepository.findByIdAndServicioId(multimediaId, servicioId)

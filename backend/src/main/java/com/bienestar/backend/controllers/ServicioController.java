@@ -3,6 +3,7 @@ package com.bienestar.backend.controllers;
 import com.bienestar.backend.dto.CambioEstadoServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
+import com.bienestar.backend.exceptions.ServicioAjenoException;
 import com.bienestar.backend.services.IServicioService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -33,16 +35,20 @@ public class ServicioController {
     @PostMapping
     public ResponseEntity<ServicioResponseDTO> crearServicio(
             @Valid @RequestBody ServicioRequestDTO request,
+            @RequestParam(required = false, name = "proveedorId") String proveedorIdParam,
             @AuthenticationPrincipal Jwt jwt
     ) {
+        validarProveedorObjetivo(request.getProveedorId(), proveedorIdParam, jwt.getSubject());
         ServicioResponseDTO creado = servicioService.registrarServicio(request, jwt.getSubject());
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 
     @GetMapping("/me")
     public ResponseEntity<List<ServicioResponseDTO>> listarMisServicios(
+            @RequestParam(required = false, name = "proveedorId") String proveedorIdParam,
             @AuthenticationPrincipal Jwt jwt
     ) {
+        validarProveedorObjetivo(null, proveedorIdParam, jwt.getSubject());
         List<ServicioResponseDTO> servicios = servicioService.listarServiciosPorProveedor(jwt.getSubject());
         return ResponseEntity.ok(servicios);
     }
@@ -50,8 +56,10 @@ public class ServicioController {
     @GetMapping("/{id}")
     public ResponseEntity<ServicioResponseDTO> consultarServicioPropio(
             @PathVariable String id,
+            @RequestParam(required = false, name = "proveedorId") String proveedorIdParam,
             @AuthenticationPrincipal Jwt jwt
     ) {
+        validarProveedorObjetivo(null, proveedorIdParam, jwt.getSubject());
         ServicioResponseDTO servicio = servicioService.consultarServicioPropio(id, jwt.getSubject());
         return ResponseEntity.ok(servicio);
     }
@@ -60,8 +68,10 @@ public class ServicioController {
     public ResponseEntity<ServicioResponseDTO> actualizarServicio(
             @PathVariable String id,
             @Valid @RequestBody ServicioRequestDTO request,
+            @RequestParam(required = false, name = "proveedorId") String proveedorIdParam,
             @AuthenticationPrincipal Jwt jwt
     ) {
+        validarProveedorObjetivo(request.getProveedorId(), proveedorIdParam, jwt.getSubject());
         ServicioResponseDTO actualizado = servicioService.actualizarServicio(id, request, jwt.getSubject());
         return ResponseEntity.ok(actualizado);
     }
@@ -70,8 +80,10 @@ public class ServicioController {
     public ResponseEntity<ServicioResponseDTO> cambiarEstadoServicioPatch(
             @PathVariable String id,
             @Valid @RequestBody CambioEstadoServicioRequestDTO request,
+            @RequestParam(required = false, name = "proveedorId") String proveedorIdParam,
             @AuthenticationPrincipal Jwt jwt
     ) {
+        validarProveedorObjetivo(request.getProveedorId(), proveedorIdParam, jwt.getSubject());
         ServicioResponseDTO actualizado = servicioService.cambiarEstadoServicio(id, request, jwt.getSubject());
         return ResponseEntity.ok(actualizado);
     }
@@ -80,9 +92,21 @@ public class ServicioController {
     public ResponseEntity<ServicioResponseDTO> cambiarEstadoServicioPut(
             @PathVariable String id,
             @Valid @RequestBody CambioEstadoServicioRequestDTO request,
+            @RequestParam(required = false, name = "proveedorId") String proveedorIdParam,
             @AuthenticationPrincipal Jwt jwt
     ) {
+        validarProveedorObjetivo(request.getProveedorId(), proveedorIdParam, jwt.getSubject());
         ServicioResponseDTO actualizado = servicioService.cambiarEstadoServicio(id, request, jwt.getSubject());
         return ResponseEntity.ok(actualizado);
+    }
+
+    private void validarProveedorObjetivo(String proveedorIdBody, String proveedorIdParam, String authenticatedId) {
+        String proveedorObjetivo = proveedorIdBody != null && !proveedorIdBody.isBlank()
+                ? proveedorIdBody.trim()
+                : (proveedorIdParam != null && !proveedorIdParam.isBlank() ? proveedorIdParam.trim() : null);
+
+        if (proveedorObjetivo != null && !proveedorObjetivo.equals(authenticatedId)) {
+            throw new ServicioAjenoException();
+        }
     }
 }

@@ -56,6 +56,21 @@ class ServicioServiceTests {
     }
 
     @Test
+    void rechazaRegistrarServicioParaOtroProveedorSinGuardar() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        ServicioRequestDTO request = requestValido();
+        request.setProveedorId("proveedor-002");
+        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+
+        assertThrows(ServicioAjenoException.class,
+                () -> service.registrarServicio(request, "proveedor-001"));
+
+        verify(repository, never()).save(any(Servicio.class));
+        verify(proveedorRepository, never()).existsById("proveedor-001");
+    }
+
+    @Test
     void rechazaCategoriasNoPermitidasEstadosInvalidosYPreciosConMasDeDosDecimales() {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         ServicioRequestDTO request = requestValido();

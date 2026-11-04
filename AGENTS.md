@@ -64,3 +64,11 @@ Reglas por capa:
 Antes de dar por finalizada una tarea, el agente debe verificar:
 - Backend compila: `mvn clean test-compile -f backend/pom.xml`
 - Frontend compila y verifica tipos: `npm --prefix frontend run check` o `npm --prefix frontend run build`
+
+
+## 7. PROTOCOLO DE EJECUCIÓN Y REGISTRO DE PRUEBAS FUNCIONALES
+- Formato de reporte: Diligenciar las tablas del Plan de Pruebas usando únicamente estados `C` (Conforme) y `NC` (No Conforme).
+- Invariante de Conforme (`C`): Cuando un escenario cumple el 100% de las condiciones, la columna *Observaciones* debe registrar textualmente `No aplica`.
+- Criterio de No Conforme (`NC`): Si se incumple al menos una condición del resultado esperado o criterio de aceptación, marcar `NC` y detallar en *Observaciones* el resultado obtenido, la discrepancia técnica identificada y la recomendación de corrección.
+- Consistencia entre escenarios: No marcar `C` en un escenario de consulta si sus escenarios complementarios de consulta por identificador o ausencia de datos (`CA2`, `CA6`, `CA7`) evidencian que el control o vista unificada no existe en la interfaz.
+- Verificación de rutas de catálogo y detalle: Toda vista de detalle o perfil debe contar con sincronización de ruta hash (`#/catalog/services/{id}`, `#/providers/{id}`) y presentar en interfaz tarjeta de error controlada ante respuestas HTTP 404 del backend.

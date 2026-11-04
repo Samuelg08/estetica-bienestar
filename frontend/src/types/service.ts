@@ -14,6 +14,7 @@ export interface ServicioRequest {
     duracionMinutos: number;
     precio: number;
     estado: EstadoServicio;
+    proveedorId?: string;
 }
 
 export interface ServicioResponse {
@@ -29,6 +30,7 @@ export interface ServicioResponse {
 
 export interface CambioEstadoServicioRequest {
     estado: EstadoServicio;
+    proveedorId?: string;
 }
 
 export type TipoMultimedia = 'F' | 'V';

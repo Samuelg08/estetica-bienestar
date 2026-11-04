@@ -49,7 +49,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/solicitudes/disponibilidad").hasRole("PROVEEDOR")
                         .requestMatchers("/api/proveedor/solicitudes/**").hasRole("PROVEEDOR")
                         .requestMatchers("/api/solicitudes/**").hasRole("CLIENTE")
-                        .requestMatchers("/api/services/**", "/api/providers/**").hasRole("PROVEEDOR")
+                        .requestMatchers("/api/services", "/api/services/**", "/api/providers/**").hasRole("PROVEEDOR")
                         .requestMatchers("/api/clients/**").hasRole("CLIENTE")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()

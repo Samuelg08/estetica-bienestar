@@ -3,6 +3,9 @@ USE bienestar_en_casa;
 ALTER TABLE multimedia
     ADD CONSTRAINT chk_multimedia_url_length CHECK (CHAR_LENGTH(url) <= 500);
 
+SET @old_sql_safe_updates = @@SQL_SAFE_UPDATES;
+SET SQL_SAFE_UPDATES = 0;
+
 DELETE duplicado
 FROM insumos duplicado
 JOIN insumos conservado
@@ -18,6 +21,8 @@ JOIN multimedia conservado
     AND BINARY duplicado.url = BINARY conservado.url
     AND duplicado.id > conservado.id
 WHERE duplicado.id IS NOT NULL;
+
+SET SQL_SAFE_UPDATES = @old_sql_safe_updates;
 
 ALTER TABLE insumos
     ADD CONSTRAINT uk_insumos_servicio_nombre UNIQUE (SERVICIO_id, nombre);

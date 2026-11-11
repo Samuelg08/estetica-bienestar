@@ -8,14 +8,16 @@ FROM insumos duplicado
 JOIN insumos conservado
     ON duplicado.SERVICIO_id = conservado.SERVICIO_id
     AND LOWER(duplicado.nombre) = LOWER(conservado.nombre)
-    AND duplicado.id > conservado.id;
+    AND duplicado.id > conservado.id
+WHERE duplicado.id IS NOT NULL;
 
 DELETE duplicado
 FROM multimedia duplicado
 JOIN multimedia conservado
     ON duplicado.SERVICIO_id = conservado.SERVICIO_id
     AND BINARY duplicado.url = BINARY conservado.url
-    AND duplicado.id > conservado.id;
+    AND duplicado.id > conservado.id
+WHERE duplicado.id IS NOT NULL;
 
 ALTER TABLE insumos
     ADD CONSTRAINT uk_insumos_servicio_nombre UNIQUE (SERVICIO_id, nombre);

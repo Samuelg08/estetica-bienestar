@@ -78,10 +78,11 @@ class SolicitudServicioControllerTests {
 
     @Test
     void creacionSolicitudDirectaRetorna201YDatosDeSolicitud() {
+        LocalDateTime fechaFutura = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
         SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
                 .proveedorId("prov-1")
                 .servicioId("serv-1")
-                .fechaHora(LocalDateTime.of(2026, 10, 26, 10, 0))
+                .fechaHora(fechaFutura)
                 .direccion("Calle 5 # 38 - 25")
                 .barrio("Tequendama")
                 .build();
@@ -94,8 +95,8 @@ class SolicitudServicioControllerTests {
                 .servicioNombre("Masaje Relajante")
                 .servicioPrecio(new BigDecimal("90000.00"))
                 .servicioDuracionMinutos(60)
-                .fechaHoraInicio(LocalDateTime.of(2026, 10, 26, 10, 0))
-                .fechaHoraFin(LocalDateTime.of(2026, 10, 26, 11, 0))
+                .fechaHoraInicio(fechaFutura)
+                .fechaHoraFin(fechaFutura.plusHours(1))
                 .direccionAtencion("Calle 5 # 38 - 25")
                 .barrio("Tequendama")
                 .estado("Pendiente")

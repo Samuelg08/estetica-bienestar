@@ -131,7 +131,7 @@ class SolicitudServicioServiceTests {
                 .build();
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(servicio));
 
-        LocalDateTime fechaHora = LocalDateTime.of(2026, 10, 26, 10, 0);
+        LocalDateTime fechaHora = LocalDate.now().plusDays(7).atTime(10, 0);
         String diaCodigo = obtenerCodigoDiaSemana(fechaHora.getDayOfWeek().getValue());
 
         when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
@@ -199,7 +199,7 @@ class SolicitudServicioServiceTests {
                 .build();
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(clienteUsuario));
 
-        Proveedor proveedor = Proveedor.builder().id(proveedorId).build();
+        Proveedor proveedor = Proveedor.builder().id(proveedorId).zonaAtencion("San Fernando").build();
         when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
 
         Servicio servicio = Servicio.builder()
@@ -212,7 +212,7 @@ class SolicitudServicioServiceTests {
                 .build();
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(servicio));
 
-        LocalDateTime fechaHora = LocalDateTime.of(2026, 10, 26, 19, 0);
+        LocalDateTime fechaHora = LocalDate.now().plusDays(7).atTime(19, 0);
         String diaCodigo = obtenerCodigoDiaSemana(fechaHora.getDayOfWeek().getValue());
 
         when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
@@ -248,12 +248,12 @@ class SolicitudServicioServiceTests {
 
         Usuario clienteUsuario = Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build();
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(clienteUsuario));
-        Proveedor proveedor = Proveedor.builder().id(proveedorId).build();
+        Proveedor proveedor = Proveedor.builder().id(proveedorId).zonaAtencion("San Fernando").build();
         when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
         Servicio servicio = Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).estado("ACTIVO").build();
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(servicio));
 
-        LocalDateTime fechaHora = LocalDateTime.of(2026, 10, 26, 10, 0);
+        LocalDateTime fechaHora = LocalDate.now().plusDays(7).atTime(10, 0);
         when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
                 eq(proveedorId), eq("N"), any(LocalDate.class), any(LocalDate.class))).thenReturn(true);
 
@@ -280,7 +280,7 @@ class SolicitudServicioServiceTests {
                 .proveedorId("prov-1")
                 .servicioId("serv-1")
                 .clienteId(otroClienteId)
-                .fechaHora(LocalDateTime.of(2026, 10, 26, 10, 0))
+                .fechaHora(LocalDate.now().plusDays(7).atTime(10, 0))
                 .direccion("Calle 1 # 2 - 3")
                 .barrio("Granada")
                 .build();
@@ -297,7 +297,7 @@ class SolicitudServicioServiceTests {
         SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
                 .proveedorId("prov-1")
                 .servicioId("serv-1")
-                .fechaHora(LocalDateTime.of(2026, 10, 26, 10, 0))
+                .fechaHora(LocalDate.now().plusDays(7).atTime(10, 0))
                 .direccion("Calle 1 # 2 - 3")
                 .barrio("Granada")
                 .build();
@@ -333,7 +333,7 @@ class SolicitudServicioServiceTests {
         SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
                 .proveedorId("prov-1")
                 .servicioId("serv-1")
-                .fechaHora(LocalDateTime.of(2026, 10, 26, 10, 0))
+                .fechaHora(LocalDate.now().plusDays(7).atTime(10, 0))
                 .direccion("Calle 1 # 2 - 3")
                 .barrio("Granada")
                 .build();
@@ -349,7 +349,7 @@ class SolicitudServicioServiceTests {
 
         Usuario clienteUsuario = Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build();
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(clienteUsuario));
-        Proveedor proveedor = Proveedor.builder().id(proveedorId).build();
+        Proveedor proveedor = Proveedor.builder().id(proveedorId).zonaAtencion("Santa Mónica Residencial").build();
         when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
 
         Servicio servicio = Servicio.builder()
@@ -363,7 +363,7 @@ class SolicitudServicioServiceTests {
                 .build();
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(servicio));
 
-        LocalDateTime fechaHora = LocalDateTime.of(2026, 10, 26, 11, 0);
+        LocalDateTime fechaHora = LocalDate.now().plusDays(7).atTime(11, 0);
         String diaCodigo = obtenerCodigoDiaSemana(fechaHora.getDayOfWeek().getValue());
 
         when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
@@ -407,7 +407,7 @@ class SolicitudServicioServiceTests {
     }
 
     @Test
-    void crearSolicitudIncluyeZonasAtencionOrientativasDelProveedorSinRestringirCoberturaGeografica() {
+    void crearSolicitudIncluyeZonasAtencionDelProveedorCuandoBarrioPerteneceACobertura() {
         String clienteId = "cliente-uuid-hu5";
         String proveedorId = "proveedor-uuid-hu5";
         String servicioId = "servicio-uuid-hu5";
@@ -449,7 +449,7 @@ class SolicitudServicioServiceTests {
                 .build();
         when(perfilProveedorRepository.findById(proveedorId)).thenReturn(Optional.of(perfil));
 
-        LocalDateTime fechaHora = LocalDateTime.of(2026, 10, 27, 10, 0);
+        LocalDateTime fechaHora = LocalDate.now().plusDays(7).atTime(10, 0);
         String diaCodigo = obtenerCodigoDiaSemana(fechaHora.getDayOfWeek().getValue());
 
         when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
@@ -473,19 +473,154 @@ class SolicitudServicioServiceTests {
                 .proveedorId(proveedorId)
                 .servicioId(servicioId)
                 .fechaHora(fechaHora)
-                .direccion("Carrera 100 # 16 - 20")
-                .barrio("Ciudad Jardín")
+                .direccion("Avenida 9N # 15 - 20")
+                .barrio("Granada")
                 .build();
 
         SolicitudServicioResponseDTO respuesta = service.crearSolicitud(request, clienteId);
 
         assertNotNull(respuesta);
-        assertEquals("Ciudad Jardín", respuesta.getBarrio());
+        assertEquals("Granada", respuesta.getBarrio());
         assertNotNull(respuesta.getZonasAtencionProveedor());
         assertTrue(respuesta.getZonasAtencionProveedor().contains("Granada"));
         assertTrue(respuesta.getZonasAtencionProveedor().contains("Tequendama"));
         assertNotNull(respuesta.getNotaOrientativaZona());
         assertTrue(respuesta.getNotaOrientativaZona().contains("orientativo"));
+    }
+
+    @Test
+    void rechazaCreacionSiExisteReservaSolapadaEnEstadoPendienteOAceptada() {
+        String clienteId = "cliente-1";
+        String proveedorId = "prov-1";
+        String servicioId = "serv-1";
+
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Tequendama").build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
+        ));
+
+        LocalDateTime fechaHora = LocalDate.now().plusDays(7).atTime(10, 0);
+        String diaCodigo = obtenerCodigoDiaSemana(fechaHora.getDayOfWeek().getValue());
+
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                eq(proveedorId), eq("N"), any(LocalDate.class), any(LocalDate.class))).thenReturn(false);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(Disponibilidad.builder().id("d1").proveedorId(proveedorId).diaSemana(diaCodigo)
+                        .horaInicio(LocalTime.of(8, 0)).horaFin(LocalTime.of(18, 0)).tipo("D").build()));
+
+        when(solicitudServicioRepository.existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq(proveedorId), any(), eq(fechaHora.plusMinutes(60)), eq(fechaHora))).thenReturn(true);
+
+        SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(fechaHora)
+                .direccion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .build();
+
+        assertThrows(HorarioNoDisponibleException.class, () -> service.crearSolicitud(request, clienteId));
+    }
+
+    @Test
+    void rechazaCreacionSiFechaHoraEsPasadaEnDTOYEnServicio() {
+        String clienteId = "cliente-1";
+        String proveedorId = "prov-1";
+        String servicioId = "serv-1";
+
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Tequendama").build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
+        ));
+
+        SolicitudServicioRequestDTO requestPasado = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(LocalDateTime.now().minusDays(1))
+                .direccion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .build();
+
+        var violaciones = validator.validate(requestPasado);
+        assertTrue(violaciones.stream().anyMatch(v -> v.getPropertyPath().toString().equals("fechaHora")
+                && "La fecha de la cita debe ser futura".equals(v.getMessage())));
+
+        assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(requestPasado, clienteId));
+    }
+
+    @Test
+    void rechazaCreacionSiServicioCruzaMedianoche() {
+        String clienteId = "cliente-1";
+        String proveedorId = "prov-1";
+        String servicioId = "serv-1";
+
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Tequendama").build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
+        ));
+
+        LocalDateTime fechaHoraNocturna = LocalDate.now().plusDays(7).atTime(23, 30);
+        String diaCodigo = obtenerCodigoDiaSemana(fechaHoraNocturna.getDayOfWeek().getValue());
+
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                eq(proveedorId), eq("N"), any(LocalDate.class), any(LocalDate.class))).thenReturn(false);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(Disponibilidad.builder().id("d1").proveedorId(proveedorId).diaSemana(diaCodigo)
+                        .horaInicio(LocalTime.of(0, 0)).horaFin(LocalTime.of(23, 59)).tipo("D").build()));
+
+        SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(fechaHoraNocturna)
+                .direccion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .build();
+
+        assertThrows(HorarioNoDisponibleException.class, () -> service.crearSolicitud(request, clienteId));
+    }
+
+    @Test
+    void rechazaCreacionSiBarrioNoPerteneceAZonasDeCoberturaDelProveedor() {
+        String clienteId = "cliente-1";
+        String proveedorId = "prov-1";
+        String servicioId = "serv-1";
+
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Granada").build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
+        ));
+
+        PerfilProveedor perfil = PerfilProveedor.builder()
+                .proveedorId(proveedorId)
+                .zonasAtencion(java.util.Set.of(
+                        new ZonaAtencion("z1", "Granada"),
+                        new ZonaAtencion("z2", "Tequendama")
+                ))
+                .build();
+        when(perfilProveedorRepository.findById(proveedorId)).thenReturn(Optional.of(perfil));
+
+        LocalDateTime fechaHora = LocalDate.now().plusDays(7).atTime(10, 0);
+        String diaCodigo = obtenerCodigoDiaSemana(fechaHora.getDayOfWeek().getValue());
+
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                eq(proveedorId), eq("N"), any(LocalDate.class), any(LocalDate.class))).thenReturn(false);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(Disponibilidad.builder().id("d1").proveedorId(proveedorId).diaSemana(diaCodigo)
+                        .horaInicio(LocalTime.of(8, 0)).horaFin(LocalTime.of(18, 0)).tipo("D").build()));
+
+        SolicitudServicioRequestDTO requestFueraDeZona = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(fechaHora)
+                .direccion("Carrera 100 # 16 - 20")
+                .barrio("Ciudad Jardín")
+                .build();
+
+        assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(requestFueraDeZona, clienteId));
     }
 
     @Test

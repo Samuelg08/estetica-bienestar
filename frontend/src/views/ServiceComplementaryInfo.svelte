@@ -54,6 +54,10 @@
             error = 'El nombre del insumo es obligatorio y admite máximo 30 caracteres.';
             return;
         }
+        if (insumos.some((item) => item.nombre.trim().toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'))) {
+            error = 'Este insumo ya está agregado al servicio.';
+            return;
+        }
         guardando = true;
         try {
             const creado = await agregarInsumo(servicioId, { nombre }, accessToken);
@@ -86,6 +90,21 @@
         }
         if (!nombre || nombre.length > 50) {
             error = 'El nombre es obligatorio y admite máximo 50 caracteres.';
+            return;
+        }
+        const extension = new URL(url).pathname.split('.').pop()?.toLowerCase();
+        const extensionesAdmitidas: Record<TipoMultimedia, string[]> = {
+            F: ['jpg', 'jpeg', 'png', 'webp'],
+            V: ['mp4', 'webm']
+        };
+        if (!extension || !extensionesAdmitidas[tipoMedio].includes(extension)) {
+            error = tipoMedio === 'F'
+                ? 'La URL de la foto debe terminar en .jpg, .jpeg, .png o .webp.'
+                : 'La URL del video debe terminar en .mp4 o .webm.';
+            return;
+        }
+        if (medios.some((item) => item.url.trim().toLowerCase() === url.toLowerCase())) {
+            error = 'Esta URL ya está agregada al servicio.';
             return;
         }
         guardando = true;

@@ -16,6 +16,7 @@
   } from '../services/solicitud';
   import CalendarPicker from '../components/CalendarPicker.svelte';
   import ClockPicker from '../components/ClockPicker.svelte';
+  import { consultarPerfil } from '../services/client';
 
   let { accessToken } = $props<{ accessToken: string }>();
 
@@ -148,7 +149,13 @@
   onMount(async () => {
     cargandoDatos = true;
     try {
-      proveedores = await obtenerProveedores(accessToken);
+      const [perfil, listaProveedores] = await Promise.all([
+        consultarPerfil(accessToken),
+        obtenerProveedores(accessToken)
+      ]);
+      direccion = perfil.direccionAtencion ?? '';
+      barrio = perfil.barrioComuna ?? '';
+      proveedores = listaProveedores;
     } catch (err) {
       mensajeError = err instanceof Error ? err.message : 'Error al cargar lista de proveedores.';
     } finally {

@@ -1,3 +1,5 @@
+USE bienestar_en_casa;
+
 ALTER TABLE multimedia
     ADD CONSTRAINT chk_multimedia_url_length CHECK (CHAR_LENGTH(url) <= 500);
 

@@ -4,7 +4,9 @@ import com.bienestar.backend.controllers.RegistroExceptionHandler;
 import com.bienestar.backend.dto.InsumoRequestDTO;
 import com.bienestar.backend.dto.MultimediaRequestDTO;
 import com.bienestar.backend.dto.ServicioRequestDTO;
+import com.bienestar.backend.entities.Disponibilidad;
 import com.bienestar.backend.exceptions.ErrorResponseDTO;
+import com.bienestar.backend.repositories.DisponibilidadRepository;
 import com.bienestar.backend.services.IContenidoServicioService;
 import com.bienestar.backend.services.IServicioService;
 import jakarta.persistence.EntityNotFoundException;
@@ -39,7 +41,23 @@ class BackendApplicationTests {
     private IServicioService servicioService;
 
     @Autowired
+    private DisponibilidadRepository disponibilidadRepository;
+
+    @Autowired
     private IContenidoServicioService contenidoServicioService;
+
+    @Test
+    void disponibilidadNuevaSeInsertaConUuidGeneradoPorJpa() {
+        Disponibilidad disponibilidad = new Disponibilidad();
+        disponibilidad.setTipo("D");
+        disponibilidad.setProveedorId("proveedor-prueba");
+
+        Disponibilidad guardada = disponibilidadRepository.saveAndFlush(disponibilidad);
+
+        assertNotNull(guardada.getId());
+        assertEquals(guardada.getId(), disponibilidadRepository.findById(guardada.getId()).orElseThrow().getId());
+        disponibilidadRepository.delete(guardada);
+    }
 
     @Test
     void contextLoads() {

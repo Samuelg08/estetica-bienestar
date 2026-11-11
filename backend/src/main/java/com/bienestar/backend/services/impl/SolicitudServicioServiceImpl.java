@@ -32,11 +32,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -44,6 +45,7 @@ import java.util.Set;
 public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
     private static final Set<String> ESTADOS_SOLICITUD = Set.of("Pendiente", "Aceptada", "Rechazada", "Cancelada", "Completada");
+    private static final Set<String> ESTADOS_RESERVA_ACTIVA = Set.of("Pendiente", "Aceptada");
     private static final Set<String> ORDENES_PERMITIDOS = Set.of("fechaCreacion", "fechaHoraInicio");
     private static final int TAMANO_MAXIMO_PAGINA = 50;
 
@@ -98,13 +100,19 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new IllegalArgumentException("El servicio seleccionado no se encuentra activo");
         }
 
+        LocalDateTime ahora = LocalDateTime.now();
         LocalDateTime fechaHoraInicio = request.getFechaHora();
+        if (fechaHoraInicio == null || fechaHoraInicio.isBefore(ahora) || fechaHoraInicio.isEqual(ahora)) {
+            throw new IllegalArgumentException("La fecha de la cita debe ser futura");
+        }
+
         Integer duracionMinutos = servicio.getDuracionMinutos();
         LocalDateTime fechaHoraFin = fechaHoraInicio.plusMinutes(duracionMinutos);
 
         validarDisponibilidadProveedor(proveedor.getId(), fechaHoraInicio, fechaHoraFin);
 
-        LocalDateTime ahora = LocalDateTime.now();
+        List<String> zonasOrientativas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
+        validarZonaCoberturaProveedor(zonasOrientativas, request.getBarrio());
 
         SolicitudServicio solicitud = SolicitudServicio.builder()
                 .clienteId(usuarioAutenticadoId)
@@ -125,7 +133,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .build();
 
         SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
-        List<String> zonasOrientativas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
         return mapearAResponseDTO(guardada, zonasOrientativas);
     }
 
@@ -280,8 +287,9 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
     private void validarDisponibilidadProveedor(String proveedorId, LocalDateTime inicio, LocalDateTime fin) {
         LocalDate fecha = inicio.toLocalDate();
-        LocalTime horaInicio = inicio.toLocalTime();
-        LocalTime horaFin = fin.toLocalTime();
+        if (!fin.toLocalDate().equals(fecha) || !fin.isAfter(inicio)) {
+            throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible. El servicio no puede superar las 23:59 del mismo día.");
+        }
 
         boolean periodoBloqueado = disponibilidadRepository
                 .existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
@@ -299,14 +307,63 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible para el proveedor seleccionado.");
         }
 
-        boolean dentroDeFranja = franjas.stream().anyMatch(slot ->
-                slot.getHoraInicio() != null && slot.getHoraFin() != null &&
-                !horaInicio.isBefore(slot.getHoraInicio()) && !horaFin.isAfter(slot.getHoraFin())
-        );
+        boolean dentroDeFranja = franjas.stream().anyMatch(slot -> {
+            if (slot.getHoraInicio() == null || slot.getHoraFin() == null) {
+                return false;
+            }
+            LocalDateTime franjaInicio = LocalDateTime.of(fecha, slot.getHoraInicio());
+            LocalDateTime franjaFin = LocalDateTime.of(fecha, slot.getHoraFin());
+            return !inicio.isBefore(franjaInicio) && !fin.isAfter(franjaFin);
+        });
 
         if (!dentroDeFranja) {
             throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible para el proveedor seleccionado.");
         }
+
+        boolean tieneSolapamiento = solicitudServicioRepository
+                .existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                        proveedorId, ESTADOS_RESERVA_ACTIVA, fin, inicio);
+
+        if (tieneSolapamiento) {
+            throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible. El proveedor ya tiene una reserva activa en ese rango horario.");
+        }
+    }
+
+    private void validarZonaCoberturaProveedor(List<String> zonasAtencion, String barrio) {
+        String barrioNormalizado = normalizarTextoZona(barrio);
+        if (barrioNormalizado.isEmpty() || zonasAtencion == null || zonasAtencion.isEmpty()) {
+            throw new IllegalArgumentException("El barrio o sector indicado no pertenece a las zonas de atención del proveedor");
+        }
+
+        boolean coincide = zonasAtencion.stream()
+                .filter(zona -> zona != null && !zona.isBlank())
+                .anyMatch(zona -> coincideZona(zona, barrioNormalizado));
+
+        if (!coincide) {
+            throw new IllegalArgumentException("El barrio o sector indicado no pertenece a las zonas de atención del proveedor");
+        }
+    }
+
+    private static boolean coincideZona(String zonaConfigurada, String barrioNormalizado) {
+        if (normalizarTextoZona(zonaConfigurada).equals(barrioNormalizado)) {
+            return true;
+        }
+        for (String segmento : zonaConfigurada.split("[,;-]")) {
+            String segmentoNormalizado = normalizarTextoZona(segmento);
+            if (!segmentoNormalizado.isEmpty() && segmentoNormalizado.equals(barrioNormalizado)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String normalizarTextoZona(String valor) {
+        if (valor == null) {
+            return "";
+        }
+        String sinAcentos = Normalizer.normalize(valor.trim(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "");
+        return sinAcentos.replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private static String obtenerCodigoDiaSemana(int dayOfWeekValue) {

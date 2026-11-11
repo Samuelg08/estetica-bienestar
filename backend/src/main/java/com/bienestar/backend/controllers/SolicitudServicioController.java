@@ -4,10 +4,12 @@ import com.bienestar.backend.dto.DisponibilidadDTO;
 import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
+import com.bienestar.backend.dto.SlotHorarioDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
 import com.bienestar.backend.services.ISolicitudServicioService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,8 +20,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -47,6 +51,16 @@ public class SolicitudServicioController {
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ResponseEntity.ok(solicitudServicioService.consultarSolicitudesCliente(jwt.getSubject(), filtro));
+    }
+
+    @GetMapping("/slots-disponibles")
+    public ResponseEntity<List<SlotHorarioDTO>> consultarSlotsDisponibles(
+            @RequestParam String proveedorId,
+            @RequestParam String servicioId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha
+    ) {
+        List<SlotHorarioDTO> slots = solicitudServicioService.consultarSlotsDisponibles(proveedorId, servicioId, fecha);
+        return ResponseEntity.ok(slots);
     }
 
     @GetMapping("/{id}")
@@ -80,3 +94,4 @@ public class SolicitudServicioController {
         return ResponseEntity.status(HttpStatus.CREATED).body(creada);
     }
 }
+

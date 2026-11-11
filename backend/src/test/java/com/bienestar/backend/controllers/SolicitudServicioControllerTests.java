@@ -238,4 +238,26 @@ class SolicitudServicioControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
     }
+
+    @Test
+    void consultarSlotsDisponiblesRetorna200ConListaDeSlots() throws Exception {
+        when(solicitudServicioService.consultarSlotsDisponibles(
+                eq("prov-1"),
+                eq("serv-1"),
+                eq(java.time.LocalDate.of(2026, 11, 20))
+        )).thenReturn(List.of(
+                com.bienestar.backend.dto.SlotHorarioDTO.builder().horaInicio("08:30").horaFin("09:30").build(),
+                com.bienestar.backend.dto.SlotHorarioDTO.builder().horaInicio("10:00").horaFin("11:00").build()
+        ));
+
+        mockMvc.perform(get("/api/solicitudes/slots-disponibles")
+                        .param("proveedorId", "prov-1")
+                        .param("servicioId", "serv-1")
+                        .param("fecha", "2026-11-20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].horaInicio").value("08:30"))
+                .andExpect(jsonPath("$[0].horaFin").value("09:30"))
+                .andExpect(jsonPath("$[1].horaInicio").value("10:00"))
+                .andExpect(jsonPath("$[1].horaFin").value("11:00"));
+    }
 }

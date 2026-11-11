@@ -23,4 +23,11 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
             LocalDateTime fechaHoraFin,
             LocalDateTime fechaHoraInicio
     );
+    List<SolicitudServicio> findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
+            String proveedorId,
+            Collection<String> estados,
+            LocalDateTime inicioDia,
+            LocalDateTime finDia
+    );
 }
+

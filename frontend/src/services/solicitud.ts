@@ -3,6 +3,7 @@ import type {
   FiltroSolicitudes,
   PaginaResponse,
   ProveedorResumen,
+  SlotHorario,
   SolicitudServicioRequest,
   SolicitudServicioResponse
 } from '../types/solicitud';
@@ -82,6 +83,35 @@ export async function obtenerDisponibilidadProveedor(
 
   return (payload as Disponibilidad[]) || [];
 }
+
+export async function obtenerSlotsDisponibles(
+  proveedorId: string,
+  servicioId: string,
+  fecha: string,
+  token: string
+): Promise<SlotHorario[]> {
+  const params = new URLSearchParams({
+    proveedorId,
+    servicioId,
+    fecha
+  });
+  const response = await fetch(`${SOLICITUDES_URL}/slots-disponibles?${params.toString()}`, {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = typeof payload === 'object' && payload !== null && 'message' in payload
+      ? String(payload.message)
+      : `Error al consultar horarios disponibles (${response.status})`;
+    throw new Error(message);
+  }
+
+  return (payload as SlotHorario[]) || [];
+}
+
 
 function extraerMensaje(payload: unknown, porDefecto: string): string {
   if (typeof payload === 'object' && payload !== null && 'message' in payload && payload.message) {

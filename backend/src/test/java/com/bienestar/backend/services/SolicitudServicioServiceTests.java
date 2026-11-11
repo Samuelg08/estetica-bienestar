@@ -816,4 +816,78 @@ class SolicitudServicioServiceTests {
 
         assertThrows(EntityNotFoundException.class, () -> service.consultarDetalleSolicitud("nope", "cli-1"));
     }
+
+    @Test
+    void rechazaCreacionSiHoraInicioNoEstaEnBloquesDe30MinutosComoLas1050() {
+        String clienteId = "cliente-1";
+        String proveedorId = "prov-1";
+        String servicioId = "serv-1";
+
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Tequendama").build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
+        ));
+
+        LocalDateTime fechaHoraFragmentada = LocalDate.now().plusDays(7).atTime(10, 50);
+
+        SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(fechaHoraFragmentada)
+                .direccion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .build();
+
+        assertThrows(HorarioNoDisponibleException.class, () -> service.crearSolicitud(request, clienteId));
+    }
+
+    @Test
+    void consultarSlotsDisponiblesRespetaMargenDe30MinutosAntesYDespuesDeCitasExistentes() {
+        String proveedorId = "prov-slots-1";
+        String servicioId = "serv-slots-1";
+        LocalDate fecha = LocalDate.now().plusDays(7);
+        String diaCodigo = obtenerCodigoDiaSemana(fecha.getDayOfWeek().getValue());
+
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).estado("ACTIVO").build()
+        ));
+
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                proveedorId, "N", fecha, fecha)).thenReturn(false);
+
+        Disponibilidad franja = Disponibilidad.builder()
+                .id("disp-slots")
+                .proveedorId(proveedorId)
+                .diaSemana(diaCodigo)
+                .horaInicio(LocalTime.of(8, 0))
+                .horaFin(LocalTime.of(13, 0))
+                .tipo("D")
+                .build();
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(franja));
+
+        SolicitudServicio citaDiezAM = SolicitudServicio.builder()
+                .id("cita-10")
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHoraInicio(fecha.atTime(10, 0))
+                .fechaHoraFin(fecha.atTime(11, 0))
+                .estado("Aceptada")
+                .build();
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
+                eq(proveedorId), any(), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59))))
+                .thenReturn(List.of(citaDiezAM));
+
+        var slots = service.consultarSlotsDisponibles(proveedorId, servicioId, fecha);
+        List<String> horasInicio = slots.stream().map(com.bienestar.backend.dto.SlotHorarioDTO::getHoraInicio).toList();
+
+        assertEquals(List.of("08:00", "08:30", "11:30", "12:00"), horasInicio);
+        assertFalse(horasInicio.contains("09:00"));
+        assertFalse(horasInicio.contains("09:30"));
+        assertFalse(horasInicio.contains("10:00"));
+        assertFalse(horasInicio.contains("10:30"));
+        assertFalse(horasInicio.contains("11:00"));
+    }
 }

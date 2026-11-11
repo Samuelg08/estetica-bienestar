@@ -5,6 +5,7 @@ import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
+import com.bienestar.backend.dto.SlotHorarioDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
 import com.bienestar.backend.entities.Disponibilidad;
@@ -32,11 +33,17 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -44,8 +51,13 @@ import java.util.Set;
 public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
     private static final Set<String> ESTADOS_SOLICITUD = Set.of("Pendiente", "Aceptada", "Rechazada", "Cancelada", "Completada");
+    private static final Set<String> ESTADOS_RESERVA_ACTIVA = Set.of("Pendiente", "Aceptada");
     private static final Set<String> ORDENES_PERMITIDOS = Set.of("fechaCreacion", "fechaHoraInicio");
     private static final int TAMANO_MAXIMO_PAGINA = 50;
+    private static final int PASO_SLOT_MINUTOS = 30;
+    private static final int MARGEN_TRANSICION_MINUTOS = 30;
+    private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
+
 
     private final SolicitudServicioRepository solicitudServicioRepository;
     private final DisponibilidadRepository disponibilidadRepository;
@@ -98,13 +110,19 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new IllegalArgumentException("El servicio seleccionado no se encuentra activo");
         }
 
+        LocalDateTime ahora = LocalDateTime.now();
         LocalDateTime fechaHoraInicio = request.getFechaHora();
+        if (fechaHoraInicio == null || fechaHoraInicio.isBefore(ahora) || fechaHoraInicio.isEqual(ahora)) {
+            throw new IllegalArgumentException("La fecha de la cita debe ser futura");
+        }
+
         Integer duracionMinutos = servicio.getDuracionMinutos();
         LocalDateTime fechaHoraFin = fechaHoraInicio.plusMinutes(duracionMinutos);
 
         validarDisponibilidadProveedor(proveedor.getId(), fechaHoraInicio, fechaHoraFin);
 
-        LocalDateTime ahora = LocalDateTime.now();
+        List<String> zonasOrientativas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
+        validarZonaCoberturaProveedor(zonasOrientativas, request.getBarrio());
 
         SolicitudServicio solicitud = SolicitudServicio.builder()
                 .clienteId(usuarioAutenticadoId)
@@ -125,7 +143,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .build();
 
         SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
-        List<String> zonasOrientativas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
         return mapearAResponseDTO(guardada, zonasOrientativas);
     }
 
@@ -169,6 +186,117 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         return disponibilidadRepository.findByProveedorId(proveedorId).stream()
                 .map(this::mapearADisponibilidadDTO)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SlotHorarioDTO> consultarSlotsDisponibles(String proveedorId, String servicioId, LocalDate fecha) {
+        if (proveedorId == null || proveedorId.isBlank()) {
+            throw new IllegalArgumentException("El proveedor es obligatorio");
+        }
+        if (servicioId == null || servicioId.isBlank()) {
+            throw new IllegalArgumentException("El servicio es obligatorio");
+        }
+        if (fecha == null) {
+            throw new IllegalArgumentException("La fecha es obligatoria");
+        }
+
+        Proveedor proveedor = proveedorRepository.findById(proveedorId)
+                .orElseThrow(() -> new EntityNotFoundException("El proveedor especificado no existe"));
+
+        Servicio servicio = servicioRepository.findById(servicioId)
+                .orElseThrow(() -> new EntityNotFoundException("El servicio especificado no existe"));
+
+        if (!servicio.getProveedorId().equals(proveedor.getId())) {
+            throw new IllegalArgumentException("El servicio seleccionado no pertenece al proveedor especificado");
+        }
+
+        LocalDate hoy = LocalDate.now();
+        if (fecha.isBefore(hoy)) {
+            return List.of();
+        }
+
+        boolean periodoBloqueado = disponibilidadRepository
+                .existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                        proveedorId, "N", fecha, fecha);
+        if (periodoBloqueado) {
+            return List.of();
+        }
+
+        String diaCodigo = obtenerCodigoDiaSemana(fecha.getDayOfWeek().getValue());
+        List<Disponibilidad> franjas = disponibilidadRepository
+                .findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo);
+        if (franjas == null || franjas.isEmpty()) {
+            return List.of();
+        }
+
+        List<SolicitudServicio> reservasActivas = solicitudServicioRepository
+                .findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
+                        proveedorId,
+                        ESTADOS_RESERVA_ACTIVA,
+                        fecha.atStartOfDay(),
+                        fecha.atTime(23, 59, 59)
+                );
+        if (reservasActivas == null) {
+            reservasActivas = List.of();
+        }
+
+        int duracionMinutos = servicio.getDuracionMinutos();
+        LocalDateTime ahora = LocalDateTime.now();
+        Map<String, SlotHorarioDTO> slotsUnicos = new LinkedHashMap<>();
+
+        List<Disponibilidad> franjasOrdenadas = new ArrayList<>(franjas);
+        franjasOrdenadas.sort(Comparator.comparing(
+                Disponibilidad::getHoraInicio,
+                Comparator.nullsLast(Comparator.naturalOrder())
+        ));
+
+        for (Disponibilidad franja : franjasOrdenadas) {
+            if (franja.getHoraInicio() == null || franja.getHoraFin() == null) {
+                continue;
+            }
+            LocalDateTime franjaInicio = LocalDateTime.of(fecha, franja.getHoraInicio());
+            LocalDateTime franjaFin = LocalDateTime.of(fecha, franja.getHoraFin());
+            LocalDateTime cursor = alinearASlotDiscreto(franjaInicio);
+
+            while (!cursor.plusMinutes(duracionMinutos).isAfter(franjaFin)) {
+                LocalDateTime finPropuesto = cursor.plusMinutes(duracionMinutos);
+                if (finPropuesto.toLocalDate().equals(fecha) && cursor.isAfter(ahora)) {
+                    LocalDateTime inicioConMargen = cursor.minusMinutes(MARGEN_TRANSICION_MINUTOS);
+                    LocalDateTime finConMargen = finPropuesto.plusMinutes(MARGEN_TRANSICION_MINUTOS);
+
+                    boolean solapaConReserva = false;
+                    for (SolicitudServicio reserva : reservasActivas) {
+                        if (reserva.getFechaHoraInicio().isBefore(finConMargen)
+                                && reserva.getFechaHoraFin().isAfter(inicioConMargen)) {
+                            solapaConReserva = true;
+                            break;
+                        }
+                    }
+
+                    if (!solapaConReserva) {
+                        String horaInicioTexto = cursor.toLocalTime().format(FORMATO_HORA);
+                        String horaFinTexto = finPropuesto.toLocalTime().format(FORMATO_HORA);
+                        slotsUnicos.putIfAbsent(horaInicioTexto, SlotHorarioDTO.builder()
+                                .horaInicio(horaInicioTexto)
+                                .horaFin(horaFinTexto)
+                                .build());
+                    }
+                }
+                cursor = cursor.plusMinutes(PASO_SLOT_MINUTOS);
+            }
+        }
+
+        return new ArrayList<>(slotsUnicos.values());
+    }
+
+    private static LocalDateTime alinearASlotDiscreto(LocalDateTime fechaHora) {
+        LocalDateTime truncado = fechaHora.withSecond(0).withNano(0);
+        int residuo = truncado.getMinute() % PASO_SLOT_MINUTOS;
+        if (residuo == 0) {
+            return truncado;
+        }
+        return truncado.plusMinutes(PASO_SLOT_MINUTOS - residuo);
     }
 
     @Override
@@ -280,8 +408,13 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
     private void validarDisponibilidadProveedor(String proveedorId, LocalDateTime inicio, LocalDateTime fin) {
         LocalDate fecha = inicio.toLocalDate();
-        LocalTime horaInicio = inicio.toLocalTime();
-        LocalTime horaFin = fin.toLocalTime();
+        if (!fin.toLocalDate().equals(fecha) || !fin.isAfter(inicio)) {
+            throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible. El servicio no puede superar las 23:59 del mismo día.");
+        }
+
+        if (inicio.getMinute() % PASO_SLOT_MINUTOS != 0 || inicio.getSecond() != 0 || inicio.getNano() != 0) {
+            throw new HorarioNoDisponibleException("La hora de inicio debe corresponder a bloques exactos de 30 minutos (ej. 09:00, 09:30, 10:00) para evitar fragmentación de horarios.");
+        }
 
         boolean periodoBloqueado = disponibilidadRepository
                 .existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
@@ -299,14 +432,72 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible para el proveedor seleccionado.");
         }
 
-        boolean dentroDeFranja = franjas.stream().anyMatch(slot ->
-                slot.getHoraInicio() != null && slot.getHoraFin() != null &&
-                !horaInicio.isBefore(slot.getHoraInicio()) && !horaFin.isAfter(slot.getHoraFin())
-        );
+        boolean dentroDeFranja = franjas.stream().anyMatch(slot -> {
+            if (slot.getHoraInicio() == null || slot.getHoraFin() == null) {
+                return false;
+            }
+            LocalDateTime franjaInicio = LocalDateTime.of(fecha, slot.getHoraInicio());
+            LocalDateTime franjaFin = LocalDateTime.of(fecha, slot.getHoraFin());
+            return !inicio.isBefore(franjaInicio) && !fin.isAfter(franjaFin);
+        });
 
         if (!dentroDeFranja) {
             throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible para el proveedor seleccionado.");
         }
+
+        boolean tieneSolapamientoDirecto = solicitudServicioRepository
+                .existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                        proveedorId, ESTADOS_RESERVA_ACTIVA, fin, inicio);
+
+        boolean tieneSolapamientoConMargen = solicitudServicioRepository
+                .existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                        proveedorId,
+                        ESTADOS_RESERVA_ACTIVA,
+                        fin.plusMinutes(MARGEN_TRANSICION_MINUTOS),
+                        inicio.minusMinutes(MARGEN_TRANSICION_MINUTOS)
+                );
+
+        if (tieneSolapamientoDirecto || tieneSolapamientoConMargen) {
+            throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible. Debe existir un margen de transición de 30 minutos entre citas consecutivas.");
+        }
+    }
+
+
+    private void validarZonaCoberturaProveedor(List<String> zonasAtencion, String barrio) {
+        String barrioNormalizado = normalizarTextoZona(barrio);
+        if (barrioNormalizado.isEmpty() || zonasAtencion == null || zonasAtencion.isEmpty()) {
+            throw new IllegalArgumentException("El barrio o sector indicado no pertenece a las zonas de atención del proveedor");
+        }
+
+        boolean coincide = zonasAtencion.stream()
+                .filter(zona -> zona != null && !zona.isBlank())
+                .anyMatch(zona -> coincideZona(zona, barrioNormalizado));
+
+        if (!coincide) {
+            throw new IllegalArgumentException("El barrio o sector indicado no pertenece a las zonas de atención del proveedor");
+        }
+    }
+
+    private static boolean coincideZona(String zonaConfigurada, String barrioNormalizado) {
+        if (normalizarTextoZona(zonaConfigurada).equals(barrioNormalizado)) {
+            return true;
+        }
+        for (String segmento : zonaConfigurada.split("[,;-]")) {
+            String segmentoNormalizado = normalizarTextoZona(segmento);
+            if (!segmentoNormalizado.isEmpty() && segmentoNormalizado.equals(barrioNormalizado)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String normalizarTextoZona(String valor) {
+        if (valor == null) {
+            return "";
+        }
+        String sinAcentos = Normalizer.normalize(valor.trim(), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "");
+        return sinAcentos.replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private static String obtenerCodigoDiaSemana(int dayOfWeekValue) {

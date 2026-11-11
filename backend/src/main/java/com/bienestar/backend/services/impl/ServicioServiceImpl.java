@@ -32,9 +32,11 @@ public class ServicioServiceImpl implements IServicioService {
     @Override
     @Transactional
     public ServicioResponseDTO registrarServicio(ServicioRequestDTO dto, String proveedorId) {
-        if (dto.getProveedorId() != null && !dto.getProveedorId().equals(proveedorId)) {
+        if (dto.getProveedorId() != null && !dto.getProveedorId().isBlank()
+                && !dto.getProveedorId().trim().equals(proveedorId)) {
             throw new ServicioAjenoException();
         }
+
         if (!proveedorRepository.existsById(proveedorId)) {
             throw new EntityNotFoundException("El proveedor con id " + proveedorId + " no existe");
         }
@@ -77,6 +79,11 @@ public class ServicioServiceImpl implements IServicioService {
     @Override
     @Transactional
     public ServicioResponseDTO actualizarServicio(String servicioId, ServicioRequestDTO dto, String proveedorId) {
+        if (dto.getProveedorId() != null && !dto.getProveedorId().isBlank()
+                && !dto.getProveedorId().trim().equals(proveedorId)) {
+            throw new ServicioAjenoException();
+        }
+
         Servicio servicio = obtenerServicioPropio(servicioId, proveedorId);
 
         servicio.setNombre(dto.getNombre().trim());
@@ -93,6 +100,11 @@ public class ServicioServiceImpl implements IServicioService {
     @Override
     @Transactional
     public ServicioResponseDTO cambiarEstadoServicio(String servicioId, CambioEstadoServicioRequestDTO dto, String proveedorId) {
+        if (dto.getProveedorId() != null && !dto.getProveedorId().isBlank()
+                && !dto.getProveedorId().trim().equals(proveedorId)) {
+            throw new ServicioAjenoException();
+        }
+
         Servicio servicio = obtenerServicioPropio(servicioId, proveedorId);
         servicio.setEstado(dto.getEstado());
 

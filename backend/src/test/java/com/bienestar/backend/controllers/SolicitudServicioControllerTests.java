@@ -78,10 +78,11 @@ class SolicitudServicioControllerTests {
 
     @Test
     void creacionSolicitudDirectaRetorna201YDatosDeSolicitud() {
+        LocalDateTime fechaFutura = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
         SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
                 .proveedorId("prov-1")
                 .servicioId("serv-1")
-                .fechaHora(LocalDateTime.of(2026, 10, 26, 10, 0))
+                .fechaHora(fechaFutura)
                 .direccion("Calle 5 # 38 - 25")
                 .barrio("Tequendama")
                 .build();
@@ -94,8 +95,8 @@ class SolicitudServicioControllerTests {
                 .servicioNombre("Masaje Relajante")
                 .servicioPrecio(new BigDecimal("90000.00"))
                 .servicioDuracionMinutos(60)
-                .fechaHoraInicio(LocalDateTime.of(2026, 10, 26, 10, 0))
-                .fechaHoraFin(LocalDateTime.of(2026, 10, 26, 11, 0))
+                .fechaHoraInicio(fechaFutura)
+                .fechaHoraFin(fechaFutura.plusHours(1))
                 .direccionAtencion("Calle 5 # 38 - 25")
                 .barrio("Tequendama")
                 .estado("Pendiente")
@@ -236,5 +237,27 @@ class SolicitudServicioControllerTests {
         mockMvc.perform(get("/api/solicitudes/proveedores"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void consultarSlotsDisponiblesRetorna200ConListaDeSlots() throws Exception {
+        when(solicitudServicioService.consultarSlotsDisponibles(
+                eq("prov-1"),
+                eq("serv-1"),
+                eq(java.time.LocalDate.of(2026, 11, 20))
+        )).thenReturn(List.of(
+                com.bienestar.backend.dto.SlotHorarioDTO.builder().horaInicio("08:30").horaFin("09:30").build(),
+                com.bienestar.backend.dto.SlotHorarioDTO.builder().horaInicio("10:00").horaFin("11:00").build()
+        ));
+
+        mockMvc.perform(get("/api/solicitudes/slots-disponibles")
+                        .param("proveedorId", "prov-1")
+                        .param("servicioId", "serv-1")
+                        .param("fecha", "2026-11-20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].horaInicio").value("08:30"))
+                .andExpect(jsonPath("$[0].horaFin").value("09:30"))
+                .andExpect(jsonPath("$[1].horaInicio").value("10:00"))
+                .andExpect(jsonPath("$[1].horaFin").value("11:00"));
     }
 }

@@ -212,6 +212,71 @@ class ServicioServiceTests {
     }
 
     @Test
+    void deniegaRegistroDeServicioCuandoProveedorIdEnPayloadPerteneceAOtroProveedor() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+
+        ServicioRequestDTO request = requestValido();
+        request.setNombre("Prueba E4");
+        request.setProveedorId("proveedor-ajeno");
+
+        assertThrows(ServicioAjenoException.class,
+                () -> service.registrarServicio(request, "proveedor-001"));
+
+        verify(repository, never()).save(any(Servicio.class));
+    }
+
+    @Test
+    void permiteRegistroDeServicioCuandoProveedorIdEnPayloadCoincideConAutenticado() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        when(proveedorRepository.existsById("proveedor-001")).thenReturn(true);
+        when(repository.save(any(Servicio.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        ServicioRequestDTO request = requestValido();
+        request.setProveedorId("proveedor-001");
+
+        ServicioResponseDTO response = service.registrarServicio(request, "proveedor-001");
+
+        assertEquals("proveedor-001", response.getProveedorId());
+        verify(repository).save(any(Servicio.class));
+    }
+
+    @Test
+    void deniegaActualizacionDeServicioCuandoProveedorIdEnPayloadPerteneceAOtroProveedor() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+
+        ServicioRequestDTO actualizacion = requestValido();
+        actualizacion.setProveedorId("proveedor-ajeno");
+
+        assertThrows(ServicioAjenoException.class,
+                () -> service.actualizarServicio("servicio-001", actualizacion, "proveedor-001"));
+
+        verify(repository, never()).save(any(Servicio.class));
+    }
+
+    @Test
+    void deniegaCambioDeEstadoCuandoProveedorIdEnPayloadPerteneceAOtroProveedor() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+
+        CambioEstadoServicioRequestDTO cambio = CambioEstadoServicioRequestDTO.builder()
+                .estado("INACTIVO")
+                .proveedorId("proveedor-ajeno")
+                .build();
+
+        assertThrows(ServicioAjenoException.class,
+                () -> service.cambiarEstadoServicio("servicio-001", cambio, "proveedor-001"));
+
+        verify(repository, never()).save(any(Servicio.class));
+    }
+
+    @Test
     void lanzaExcepcionCuandoElServicioNoExiste() {
         ServicioRepository repository = mock(ServicioRepository.class);
         ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);

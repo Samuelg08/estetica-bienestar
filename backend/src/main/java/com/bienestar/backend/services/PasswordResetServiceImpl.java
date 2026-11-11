@@ -1,11 +1,12 @@
 package com.bienestar.backend.services;
 
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Locale;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 
 import com.bienestar.backend.dto.RestablecerPasswordDTO;
 import com.bienestar.backend.dto.SolicitudRecuperacionDTO;
@@ -34,26 +35,25 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
+
     @Override
     public void procesarSolicitudRecuperacion(SolicitudRecuperacionDTO dto) {
-        // El registro guarda el correo en minúsculas, así que se normaliza igual aquí
         String correo = dto.getCorreo().trim().toLowerCase(Locale.ROOT);
         Optional<Usuario> usuarioOpt = usuarioRepository.findByCorreo(correo);
 
         if (usuarioOpt.isPresent()) {
             Usuario usuario = usuarioOpt.get();
             String token = jwtUtil.generarToken(usuario.getId(), usuario.getCorreo(), usuario.getPasswordHash());
+            String urlEnlace = frontendUrl.replaceAll("/+$", "")
+                    + "/#/restablecer-password?token="
+                    + URLEncoder.encode(token, StandardCharsets.UTF_8);
 
-            String urlEnlace = "http://localhost:5173/#/restablecer-password?token=" + token;
-
-
-            try{
+            try {
                 emailService.enviarCorreoRecuperacion(usuario.getCorreo(), urlEnlace);
-                System.out.println("✅ Correo enviado exitosamente" );    
-
             } catch (Exception e) {
-                System.err.println("❌ Error al enviar el correo: " + e.getMessage()); 
-                e.printStackTrace();
+                throw new IllegalStateException("No se pudo enviar el correo de recuperación", e);
             }
         }
     }
@@ -61,49 +61,43 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
     @Override
     @Transactional
     public void restablecerPassword(RestablecerPasswordDTO dto) {
-        String usuarioId = extraerUsuarioIdDeToken(dto.getToken());
-        
+        byte[] passwordBytes = dto.getNuevaContrasena().getBytes(StandardCharsets.UTF_8);
+        if (passwordBytes.length > 72) {
+            throw new IllegalArgumentException("La contraseña no puede exceder 72 bytes en UTF-8");
+        }
 
-        Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException("Token o usuario inválido"));
-
-        if (passwordEncoder.matches(dto.getNuevaContrasena(), usuario.getPasswordHash())) {
-        throw new IllegalArgumentException("La nueva contraseña debe ser diferente a la actual.");
-    }
-
+        Claims claims;
         try {
-            Claims claims = jwtUtil.validarYObtenerClaims(dto.getToken(), usuario.getPasswordHash());
-            if (!"PASSWORD_RESET".equals(claims.get("purpose"))) {
-                throw new IllegalArgumentException("Propósito del token inválido");
-            }
+            claims = jwtUtil.validarYObtenerClaims(dto.getToken());
         } catch (JwtException e) {
             throw new IllegalArgumentException("El enlace de recuperación es inválido o ha expirado");
         }
 
+        if (!"PASSWORD_RESET".equals(claims.get("purpose"))) {
+            throw new IllegalArgumentException("Propósito del token inválido");
+        }
+        String usuarioId = claims.getSubject();
+        if (usuarioId == null || usuarioId.isBlank()) {
+            throw new IllegalArgumentException("Token o usuario inválido");
+        }
+
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new IllegalArgumentException("Token o usuario inválido"));
+
+        String correoToken = claims.get("email", String.class);
+        if (correoToken == null || !correoToken.equals(usuario.getCorreo())
+                || !jwtUtil.correspondeAHashActual(claims, usuario.getPasswordHash())) {
+            throw new IllegalArgumentException("El enlace de recuperación es inválido o ha expirado");
+        }
+
+        if (passwordEncoder.matches(dto.getNuevaContrasena(), usuario.getPasswordHash())) {
+            throw new IllegalArgumentException("La nueva contraseña debe ser diferente a la actual.");
+        }
+
         String nuevaPasswordHash = passwordEncoder.encode(dto.getNuevaContrasena());
         usuario.setPasswordHash(nuevaPasswordHash);
-        // Invalida las sesiones activas: JwtConfig comprueba versionSesion en cada petición
         usuario.setVersionSesion(usuario.getVersionSesion() + 1);
 
         usuarioRepository.save(usuario);
-    }
-
-    private String extraerUsuarioIdDeToken(String token) {
-        try {
-            String[] partes = token.split("\\.");
-            if (partes.length < 2) {
-                throw new IllegalArgumentException("Formato de token no válido");
-            }
-            String payloadJson = new String(Base64.getUrlDecoder().decode(partes[1]), StandardCharsets.UTF_8);
-            int subIndex = payloadJson.indexOf("\"sub\":\"");
-            if (subIndex == -1) {
-                throw new IllegalArgumentException("El token no contiene identificador de usuario");
-            }
-            int inicio = subIndex + 7;
-            int fin = payloadJson.indexOf("\"", inicio);
-            return payloadJson.substring(inicio, fin);
-        } catch (Exception e) {
-            throw new IllegalArgumentException("Formato de token no válido");
-        }
     }
 }

@@ -7,11 +7,11 @@ import lombok.Data;
 
 @Data 
 public class RestablecerPasswordDTO {
-    @NotBlank(message = "El token es obligatorio") 
+    @NotBlank(message = "El token es obligatorio")
     private String token;
 
-    @NotBlank(message = "La nueva contraseña es obligatoria") 
-    @Size(min = 8, message = "La contraseña debe tener al menos 8 caracteres") 
-    @Pattern( regexp = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z]).*$", message = "La contraseña debe incluir al menos una mayúscula, una minúscula y un número" ) 
+    @NotBlank(message = "La nueva contraseña es obligatoria")
+    @Size(min = 8, max = 70, message = "La contraseña debe tener entre 8 y 70 caracteres")
+    @Pattern(regexp = PasswordPolicy.REGEX, message = PasswordPolicy.MESSAGE)
     private String nuevaContrasena;
 }

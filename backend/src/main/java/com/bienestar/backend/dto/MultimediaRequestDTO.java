@@ -10,7 +10,7 @@ public record MultimediaRequestDTO(
         String nombre,
 
         @NotBlank(message = "La URL es obligatoria")
-        @Size(max = 2048, message = "La URL no puede exceder 2048 caracteres")
+        @Size(max = 500, message = "La URL no puede exceder 500 caracteres")
         @Pattern(regexp = "(?i)^https?://\\S+\\.(?:jpe?g|png|webp|mp4|webm)(?:[?#].*)?$", message = "La URL debe terminar en una extensión de imagen o video admitida")
         String url,
 

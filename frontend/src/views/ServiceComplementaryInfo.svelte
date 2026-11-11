@@ -54,7 +54,8 @@
             error = 'El nombre del insumo es obligatorio y admite máximo 30 caracteres.';
             return;
         }
-        if (insumos.some((item) => item.nombre.trim().toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'))) {
+        const normalizarNombre = (valor: string): string => valor.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es');
+        if (insumos.some((item) => normalizarNombre(item.nombre.trim()) === normalizarNombre(nombre))) {
             error = 'Este insumo ya está agregado al servicio.';
             return;
         }
@@ -103,7 +104,7 @@
                 : 'La URL del video debe terminar en .mp4 o .webm.';
             return;
         }
-        if (medios.some((item) => item.url.trim().toLowerCase() === url.toLowerCase())) {
+        if (medios.some((item) => item.url.trim() === url)) {
             error = 'Esta URL ya está agregada al servicio.';
             return;
         }
@@ -184,7 +185,7 @@
                 <option value="V">Video</option>
             </select>
             <label class="sr-only" for={`medio-url-${servicioId}`}>URL de foto o video</label>
-            <input id={`medio-url-${servicioId}`} bind:value={urlMedio} type="url" maxlength="2048" required placeholder="https://ejemplo.com/archivo" class="sm:col-span-2 px-3 py-2 bg-[#1C1B26] border border-[#34313F] rounded-lg text-xs text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:border-[#8060FF]" />
+            <input id={`medio-url-${servicioId}`} bind:value={urlMedio} type="url" maxlength="500" required placeholder="https://ejemplo.com/foto.jpg" class="sm:col-span-2 px-3 py-2 bg-[#1C1B26] border border-[#34313F] rounded-lg text-xs text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:border-[#8060FF]" />
             <button type="submit" disabled={guardando} class="sm:col-span-2 motion-btn px-4 py-2 bg-[#8060FF] text-white rounded-lg text-xs font-bold disabled:opacity-60">Agregar enlace</button>
         </form>
         {#if !cargando && medios.length === 0}

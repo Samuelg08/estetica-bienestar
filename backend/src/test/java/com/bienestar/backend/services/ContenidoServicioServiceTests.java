@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -230,5 +231,37 @@ class ContenidoServicioServiceTests {
 
         assertThrows(EntityNotFoundException.class, () ->
                 servicio.listarInsumos("serv-999", "prov-1"));
+    }
+
+    @Test
+    void agregarInsumoRechazaNombreDuplicadoEnElServicio() {
+        when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
+        when(insumoRepository.existsByServicioIdAndNombreIgnoreCase("serv-100", "Aceite corporal")).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                servicio.agregarInsumo("serv-100", new InsumoRequestDTO(" Aceite corporal "), "prov-1"));
+
+        verify(insumoRepository, never()).save(any(Insumo.class));
+    }
+
+    @Test
+    void agregarMultimediaRechazaUrlDuplicadaEnElServicio() {
+        when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
+        when(multimediaRepository.existsByServicioIdAndUrl("serv-100", "https://cdn.aura.com/foto.jpg")).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                servicio.agregarMultimedia("serv-100", new MultimediaRequestDTO("Foto", "https://cdn.aura.com/foto.jpg", "F"), "prov-1"));
+
+        verify(multimediaRepository, never()).save(any(Multimedia.class));
+    }
+
+    @Test
+    void agregarMultimediaRechazaExtensionQueNoCorrespondeAlTipo() {
+        when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                servicio.agregarMultimedia("serv-100", new MultimediaRequestDTO("Foto", "https://cdn.aura.com/video.mp4", "F"), "prov-1"));
+
+        verify(multimediaRepository, never()).save(any(Multimedia.class));
     }
 }

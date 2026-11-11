@@ -149,13 +149,14 @@
   onMount(async () => {
     cargandoDatos = true;
     try {
-      const [perfil, listaProveedores] = await Promise.all([
-        consultarPerfil(accessToken),
-        obtenerProveedores(accessToken)
-      ]);
-      direccion = perfil.direccionAtencion ?? '';
-      barrio = perfil.barrioComuna ?? '';
-      proveedores = listaProveedores;
+      proveedores = await obtenerProveedores(accessToken);
+      try {
+        const perfil = await consultarPerfil(accessToken);
+        direccion = perfil.direccionAtencion ?? '';
+        barrio = perfil.barrioComuna ?? '';
+      } catch {
+        mensajeError = 'No fue posible precargar tu dirección y barrio. Puedes ingresarlos manualmente.';
+      }
     } catch (err) {
       mensajeError = err instanceof Error ? err.message : 'Error al cargar lista de proveedores.';
     } finally {
@@ -234,8 +235,6 @@
       slotsDisponibles = [];
       fecha = '';
       hora = '';
-      direccion = '';
-      barrio = '';
       informacionComplementaria = '';
       observaciones = '';
     } catch (err) {

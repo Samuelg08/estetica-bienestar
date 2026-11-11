@@ -1,3 +1,6 @@
+ALTER TABLE multimedia
+    ADD CONSTRAINT chk_multimedia_url_length CHECK (CHAR_LENGTH(url) <= 500);
+
 DELETE duplicado
 FROM insumos duplicado
 JOIN insumos conservado
@@ -9,12 +12,12 @@ DELETE duplicado
 FROM multimedia duplicado
 JOIN multimedia conservado
     ON duplicado.SERVICIO_id = conservado.SERVICIO_id
-    AND duplicado.url = conservado.url
+    AND BINARY duplicado.url = BINARY conservado.url
     AND duplicado.id > conservado.id;
 
 ALTER TABLE insumos
     ADD CONSTRAINT uk_insumos_servicio_nombre UNIQUE (SERVICIO_id, nombre);
 
 ALTER TABLE multimedia
-    MODIFY url VARCHAR(500) NOT NULL,
+    MODIFY url VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     ADD CONSTRAINT uk_multimedia_servicio_url UNIQUE (SERVICIO_id, url);

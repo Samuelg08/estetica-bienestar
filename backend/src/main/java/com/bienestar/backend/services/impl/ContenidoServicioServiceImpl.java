@@ -57,9 +57,13 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
             String proveedorId
     ) {
         verificarPropiedadServicio(servicioId, proveedorId);
+        String nombre = request.nombre().trim();
+        if (insumoRepository.existsByServicioIdAndNombreIgnoreCase(servicioId, nombre)) {
+            throw new IllegalArgumentException("Ya existe un insumo con ese nombre en este servicio");
+        }
         Insumo insumo = Insumo.builder()
                 .id(UUID.randomUUID().toString())
-                .nombre(request.nombre().trim())
+                .nombre(nombre)
                 .servicioId(servicioId)
                 .build();
         return mapearInsumo(insumoRepository.save(insumo));
@@ -93,6 +97,13 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
         verificarPropiedadServicio(servicioId, proveedorId);
         String url = request.url().trim();
         validarUrl(url);
+        if (url.length() > 500) {
+            throw new IllegalArgumentException("La URL no puede exceder 500 caracteres");
+        }
+        validarExtension(url, request.tipo());
+        if (multimediaRepository.existsByServicioIdAndUrl(servicioId, url)) {
+            throw new IllegalArgumentException("Esta URL multimedia ya está registrada en el servicio");
+        }
 
         Multimedia multimedia = Multimedia.builder()
                 .id(UUID.randomUUID().toString())
@@ -137,6 +148,15 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
         if (!uri.isAbsolute() || uri.getHost() == null || esquema == null
                 || !(esquema.equalsIgnoreCase("http") || esquema.equalsIgnoreCase("https"))) {
             throw new IllegalArgumentException("La URL debe ser absoluta y usar HTTP o HTTPS");
+        }
+    }
+
+    private void validarExtension(String valor, String tipo) {
+        String ruta = URI.create(valor).getPath().toLowerCase(java.util.Locale.ROOT);
+        boolean imagen = ruta.matches(".*\\.(?:jpg|jpeg|png|webp)$");
+        boolean video = ruta.matches(".*\\.(?:mp4|webm)$");
+        if (!("F".equals(tipo) && imagen) && !("V".equals(tipo) && video)) {
+            throw new IllegalArgumentException("La extensión de la URL no corresponde al tipo de multimedia seleccionado");
         }
     }
 

@@ -53,7 +53,7 @@ class DisponibilidadServiceTests {
     @Test
     void configuraHorarioSemanalExitosamente() {
         when(disponibilidadRepository.findByProveedorId(PROVEEDOR_ID)).thenReturn(Collections.emptyList());
-        when(disponibilidadRepository.save(any(Disponibilidad.class))).thenAnswer(i -> i.getArgument(0));
+        when(disponibilidadRepository.save(any(Disponibilidad.class))).thenAnswer(i -> guardarConIdGenerado(i.getArgument(0)));
 
         DisponibilidadRequestDTO request = new DisponibilidadRequestDTO(
                 TipoDisponibilidadDTO.DISPONIBLE,
@@ -122,7 +122,7 @@ class DisponibilidadServiceTests {
     @Test
     void configuraPeriodoNoDisponibleExitosamente() {
         when(disponibilidadRepository.findByProveedorId(PROVEEDOR_ID)).thenReturn(Collections.emptyList());
-        when(disponibilidadRepository.save(any(Disponibilidad.class))).thenAnswer(i -> i.getArgument(0));
+        when(disponibilidadRepository.save(any(Disponibilidad.class))).thenAnswer(i -> guardarConIdGenerado(i.getArgument(0)));
 
         DisponibilidadRequestDTO request = new DisponibilidadRequestDTO(
                 TipoDisponibilidadDTO.NO_DISPONIBLE,
@@ -234,7 +234,7 @@ class DisponibilidadServiceTests {
         existente.setHoraFin(LocalTime.of(12, 0));
 
         when(disponibilidadRepository.findByProveedorId(PROVEEDOR_ID)).thenReturn(List.of(existente));
-        when(disponibilidadRepository.save(any(Disponibilidad.class))).thenAnswer(i -> i.getArgument(0));
+        when(disponibilidadRepository.save(any(Disponibilidad.class))).thenAnswer(i -> guardarConIdGenerado(i.getArgument(0)));
 
         DisponibilidadRequestDTO requestContiguo = new DisponibilidadRequestDTO(
                 TipoDisponibilidadDTO.DISPONIBLE,
@@ -358,5 +358,11 @@ class DisponibilidadServiceTests {
         List<DisponibilidadResponseDTO> lista = service.consultar(PROVEEDOR_ID);
         assertEquals(3, lista.size());
         assertEquals("D", lista.get(0).tipo() == TipoDisponibilidadDTO.DISPONIBLE ? "D" : "N");
+    }
+
+    private Disponibilidad guardarConIdGenerado(Disponibilidad disponibilidad) {
+        assertNull(disponibilidad.getId());
+        disponibilidad.setId("b6088ce7-13c2-4977-be18-91577037eeaf");
+        return disponibilidad;
     }
 }

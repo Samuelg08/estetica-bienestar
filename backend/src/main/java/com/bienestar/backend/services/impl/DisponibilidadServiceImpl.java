@@ -16,7 +16,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 public class DisponibilidadServiceImpl implements IDisponibilidadService {
@@ -53,7 +52,6 @@ public class DisponibilidadServiceImpl implements IDisponibilidadService {
         validarCruces(proveedorId, null, request);
 
         Disponibilidad disponibilidad = new Disponibilidad();
-        disponibilidad.setId(UUID.randomUUID().toString());
         disponibilidad.setProveedorId(proveedorId);
         aplicar(disponibilidad, request);
         return respuesta(disponibilidadRepository.save(disponibilidad));

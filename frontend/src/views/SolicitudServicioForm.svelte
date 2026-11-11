@@ -16,6 +16,7 @@
   } from '../services/solicitud';
   import CalendarPicker from '../components/CalendarPicker.svelte';
   import ClockPicker from '../components/ClockPicker.svelte';
+  import { consultarPerfil } from '../services/client';
 
   let { accessToken } = $props<{ accessToken: string }>();
 
@@ -149,6 +150,13 @@
     cargandoDatos = true;
     try {
       proveedores = await obtenerProveedores(accessToken);
+      try {
+        const perfil = await consultarPerfil(accessToken);
+        direccion = perfil.direccionAtencion ?? '';
+        barrio = perfil.barrioComuna ?? '';
+      } catch {
+        mensajeError = 'No fue posible precargar tu dirección y barrio. Puedes ingresarlos manualmente.';
+      }
     } catch (err) {
       mensajeError = err instanceof Error ? err.message : 'Error al cargar lista de proveedores.';
     } finally {
@@ -227,8 +235,6 @@
       slotsDisponibles = [];
       fecha = '';
       hora = '';
-      direccion = '';
-      barrio = '';
       informacionComplementaria = '';
       observaciones = '';
     } catch (err) {

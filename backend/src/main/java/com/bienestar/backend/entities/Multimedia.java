@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -11,7 +12,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "multimedia")
+@Table(name = "multimedia", uniqueConstraints = @UniqueConstraint(name = "uk_multimedia_servicio_url", columnNames = {"SERVICIO_id", "url"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -23,7 +24,7 @@ public class Multimedia {
     @Column(name = "id", length = 36, nullable = false)
     private String id;
 
-    @Column(name = "url", columnDefinition = "TEXT", nullable = false)
+    @Column(name = "url", length = 500, nullable = false)
     private String url;
 
     @Column(name = "tipo", length = 1, nullable = false)

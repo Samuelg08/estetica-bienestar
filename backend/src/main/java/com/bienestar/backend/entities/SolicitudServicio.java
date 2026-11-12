@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -77,9 +78,34 @@ public class SolicitudServicio {
     @Column(name = "motivo_cancelacion", length = 255)
     private String motivoCancelacion;
 
+    @Column(name = "fecha_respuesta")
+    private LocalDateTime fechaRespuesta;
+
+    @Column(name = "fecha_contrapropuesta_inicio")
+    private LocalDateTime fechaContrapropuestaInicio;
+
+    @Column(name = "fecha_contrapropuesta_fin")
+    private LocalDateTime fechaContrapropuestaFin;
+
+    @Column(name = "nota_contrapropuesta", length = 255)
+    private String notaContrapropuesta;
+
+    @Column(name = "cancelado_por", length = 20)
+    private String canceladoPor;
+
+    @Column(name = "fecha_cancelacion")
+    private LocalDateTime fechaCancelacion;
+
+    @Column(name = "fecha_completada")
+    private LocalDateTime fechaCompletada;
+
     @Column(name = "fecha_creacion", nullable = false)
     private LocalDateTime fechaCreacion;
 
     @Column(name = "fecha_ultima_actualizacion", nullable = false)
     private LocalDateTime fechaUltimaActualizacion;
+
+    @Version
+    @Column(name = "version")
+    private Long version;
 }

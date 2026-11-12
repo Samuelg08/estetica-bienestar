@@ -23,6 +23,13 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
             LocalDateTime fechaHoraFin,
             LocalDateTime fechaHoraInicio
     );
+    boolean existsByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+            String proveedorId,
+            Collection<String> estados,
+            String id,
+            LocalDateTime fechaHoraFin,
+            LocalDateTime fechaHoraInicio
+    );
     List<SolicitudServicio> findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
             String proveedorId,
             Collection<String> estados,
@@ -30,4 +37,3 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
             LocalDateTime finDia
     );
 }
-

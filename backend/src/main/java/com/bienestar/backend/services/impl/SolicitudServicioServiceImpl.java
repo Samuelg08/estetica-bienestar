@@ -1,9 +1,14 @@
 package com.bienestar.backend.services.impl;
 
+import com.bienestar.backend.dto.AceptarSolicitudDTO;
+import com.bienestar.backend.dto.CancelarSolicitudDTO;
+import com.bienestar.backend.dto.CompletarSolicitudDTO;
+import com.bienestar.backend.dto.ContrapropuestaSolicitudDTO;
 import com.bienestar.backend.dto.DisponibilidadDTO;
 import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
+import com.bienestar.backend.dto.RechazarSolicitudDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
 import com.bienestar.backend.dto.SlotHorarioDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
@@ -17,6 +22,7 @@ import com.bienestar.backend.entities.SolicitudServicio;
 import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.entities.ZonaAtencion;
 import com.bienestar.backend.exceptions.AccesoDenegadoException;
+import com.bienestar.backend.exceptions.EstadoSolicitudInvalidoException;
 import com.bienestar.backend.exceptions.HorarioNoDisponibleException;
 import com.bienestar.backend.repositories.DisponibilidadRepository;
 import com.bienestar.backend.repositories.PerfilProveedorRepository;
@@ -50,14 +56,13 @@ import java.util.Set;
 @Service
 public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
-    private static final Set<String> ESTADOS_SOLICITUD = Set.of("Pendiente", "Aceptada", "Rechazada", "Cancelada", "Completada");
+    private static final Set<String> ESTADOS_SOLICITUD = Set.of("Pendiente", "Aceptada", "Rechazada", "Cancelada", "Completada", "Contrapropuesta");
     private static final Set<String> ESTADOS_RESERVA_ACTIVA = Set.of("Pendiente", "Aceptada");
     private static final Set<String> ORDENES_PERMITIDOS = Set.of("fechaCreacion", "fechaHoraInicio");
     private static final int TAMANO_MAXIMO_PAGINA = 50;
     private static final int PASO_SLOT_MINUTOS = 30;
     private static final int MARGEN_TRANSICION_MINUTOS = 30;
     private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
-
 
     private final SolicitudServicioRepository solicitudServicioRepository;
     private final DisponibilidadRepository disponibilidadRepository;
@@ -347,8 +352,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     public SolicitudServicioResponseDTO consultarDetalleSolicitud(String solicitudId, String clienteId) {
         validarUsuarioCliente(clienteId);
 
-        SolicitudServicio solicitud = solicitudServicioRepository.findById(solicitudId)
-                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
 
         if (!solicitud.getClienteId().equals(clienteId)) {
             throw new AccesoDenegadoException("No tiene acceso a esta solicitud");
@@ -406,6 +410,188 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         return mapearADisponibilidadDTO(guardada);
     }
 
+    @Override
+    @Transactional
+    public SolicitudServicioResponseDTO aceptarSolicitud(String solicitudId, String usuarioAutenticadoId, AceptarSolicitudDTO request) {
+        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
+        String estadoActual = solicitud.getEstado();
+        if (!"Pendiente".equals(estadoActual) && !"Contrapropuesta".equals(estadoActual)) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden aceptar solicitudes en estado 'Pendiente' o 'Contrapropuesta'. Estado actual: " + estadoActual);
+        }
+
+        if ("Pendiente".equals(estadoActual)) {
+            if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
+                throw new AccesoDenegadoException("Solo el proveedor puede aceptar una solicitud en estado 'Pendiente'");
+            }
+        } else {
+            if (!solicitud.getClienteId().equals(usuarioAutenticadoId)) {
+                throw new AccesoDenegadoException("Solo el cliente puede aceptar la contrapropuesta");
+            }
+            if (solicitud.getFechaContrapropuestaInicio() != null && solicitud.getFechaContrapropuestaFin() != null) {
+                solicitud.setFechaHoraInicio(solicitud.getFechaContrapropuestaInicio());
+                solicitud.setFechaHoraFin(solicitud.getFechaContrapropuestaFin());
+            }
+        }
+
+        boolean solapa = solicitudServicioRepository
+                .existsByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                        solicitud.getProveedorId(),
+                        List.of("Aceptada"),
+                        solicitud.getId(),
+                        solicitud.getFechaHoraFin(),
+                        solicitud.getFechaHoraInicio()
+                );
+        if (solapa) {
+            throw new HorarioNoDisponibleException("El proveedor ya tiene otra solicitud aceptada que se solapa en ese horario");
+        }
+
+        LocalDateTime ahora = LocalDateTime.now();
+        solicitud.setEstado("Aceptada");
+        solicitud.setFechaRespuesta(ahora);
+        solicitud.setFechaUltimaActualizacion(ahora);
+        if (request != null && request.observaciones() != null && !request.observaciones().isBlank()) {
+            solicitud.setObservaciones(request.observaciones().trim());
+        }
+
+        SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
+        return mapearAResponseDTO(guardada);
+    }
+
+    @Override
+    @Transactional
+    public SolicitudServicioResponseDTO rechazarSolicitud(String solicitudId, String usuarioAutenticadoId, RechazarSolicitudDTO request) {
+        if (request == null || request.motivoRechazo() == null || request.motivoRechazo().trim().isBlank()) {
+            throw new IllegalArgumentException("El motivo de rechazo es obligatorio");
+        }
+
+        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
+        String estadoActual = solicitud.getEstado();
+        if (!"Pendiente".equals(estadoActual) && !"Contrapropuesta".equals(estadoActual)) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden rechazar solicitudes en estado 'Pendiente' o 'Contrapropuesta'. Estado actual: " + estadoActual);
+        }
+
+        if ("Pendiente".equals(estadoActual)) {
+            if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
+                throw new AccesoDenegadoException("Solo el proveedor puede rechazar una solicitud en estado 'Pendiente'");
+            }
+        } else {
+            if (!solicitud.getClienteId().equals(usuarioAutenticadoId) && !solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
+                throw new AccesoDenegadoException("No tiene autorización para rechazar la contrapropuesta");
+            }
+        }
+
+        LocalDateTime ahora = LocalDateTime.now();
+        solicitud.setEstado("Rechazada");
+        solicitud.setMotivoRechazo(request.motivoRechazo().trim());
+        solicitud.setMotivoCierre(request.motivoRechazo().trim());
+        solicitud.setFechaRespuesta(ahora);
+        solicitud.setFechaUltimaActualizacion(ahora);
+
+        SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
+        return mapearAResponseDTO(guardada);
+    }
+
+    @Override
+    @Transactional
+    public SolicitudServicioResponseDTO proponerContrapropuesta(String solicitudId, String usuarioAutenticadoId, ContrapropuestaSolicitudDTO request) {
+        if (request == null || request.nuevaFechaHora() == null) {
+            throw new IllegalArgumentException("La nueva fecha y hora propuesta es obligatoria");
+        }
+
+        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
+        if (!"Pendiente".equals(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden realizar contrapropuestas a solicitudes en estado 'Pendiente'. Estado actual: " + solicitud.getEstado());
+        }
+
+        if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
+            throw new AccesoDenegadoException("Solo el proveedor puede realizar una contrapropuesta");
+        }
+
+        LocalDateTime nuevaInicio = request.nuevaFechaHora();
+        LocalDateTime ahora = LocalDateTime.now();
+        if (!nuevaInicio.isAfter(ahora)) {
+            throw new IllegalArgumentException("La fecha de la contrapropuesta debe ser futura");
+        }
+
+        LocalDateTime nuevaFin = nuevaInicio.plusMinutes(solicitud.getServicioDuracionMinutos());
+        validarDisponibilidadProveedor(solicitud.getProveedorId(), nuevaInicio, nuevaFin);
+
+        solicitud.setEstado("Contrapropuesta");
+        solicitud.setFechaContrapropuestaInicio(nuevaInicio);
+        solicitud.setFechaContrapropuestaFin(nuevaFin);
+        if (request.nota() != null && !request.nota().isBlank()) {
+            solicitud.setNotaContrapropuesta(request.nota().trim());
+        }
+        solicitud.setFechaRespuesta(ahora);
+        solicitud.setFechaUltimaActualizacion(ahora);
+
+        SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
+        return mapearAResponseDTO(guardada);
+    }
+
+    @Override
+    @Transactional
+    public SolicitudServicioResponseDTO cancelarSolicitud(String solicitudId, String usuarioAutenticadoId, CancelarSolicitudDTO request) {
+        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
+        String estadoActual = solicitud.getEstado();
+        if (!"Pendiente".equals(estadoActual) && !"Aceptada".equals(estadoActual) && !"Contrapropuesta".equals(estadoActual)) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden cancelar solicitudes en estado 'Pendiente', 'Aceptada' o 'Contrapropuesta'. Estado actual: " + estadoActual);
+        }
+
+        boolean esCliente = solicitud.getClienteId().equals(usuarioAutenticadoId);
+        boolean esProveedor = solicitud.getProveedorId().equals(usuarioAutenticadoId);
+        if (!esCliente && !esProveedor) {
+            throw new AccesoDenegadoException("No tiene autorización para cancelar esta solicitud");
+        }
+
+        String canceladoPor = esCliente ? "CLIENTE" : "PROVEEDOR";
+        String motivo = (request != null && request.motivoCancelacion() != null && !request.motivoCancelacion().isBlank())
+                ? request.motivoCancelacion().trim()
+                : ("Cancelada por " + canceladoPor.toLowerCase());
+
+        LocalDateTime ahora = LocalDateTime.now();
+        solicitud.setEstado("Cancelada");
+        solicitud.setCanceladoPor(canceladoPor);
+        solicitud.setMotivoCancelacion(motivo);
+        solicitud.setMotivoCierre(motivo);
+        solicitud.setFechaCancelacion(ahora);
+        solicitud.setFechaUltimaActualizacion(ahora);
+
+        SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
+        return mapearAResponseDTO(guardada);
+    }
+
+    @Override
+    @Transactional
+    public SolicitudServicioResponseDTO completarSolicitud(String solicitudId, String usuarioAutenticadoId, CompletarSolicitudDTO request) {
+        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
+        if (!"Aceptada".equals(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden marcar como completadas solicitudes en estado 'Aceptada'. Estado actual: " + solicitud.getEstado());
+        }
+
+        boolean esProveedor = solicitud.getProveedorId().equals(usuarioAutenticadoId);
+        boolean esCliente = solicitud.getClienteId().equals(usuarioAutenticadoId);
+        if (!esProveedor && !esCliente) {
+            throw new AccesoDenegadoException("No tiene autorización para completar esta solicitud");
+        }
+
+        LocalDateTime ahora = LocalDateTime.now();
+        solicitud.setEstado("Completada");
+        solicitud.setFechaCompletada(ahora);
+        solicitud.setFechaUltimaActualizacion(ahora);
+        if (request != null && request.observaciones() != null && !request.observaciones().isBlank()) {
+            solicitud.setObservaciones(request.observaciones().trim());
+        }
+
+        SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
+        return mapearAResponseDTO(guardada);
+    }
+
+    private SolicitudServicio buscarSolicitud(String solicitudId) {
+        return solicitudServicioRepository.findById(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+    }
+
     private void validarDisponibilidadProveedor(String proveedorId, LocalDateTime inicio, LocalDateTime fin) {
         LocalDate fecha = inicio.toLocalDate();
         if (!fin.toLocalDate().equals(fecha) || !fin.isAfter(inicio)) {
@@ -461,7 +647,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible. Debe existir un margen de transición de 30 minutos entre citas consecutivas.");
         }
     }
-
 
     private void validarZonaCoberturaProveedor(List<String> zonasAtencion, String barrio) {
         String barrioNormalizado = normalizarTextoZona(barrio);
@@ -555,10 +740,18 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .estado(s.getEstado())
                 .motivoRechazo("Rechazada".equals(s.getEstado()) ? s.getMotivoRechazo() : null)
                 .motivoCancelacion("Cancelada".equals(s.getEstado()) ? s.getMotivoCancelacion() : null)
+                .fechaRespuesta(s.getFechaRespuesta())
+                .fechaContrapropuestaInicio(s.getFechaContrapropuestaInicio())
+                .fechaContrapropuestaFin(s.getFechaContrapropuestaFin())
+                .notaContrapropuesta(s.getNotaContrapropuesta())
+                .canceladoPor(s.getCanceladoPor())
+                .fechaCancelacion(s.getFechaCancelacion())
+                .fechaCompletada(s.getFechaCompletada())
                 .zonasAtencionProveedor(zonasOrientativas)
                 .notaOrientativaZona("Zonas de atención generales registradas por el especialista de carácter orientativo. No se calcula distancia ni se valida automáticamente cobertura geográfica.")
                 .fechaCreacion(s.getFechaCreacion())
                 .fechaUltimaActualizacion(s.getFechaUltimaActualizacion())
+                .version(s.getVersion())
                 .build();
     }
 

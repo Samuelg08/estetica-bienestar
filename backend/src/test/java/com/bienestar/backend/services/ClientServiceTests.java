@@ -82,21 +82,30 @@ class ClientServiceTests {
     }
 
     @Test
-    void actualizaPerfilConElIdDeLaSesionYSinEspaciosSobrantes() {
-        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(usuario(RolUsuario.CLIENTE)));
+    void actualizaPerfilConElIdDeLaSesionYSinEspaciosSobrantesYSincronizaUsuario() {
+        Usuario usuarioMock = usuario(RolUsuario.CLIENTE);
+        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(usuarioMock));
         when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ClientProfileResponseDTO response = clientService.actualizarPerfil(CLIENTE_ID,
                 new ClientProfileRequestDTO("  Laura Gómez ", " 3001234567 ", " Calle 5 # 38-20 ", " Comuna 17 "));
 
-        ArgumentCaptor<Cliente> captor = ArgumentCaptor.forClass(Cliente.class);
-        verify(clienteRepository).save(captor.capture());
-        Cliente guardado = captor.getValue();
+        ArgumentCaptor<Cliente> captorCliente = ArgumentCaptor.forClass(Cliente.class);
+        verify(clienteRepository).save(captorCliente.capture());
+        Cliente guardado = captorCliente.getValue();
         assertEquals(CLIENTE_ID, guardado.getUsuarioId());
         assertEquals("Laura Gómez", guardado.getNombreCompleto());
         assertEquals("3001234567", guardado.getTelefono());
         assertEquals("Calle 5 # 38-20", guardado.getDireccionAtencion());
         assertEquals("Comuna 17", guardado.getBarrioComuna());
+
+        ArgumentCaptor<Usuario> captorUsuario = ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository).save(captorUsuario.capture());
+        Usuario usuarioGuardado = captorUsuario.getValue();
+        assertEquals("Laura", usuarioGuardado.getNombre());
+        assertEquals("Gómez", usuarioGuardado.getApellido());
+        assertEquals("3001234567", usuarioGuardado.getTelefono());
+
         assertEquals(CORREO, response.correo());
         assertEquals("Laura Gómez", response.nombreCompleto());
     }

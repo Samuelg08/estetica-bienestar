@@ -42,14 +42,38 @@ public class ClientServiceImpl implements IClientService {
     @Transactional
     public ClientProfileResponseDTO actualizarPerfil(String usuarioId, ClientProfileRequestDTO request) {
         Usuario usuario = obtenerCliente(usuarioId);
-        Cliente cliente = new Cliente(
-                usuarioId,
-                request.nombreCompleto().trim(),
-                request.telefono().trim(),
-                request.direccionAtencion().trim(),
-                request.barrioComuna().trim()
-        );
-        return aRespuesta(usuario, clienteRepository.save(cliente));
+        Cliente cliente = clienteRepository.findById(usuarioId).orElseGet(() -> {
+            Cliente nuevo = new Cliente();
+            nuevo.setUsuarioId(usuarioId);
+            nuevo.setUsuario(usuario);
+            return nuevo;
+        });
+
+        cliente.setUsuario(usuario);
+        cliente.setNombreCompleto(request.nombreCompleto().trim());
+        cliente.setTelefono(request.telefono().trim());
+        cliente.setDireccionAtencion(request.direccionAtencion().trim());
+        cliente.setDireccionPrincipal(request.direccionAtencion().trim());
+        cliente.setBarrioComuna(request.barrioComuna().trim());
+
+        Usuario usuarioPadre = cliente.getUsuario() != null ? cliente.getUsuario() : usuario;
+        if (request.nombreCompleto() != null && !request.nombreCompleto().isBlank()) {
+            String completo = request.nombreCompleto().trim();
+            int idxEspacio = completo.lastIndexOf(' ');
+            if (idxEspacio != -1) {
+                usuarioPadre.setNombre(completo.substring(0, idxEspacio).trim());
+                usuarioPadre.setApellido(completo.substring(idxEspacio + 1).trim());
+            } else {
+                usuarioPadre.setNombre(completo);
+            }
+        }
+        if (request.telefono() != null && !request.telefono().isBlank()) {
+            usuarioPadre.setTelefono(request.telefono().trim());
+        }
+
+        usuarioRepository.save(usuarioPadre);
+        Cliente guardado = clienteRepository.save(cliente);
+        return aRespuesta(usuarioPadre, guardado);
     }
 
     private Usuario obtenerCliente(String usuarioId) {

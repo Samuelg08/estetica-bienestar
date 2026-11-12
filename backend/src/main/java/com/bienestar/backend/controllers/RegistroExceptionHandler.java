@@ -2,13 +2,16 @@ package com.bienestar.backend.controllers;
 
 import com.bienestar.backend.exceptions.CredencialesInvalidasException;
 import com.bienestar.backend.exceptions.ErrorResponseDTO;
+import com.bienestar.backend.exceptions.EstadoSolicitudInvalidoException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.CorreoDuplicadoException;
 import com.bienestar.backend.services.UsuarioServiceExceptions.DatosRegistroInvalidosException;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -26,7 +29,7 @@ public class RegistroExceptionHandler {
                 .body(ErrorResponseDTO.of(
                         HttpStatus.UNAUTHORIZED.value(),
                         HttpStatus.UNAUTHORIZED.getReasonPhrase(),
-                        "Las credenciales no son v\u00e1lidas"
+                        "Las credenciales no son válidas"
                 ));
     }
 
@@ -92,7 +95,7 @@ public class RegistroExceptionHandler {
                 .body(ErrorResponseDTO.of(
                         HttpStatus.BAD_REQUEST.value(),
                         HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                        "La solicitud no es v\u00e1lida. El rol debe ser CLIENTE o PROVEEDOR"
+                        "La solicitud no es válida. El rol debe ser CLIENTE o PROVEEDOR"
                 ));
     }
 
@@ -123,6 +126,26 @@ public class RegistroExceptionHandler {
                         HttpStatus.FORBIDDEN.value(),
                         HttpStatus.FORBIDDEN.getReasonPhrase(),
                         exception.getMessage()
+                ));
+    }
+
+    @ExceptionHandler(EstadoSolicitudInvalidoException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarEstadoSolicitudInvalido(EstadoSolicitudInvalidoException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.CONFLICT.value(),
+                        HttpStatus.CONFLICT.getReasonPhrase(),
+                        exception.getMessage()
+                ));
+    }
+
+    @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ResponseEntity<ErrorResponseDTO> manejarBloqueoOptimista(Exception exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponseDTO.of(
+                        HttpStatus.CONFLICT.value(),
+                        HttpStatus.CONFLICT.getReasonPhrase(),
+                        "La solicitud fue modificada por otro usuario o proceso simultáneamente. Por favor, recarga la información para ver el estado actual."
                 ));
     }
 

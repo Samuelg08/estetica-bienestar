@@ -8,6 +8,7 @@ import com.bienestar.backend.entities.Disponibilidad;
 import com.bienestar.backend.entities.Proveedor;
 import com.bienestar.backend.repositories.DisponibilidadRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
+import com.bienestar.backend.repositories.SolicitudServicioRepository;
 import com.bienestar.backend.services.impl.DisponibilidadServiceImpl;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collections;
 import java.util.List;
@@ -25,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -34,6 +37,7 @@ class DisponibilidadServiceTests {
 
     private DisponibilidadRepository disponibilidadRepository;
     private ProveedorRepository proveedorRepository;
+    private SolicitudServicioRepository solicitudServicioRepository;
     private IDisponibilidadService service;
 
     private static final String PROVEEDOR_ID = "prov-uuid-123";
@@ -42,7 +46,8 @@ class DisponibilidadServiceTests {
     void setUp() {
         disponibilidadRepository = mock(DisponibilidadRepository.class);
         proveedorRepository = mock(ProveedorRepository.class);
-        service = new DisponibilidadServiceImpl(disponibilidadRepository, proveedorRepository);
+        solicitudServicioRepository = mock(SolicitudServicioRepository.class);
+        service = new DisponibilidadServiceImpl(disponibilidadRepository, proveedorRepository, solicitudServicioRepository);
 
         Proveedor mockProveedor = new Proveedor();
         mockProveedor.setUsuarioId(PROVEEDOR_ID);
@@ -123,6 +128,8 @@ class DisponibilidadServiceTests {
     void configuraPeriodoNoDisponibleExitosamente() {
         when(disponibilidadRepository.findByProveedorId(PROVEEDOR_ID)).thenReturn(Collections.emptyList());
         when(disponibilidadRepository.save(any(Disponibilidad.class))).thenAnswer(i -> guardarConIdGenerado(i.getArgument(0)));
+        when(solicitudServicioRepository.existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq(PROVEEDOR_ID), any(), any(), any())).thenReturn(false);
 
         DisponibilidadRequestDTO request = new DisponibilidadRequestDTO(
                 TipoDisponibilidadDTO.NO_DISPONIBLE,
@@ -276,6 +283,33 @@ class DisponibilidadServiceTests {
                 () -> service.crear(PROVEEDOR_ID, requestSolapado)
         );
         assertEquals("El periodo se cruza con otro periodo no disponible", exception.getMessage());
+    }
+
+    @Test
+    void rechazaPeriodoNoDisponibleCuandoExistenCitasAceptadasSolapadas() {
+        when(disponibilidadRepository.findByProveedorId(PROVEEDOR_ID)).thenReturn(Collections.emptyList());
+        when(solicitudServicioRepository.existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq(PROVEEDOR_ID),
+                eq(List.of("Aceptada")),
+                any(LocalDateTime.class),
+                any(LocalDateTime.class)
+        )).thenReturn(true);
+
+        DisponibilidadRequestDTO requestConCitas = new DisponibilidadRequestDTO(
+                TipoDisponibilidadDTO.NO_DISPONIBLE,
+                null,
+                null,
+                null,
+                LocalDate.of(2026, 8, 1),
+                LocalDate.of(2026, 8, 5)
+        );
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.crear(PROVEEDOR_ID, requestConCitas)
+        );
+        assertEquals("No es posible registrar el periodo de no disponibilidad porque existen citas aceptadas en ese horario. Debe cancelarlas o reprogramarlas primero.", exception.getMessage());
+        verify(disponibilidadRepository, never()).save(any());
     }
 
     @Test

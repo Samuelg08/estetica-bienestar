@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS insumos (
     nombre VARCHAR(30) NOT NULL,
     SERVICIO_id VARCHAR(36) NOT NULL,
     CONSTRAINT pk_insumos PRIMARY KEY (id),
+    CONSTRAINT uk_insumos_servicio_nombre UNIQUE (SERVICIO_id, nombre),
     KEY idx_insumos_servicio (SERVICIO_id),
     CONSTRAINT fk_insumos_servicios FOREIGN KEY (SERVICIO_id)
         REFERENCES SERVICIOS (id)
@@ -128,11 +129,13 @@ CREATE TABLE IF NOT EXISTS insumos (
 
 CREATE TABLE IF NOT EXISTS multimedia (
     id VARCHAR(36) NOT NULL,
-    url TEXT NOT NULL,
+    url VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
     tipo ENUM('F', 'V') NOT NULL,
     nombre VARCHAR(50) NOT NULL,
     SERVICIO_id VARCHAR(36) NOT NULL,
     CONSTRAINT pk_multimedia PRIMARY KEY (id),
+    CONSTRAINT chk_multimedia_url_length CHECK (CHAR_LENGTH(url) <= 500),
+    CONSTRAINT uk_multimedia_servicio_url UNIQUE (SERVICIO_id, url),
     KEY idx_multimedia_servicio (SERVICIO_id),
     CONSTRAINT fk_multimedia_servicios FOREIGN KEY (SERVICIO_id)
         REFERENCES SERVICIOS (id)

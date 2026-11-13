@@ -11,5 +11,7 @@ import java.util.Optional;
 public interface MultimediaRepository extends JpaRepository<Multimedia, String> {
     List<Multimedia> findByServicioIdOrderByNombreAsc(String servicioId);
 
+    boolean existsByServicioIdAndUrl(String servicioId, String url);
+
     Optional<Multimedia> findByIdAndServicioId(String id, String servicioId);
 }

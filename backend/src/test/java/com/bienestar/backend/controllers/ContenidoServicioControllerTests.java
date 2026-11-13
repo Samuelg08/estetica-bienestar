@@ -222,4 +222,15 @@ class ContenidoServicioControllerTests {
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("El servicio solicitado no existe"));
     }
+
+    @Test
+    void agregarMultimediaRetorna400CuandoLaExtensionNoEsAdmitida() throws Exception {
+        String jsonInvalido = "{\"nombre\":\"Foto\",\"url\":\"https://ejemplo.com/documento.pdf\",\"tipo\":\"F\"}";
+
+        mockMvc.perform(post("/api/services/serv-1/multimedia")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonInvalido))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.url").exists());
+    }
 }

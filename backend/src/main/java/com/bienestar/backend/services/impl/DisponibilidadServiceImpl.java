@@ -7,29 +7,33 @@ import com.bienestar.backend.dto.TipoDisponibilidadDTO;
 import com.bienestar.backend.entities.Disponibilidad;
 import com.bienestar.backend.repositories.DisponibilidadRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
+import com.bienestar.backend.repositories.SolicitudServicioRepository;
 import com.bienestar.backend.services.IDisponibilidadService;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 public class DisponibilidadServiceImpl implements IDisponibilidadService {
 
     private final DisponibilidadRepository disponibilidadRepository;
     private final ProveedorRepository proveedorRepository;
+    private final SolicitudServicioRepository solicitudServicioRepository;
 
     public DisponibilidadServiceImpl(
             DisponibilidadRepository disponibilidadRepository,
-            ProveedorRepository proveedorRepository
+            ProveedorRepository proveedorRepository,
+            SolicitudServicioRepository solicitudServicioRepository
     ) {
         this.disponibilidadRepository = disponibilidadRepository;
         this.proveedorRepository = proveedorRepository;
+        this.solicitudServicioRepository = solicitudServicioRepository;
     }
 
     @Override
@@ -53,7 +57,6 @@ public class DisponibilidadServiceImpl implements IDisponibilidadService {
         validarCruces(proveedorId, null, request);
 
         Disponibilidad disponibilidad = new Disponibilidad();
-        disponibilidad.setId(UUID.randomUUID().toString());
         disponibilidad.setProveedorId(proveedorId);
         aplicar(disponibilidad, request);
         return respuesta(disponibilidadRepository.save(disponibilidad));
@@ -119,6 +122,27 @@ public class DisponibilidadServiceImpl implements IDisponibilidadService {
         }
         if (cruce) {
             throw new IllegalArgumentException("El periodo se cruza con otro periodo no disponible");
+        }
+
+        if (request.tipo() == TipoDisponibilidadDTO.NO_DISPONIBLE) {
+            LocalDateTime inicioBloqueo = request.horaInicio() != null
+                    ? LocalDateTime.of(request.fechaInicio(), request.horaInicio())
+                    : request.fechaInicio().atStartOfDay();
+            LocalDateTime finBloqueo = request.horaFin() != null
+                    ? LocalDateTime.of(request.fechaFin(), request.horaFin())
+                    : request.fechaFin().atTime(LocalTime.MAX);
+
+            boolean tieneCitasAceptadas = solicitudServicioRepository
+                    .existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                            proveedorId,
+                            List.of("Aceptada"),
+                            finBloqueo,
+                            inicioBloqueo
+                    );
+
+            if (tieneCitasAceptadas) {
+                throw new IllegalArgumentException("No es posible registrar el periodo de no disponibilidad porque existen citas aceptadas en ese horario. Debe cancelarlas o reprogramarlas primero.");
+            }
         }
     }
 

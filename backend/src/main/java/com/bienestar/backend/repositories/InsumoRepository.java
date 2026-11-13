@@ -11,5 +11,7 @@ import java.util.Optional;
 public interface InsumoRepository extends JpaRepository<Insumo, String> {
     List<Insumo> findByServicioIdOrderByNombreAsc(String servicioId);
 
+    boolean existsByServicioIdAndNombreIgnoreCase(String servicioId, String nombre);
+
     Optional<Insumo> findByIdAndServicioId(String id, String servicioId);
 }

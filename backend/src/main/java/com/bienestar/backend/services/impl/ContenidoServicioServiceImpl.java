@@ -13,9 +13,6 @@ import com.bienestar.backend.repositories.MultimediaRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
 import com.bienestar.backend.services.IContenidoServicioService;
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -45,7 +42,7 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<InsumoResponseDTO> listarInsumos(@NotBlank String servicioId, @NotBlank String proveedorId) {
+    public List<InsumoResponseDTO> listarInsumos(String servicioId, String proveedorId) {
         verificarPropiedadServicio(servicioId, proveedorId);
         return insumoRepository.findByServicioIdOrderByNombreAsc(servicioId).stream()
                 .map(this::mapearInsumo)
@@ -55,14 +52,18 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
     @Override
     @Transactional
     public InsumoResponseDTO agregarInsumo(
-            @NotBlank String servicioId,
-            @NotNull @Valid InsumoRequestDTO request,
-            @NotBlank String proveedorId
+            String servicioId,
+            InsumoRequestDTO request,
+            String proveedorId
     ) {
         verificarPropiedadServicio(servicioId, proveedorId);
+        String nombre = request.nombre().trim();
+        if (insumoRepository.existsByServicioIdAndNombreIgnoreCase(servicioId, nombre)) {
+            throw new IllegalArgumentException("Ya existe un insumo con ese nombre en este servicio");
+        }
         Insumo insumo = Insumo.builder()
                 .id(UUID.randomUUID().toString())
-                .nombre(request.nombre().trim())
+                .nombre(nombre)
                 .servicioId(servicioId)
                 .build();
         return mapearInsumo(insumoRepository.save(insumo));
@@ -70,7 +71,7 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
 
     @Override
     @Transactional
-    public void eliminarInsumo(@NotBlank String servicioId, @NotBlank String insumoId, @NotBlank String proveedorId) {
+    public void eliminarInsumo(String servicioId, String insumoId, String proveedorId) {
         verificarPropiedadServicio(servicioId, proveedorId);
         Insumo insumo = insumoRepository.findByIdAndServicioId(insumoId, servicioId)
                 .orElseThrow(() -> new EntityNotFoundException("El insumo no existe en este servicio"));
@@ -79,7 +80,7 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<MultimediaResponseDTO> listarMultimedia(@NotBlank String servicioId, @NotBlank String proveedorId) {
+    public List<MultimediaResponseDTO> listarMultimedia(String servicioId, String proveedorId) {
         verificarPropiedadServicio(servicioId, proveedorId);
         return multimediaRepository.findByServicioIdOrderByNombreAsc(servicioId).stream()
                 .map(this::mapearMultimedia)
@@ -89,13 +90,20 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
     @Override
     @Transactional
     public MultimediaResponseDTO agregarMultimedia(
-            @NotBlank String servicioId,
-            @NotNull @Valid MultimediaRequestDTO request,
-            @NotBlank String proveedorId
+            String servicioId,
+            MultimediaRequestDTO request,
+            String proveedorId
     ) {
         verificarPropiedadServicio(servicioId, proveedorId);
         String url = request.url().trim();
         validarUrl(url);
+        if (url.length() > 500) {
+            throw new IllegalArgumentException("La URL no puede exceder 500 caracteres");
+        }
+        validarExtension(url, request.tipo());
+        if (multimediaRepository.existsByServicioIdAndUrl(servicioId, url)) {
+            throw new IllegalArgumentException("Esta URL multimedia ya está registrada en el servicio");
+        }
 
         Multimedia multimedia = Multimedia.builder()
                 .id(UUID.randomUUID().toString())
@@ -110,9 +118,9 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
     @Override
     @Transactional
     public void eliminarMultimedia(
-            @NotBlank String servicioId,
-            @NotBlank String multimediaId,
-            @NotBlank String proveedorId
+            String servicioId,
+            String multimediaId,
+            String proveedorId
     ) {
         verificarPropiedadServicio(servicioId, proveedorId);
         Multimedia multimedia = multimediaRepository.findByIdAndServicioId(multimediaId, servicioId)
@@ -140,6 +148,15 @@ public class ContenidoServicioServiceImpl implements IContenidoServicioService {
         if (!uri.isAbsolute() || uri.getHost() == null || esquema == null
                 || !(esquema.equalsIgnoreCase("http") || esquema.equalsIgnoreCase("https"))) {
             throw new IllegalArgumentException("La URL debe ser absoluta y usar HTTP o HTTPS");
+        }
+    }
+
+    private void validarExtension(String valor, String tipo) {
+        String ruta = URI.create(valor).getPath().toLowerCase(java.util.Locale.ROOT);
+        boolean imagen = ruta.matches(".*\\.(?:jpg|jpeg|png|webp)$");
+        boolean video = ruta.matches(".*\\.(?:mp4|webm)$");
+        if (!("F".equals(tipo) && imagen) && !("V".equals(tipo) && video)) {
+            throw new IllegalArgumentException("La extensión de la URL no corresponde al tipo de multimedia seleccionado");
         }
     }
 

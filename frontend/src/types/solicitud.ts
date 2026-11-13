@@ -76,6 +76,11 @@ export interface Disponibilidad {
   tipo: 'D' | 'N';
 }
 
+export interface SlotHorario {
+  horaInicio: string;
+  horaFin: string;
+}
+
 export interface SolicitudProveedorResponse {
   id: string;
   servicioNombre: string;
@@ -92,3 +97,4 @@ export interface SolicitudProveedorResponse {
   fechaCreacion: string;
   fechaUltimaActualizacion: string;
 }
+

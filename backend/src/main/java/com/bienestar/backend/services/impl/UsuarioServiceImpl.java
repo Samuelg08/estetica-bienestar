@@ -125,7 +125,6 @@ public class UsuarioServiceImpl implements IUsuarioService {
                     .descripcionPerfil(textoOpcional(request.getDescripcionPerfil()))
                     .build();
             proveedorRepository.saveAndFlush(proveedor);
-
             PerfilProveedor perfil = PerfilProveedor.builder()
                     .proveedorId(guardado.getId())
                     .descripcionProfesional(textoOpcional(request.getDescripcionPerfil()))

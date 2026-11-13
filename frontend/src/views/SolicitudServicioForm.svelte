@@ -3,6 +3,7 @@
   import type {
     Disponibilidad,
     ProveedorResumen,
+    SlotHorario,
     SolicitudServicioRequest,
     SolicitudServicioResponse
   } from '../types/solicitud';
@@ -10,10 +11,12 @@
   import {
     crearSolicitud,
     obtenerDisponibilidadProveedor,
-    obtenerProveedores
+    obtenerProveedores,
+    obtenerSlotsDisponibles
   } from '../services/solicitud';
   import CalendarPicker from '../components/CalendarPicker.svelte';
   import ClockPicker from '../components/ClockPicker.svelte';
+  import { consultarPerfil } from '../services/client';
 
   let { accessToken } = $props<{ accessToken: string }>();
 
@@ -22,6 +25,8 @@
   let servicioSeleccionadoId = $state<string>('');
   let serviciosDisponibles = $state<ServicioResponse[]>([]);
   let disponibilidadesProveedor = $state<Disponibilidad[]>([]);
+  let slotsDisponibles = $state<SlotHorario[]>([]);
+  let cargandoSlots = $state<boolean>(false);
 
   let fecha = $state<string>('');
   let hora = $state<string>('');
@@ -99,6 +104,44 @@
     return `${y}-${m}-${day}`;
   });
 
+  $effect(() => {
+    const provId = proveedorSeleccionadoId;
+    const servId = servicioSeleccionadoId;
+    const fechaSel = fecha;
+
+    if (!provId || !servId || !fechaSel) {
+      slotsDisponibles = [];
+      hora = '';
+      cargandoSlots = false;
+      return;
+    }
+
+    let cancelado = false;
+    cargandoSlots = true;
+    obtenerSlotsDisponibles(provId, servId, fechaSel, accessToken)
+      .then((slots) => {
+        if (cancelado) return;
+        slotsDisponibles = slots;
+        if (hora && !slots.some((s) => s.horaInicio === hora)) {
+          hora = '';
+        }
+      })
+      .catch(() => {
+        if (cancelado) return;
+        slotsDisponibles = [];
+        hora = '';
+      })
+      .finally(() => {
+        if (!cancelado) {
+          cargandoSlots = false;
+        }
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  });
+
   function seleccionarZonaSugerida(zona: string) {
     barrio = zona;
   }
@@ -107,6 +150,13 @@
     cargandoDatos = true;
     try {
       proveedores = await obtenerProveedores(accessToken);
+      try {
+        const perfil = await consultarPerfil(accessToken);
+        direccion = perfil.direccionAtencion ?? '';
+        barrio = perfil.barrioComuna ?? '';
+      } catch {
+        mensajeError = 'No fue posible precargar tu dirección y barrio. Puedes ingresarlos manualmente.';
+      }
     } catch (err) {
       mensajeError = err instanceof Error ? err.message : 'Error al cargar lista de proveedores.';
     } finally {
@@ -117,6 +167,8 @@
   async function alCambiarProveedor() {
     servicioSeleccionadoId = '';
     disponibilidadesProveedor = [];
+    slotsDisponibles = [];
+    hora = '';
     const prov = proveedores.find((p) => p.id === proveedorSeleccionadoId);
     serviciosDisponibles = prov ? prov.servicios : [];
 
@@ -147,7 +199,7 @@
       return;
     }
     if (!fecha || !hora) {
-      mensajeError = 'Por favor ingresa la fecha y hora de atención.';
+      mensajeError = 'Por favor selecciona la fecha y un bloque horario disponible.';
       return;
     }
     if (!direccion.trim()) {
@@ -180,10 +232,9 @@
       servicioSeleccionadoId = '';
       serviciosDisponibles = [];
       disponibilidadesProveedor = [];
+      slotsDisponibles = [];
       fecha = '';
       hora = '';
-      direccion = '';
-      barrio = '';
       informacionComplementaria = '';
       observaciones = '';
     } catch (err) {
@@ -419,6 +470,9 @@
           bind:value={hora}
           disabled={guardando}
           {horaFinEstimada}
+          {slotsDisponibles}
+          {cargandoSlots}
+          requiereSeleccionPrevia={!proveedorSeleccionadoId || !servicioSeleccionadoId || !fecha}
         />
       </div>
 

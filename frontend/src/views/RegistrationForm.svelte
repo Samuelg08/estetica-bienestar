@@ -71,8 +71,8 @@
         }
 
         const longitudUtf8 = new TextEncoder().encode(contrasena).length;
-        if (contrasena.length < 8 || !/[\p{L}]/u.test(contrasena) || !/\d/.test(contrasena)) {
-            errores.contrasena = 'Usa al menos 8 caracteres, con una letra y un número.';
+        if (contrasena.length < 8 || contrasena.length > 70 || !/[\p{L}]/u.test(contrasena) || !/\d/.test(contrasena)) {
+            errores.contrasena = 'Usa entre 8 y 70 caracteres, con una letra y un número.';
         } else if (longitudUtf8 > 72) {
             errores.contrasena = 'La contraseña no puede exceder 72 bytes en UTF-8.';
         }
@@ -230,7 +230,7 @@
                 <label for="contrasena" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
                     Contraseña <span class="text-[#FF5597]">*</span>
                 </label>
-                <input id="contrasena" type="password" bind:value={contrasena} minlength="8" maxlength="72" autocomplete="new-password" required aria-invalid={!!errores.contrasena} aria-describedby={errores.contrasena ? 'error-contrasena' : 'ayuda-contrasena'} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" placeholder="Mínimo 8 caracteres" />
+                <input id="contrasena" type="password" bind:value={contrasena} minlength="8" maxlength="70" autocomplete="new-password" required aria-invalid={!!errores.contrasena} aria-describedby={errores.contrasena ? 'error-contrasena' : 'ayuda-contrasena'} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" placeholder="Mínimo 8 caracteres" />
                 <span id="ayuda-contrasena" class="text-[10px] text-[#A5A1B3] mt-1 block">Incluye al menos una letra y un número.</span>
                 {#if errores.contrasena}<span id="error-contrasena" class="text-xs text-[#FF5597] mt-1 block">{errores.contrasena}</span>{/if}
             </div>

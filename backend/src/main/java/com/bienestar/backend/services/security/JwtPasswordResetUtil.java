@@ -1,28 +1,37 @@
 package com.bienestar.backend.services.security;
 
 import java.nio.charset.StandardCharsets;
-import java.security.Key;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Date;
 
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
+import javax.crypto.SecretKey;
 
 @Component
 public class JwtPasswordResetUtil {
 
-    @Value("${jwt.secret.master:MiClaveSecretaSuperSeguraBienestarEnCasa2026}")
+    @Value("${app.password-reset.secret}")
     private String secretMaster;
 
     private static final long TIEMPO_EXPIRACION_MS = 5 * 60 * 1000;
+    private SecretKey signingKey;
 
-    private Key generarClaveDinamica(String passwordHashActual) {
-        String claveCombinada = secretMaster + passwordHashActual;
-        return Keys.hmacShaKeyFor(claveCombinada.getBytes(StandardCharsets.UTF_8));
+    @PostConstruct
+    void validarYPrepararClave() {
+        byte[] secretBytes = secretMaster.getBytes(StandardCharsets.UTF_8);
+        if (secretBytes.length < 32) {
+            throw new IllegalStateException("JWT_PASSWORD_RESET_SECRET debe contener al menos 32 bytes UTF-8");
+        }
+        signingKey = Keys.hmacShaKeyFor(secretBytes);
     }
 
     public String generarToken(String usuarioId, String email, String passwordHashActual) {
@@ -33,17 +42,36 @@ public class JwtPasswordResetUtil {
             .setSubject(usuarioId)
             .claim("email", email)
             .claim("purpose", "PASSWORD_RESET")
+            .claim("credentialVersion", calcularHuella(passwordHashActual))
             .setIssuedAt(ahora)
             .setExpiration(fechaExpiracion)
-            .signWith(generarClaveDinamica(passwordHashActual), SignatureAlgorithm.HS256)
+            .signWith(signingKey)
             .compact();
     }
 
-    public Claims validarYObtenerClaims(String token, String passwordHashActual) {
-        return Jwts.parserBuilder()
-            .setSigningKey(generarClaveDinamica(passwordHashActual))
+    public Claims validarYObtenerClaims(String token) {
+        Jws<Claims> tokenValidado = Jwts.parserBuilder()
+            .setSigningKey(signingKey)
             .build()
-            .parseClaimsJws(token)
-            .getBody();
+            .parseClaimsJws(token);
+        return tokenValidado.getBody();
+    }
+
+    public boolean correspondeAHashActual(Claims claims, String passwordHashActual) {
+        String versionToken = claims.get("credentialVersion", String.class);
+        return versionToken != null && MessageDigest.isEqual(
+                versionToken.getBytes(StandardCharsets.US_ASCII),
+                calcularHuella(passwordHashActual).getBytes(StandardCharsets.US_ASCII)
+        );
+    }
+
+    private String calcularHuella(String passwordHash) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(passwordHash.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("No se pudo validar la versión de credenciales", e);
+        }
     }
 }

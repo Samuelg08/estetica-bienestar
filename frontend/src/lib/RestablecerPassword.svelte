@@ -27,8 +27,8 @@
   function validar(): string | null {
     const bytes = new TextEncoder().encode(nuevaPassword).length;
 
-    if (nuevaPassword.length < 8 || !/\p{L}/u.test(nuevaPassword) || !/\d/.test(nuevaPassword)) {
-      return 'Usa al menos 8 caracteres, con una letra y un número.';
+    if (nuevaPassword.length < 8 || nuevaPassword.length > 70 || !/\p{L}/u.test(nuevaPassword) || !/\d/.test(nuevaPassword)) {
+      return 'Usa entre 8 y 70 caracteres, con una letra y un número.';
     }
     if (bytes > 72) return 'La contraseña no puede exceder 72 bytes en UTF-8.';
     if (nuevaPassword !== confirmarPassword) return 'Las contraseñas no coinciden.';
@@ -101,7 +101,7 @@
           id="nuevaPassword"
           type="password"
           bind:value={nuevaPassword}
-          maxlength="72"
+          maxlength="70"
           autocomplete="new-password"
           placeholder="Mínimo 8 caracteres"
           required
@@ -118,7 +118,7 @@
           id="confirmarPassword"
           type="password"
           bind:value={confirmarPassword}
-          maxlength="72"
+          maxlength="70"
           autocomplete="new-password"
           placeholder="Repite la nueva contraseña"
           required

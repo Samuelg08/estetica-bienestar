@@ -9,3 +9,7 @@ Si la base ya tiene la tabla anterior `ZONAS_ATENCION_PROVEEDOR`, ejecuta `datab
 `database/hu05-perfil-proveedor.sql` define la estructura actual del perfil HU-05 para instalaciones que aplican ese módulo por separado. En una base existente con datos, usa la migración anterior para trasladar las zonas de texto al catálogo.
 
 El catálogo se consulta en `GET /api/providers/profile/zones` y el perfil se guarda en `PUT /api/providers/profile` con `zonasAtencionIds`. Ambos recursos requieren una sesión autenticada de proveedor.
+
+## Variables de entorno del backend
+
+Antes de iniciar el backend, configura `JWT_SECRET` y `JWT_PASSWORD_RESET_SECRET` con valores aleatorios de al menos 32 bytes cada uno. Para habilitar el envío de correos de recuperación, configura `MAIL_USERNAME` y `MAIL_PASSWORD`; no guardes esos valores en archivos versionados. En despliegues, define `FRONTEND_URL` con el origen público del frontend.

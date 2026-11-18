@@ -34,3 +34,37 @@ export async function obtenerSolicitudRecibida(id: string, token: string): Promi
   });
   return leerRespuesta<SolicitudProveedorResponse>(response, 'Error al consultar la solicitud');
 }
+
+async function enviarRespuesta(
+  id: string,
+  token: string,
+  accion: 'aceptar' | 'rechazar' | 'proponer',
+  cuerpo?: { motivoRechazo: string } | { nuevaFechaHora: string }
+): Promise<void> {
+  const accionApi = accion === 'proponer' ? 'contrapropuesta' : accion;
+  const response = await fetch(`${API_BASE}/solicitudes/${encodeURIComponent(id)}/${accionApi}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(cuerpo ? { 'Content-Type': 'application/json' } : {})
+    },
+    ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {})
+  });
+  await leerRespuesta<unknown>(response, 'No se pudo actualizar la solicitud');
+}
+
+export function aceptarSolicitud(id: string, token: string): Promise<void> {
+  return enviarRespuesta(id, token, 'aceptar');
+}
+
+export function rechazarSolicitud(id: string, token: string, motivoRechazo: string): Promise<void> {
+  return enviarRespuesta(id, token, 'rechazar', { motivoRechazo });
+}
+
+export function proponerHorario(
+  id: string,
+  token: string,
+  nuevaFechaHora: string
+): Promise<void> {
+  return enviarRespuesta(id, token, 'proponer', { nuevaFechaHora });
+}

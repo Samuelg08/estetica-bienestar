@@ -1,7 +1,12 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { fade, fly } from 'svelte/transition';
-    import { obtenerDetalleSolicitud, obtenerMisSolicitudes } from '../services/solicitud';
+    import {
+        aceptarContrapropuesta,
+        obtenerDetalleSolicitud,
+        obtenerMisSolicitudes,
+        rechazarContrapropuesta
+    } from '../services/solicitud';
     import type {
         DireccionOrden,
         EstadoSolicitud,
@@ -13,7 +18,7 @@
 
     let { accessToken } = $props<{ accessToken: string }>();
 
-    const ESTADOS: EstadoSolicitud[] = ['Pendiente', 'Aceptada', 'Rechazada', 'Cancelada', 'Completada'];
+    const ESTADOS: EstadoSolicitud[] = ['Pendiente', 'Contrapropuesta', 'Aceptada', 'Rechazada', 'Cancelada', 'Completada'];
     const TAMANO_PAGINA = 10;
 
     let pagina = $state<PaginaResponse<SolicitudServicioResponse> | null>(null);
@@ -27,6 +32,9 @@
     let detalle = $state<SolicitudServicioResponse | null>(null);
     let cargandoDetalle = $state(false);
     let errorDetalle = $state<string | null>(null);
+    let errorRespuesta = $state<string | null>(null);
+    let guardandoRespuesta = $state(false);
+    let motivoRechazoContrapropuesta = $state('');
 
     onMount(() => {
         void cargarSolicitudes();
@@ -70,6 +78,8 @@
     async function abrirDetalle(id: string): Promise<void> {
         cargandoDetalle = true;
         errorDetalle = null;
+        errorRespuesta = null;
+        motivoRechazoContrapropuesta = '';
         detalle = null;
         try {
             detalle = await obtenerDetalleSolicitud(id, accessToken);
@@ -83,11 +93,33 @@
     function cerrarDetalle(): void {
         detalle = null;
         errorDetalle = null;
+        errorRespuesta = null;
         cargandoDetalle = false;
+    }
+
+    async function responderContrapropuesta(accion: 'aceptar' | 'rechazar'): Promise<void> {
+        if (!detalle) return;
+        const solicitudId = detalle.id;
+        guardandoRespuesta = true;
+        errorRespuesta = null;
+        try {
+            if (accion === 'aceptar') {
+                await aceptarContrapropuesta(solicitudId, accessToken);
+            } else {
+                await rechazarContrapropuesta(solicitudId, accessToken, motivoRechazoContrapropuesta);
+            }
+            detalle = await obtenerDetalleSolicitud(solicitudId, accessToken);
+            await cargarSolicitudes();
+        } catch (err) {
+            errorRespuesta = err instanceof Error ? err.message : 'No fue posible responder la propuesta.';
+        } finally {
+            guardandoRespuesta = false;
+        }
     }
 
     const CLASES_ESTADO: Record<string, string> = {
         Pendiente: 'text-[#35D6D0] border-[#35D6D0]',
+        Contrapropuesta: 'text-[#35D6D0] border-[#35D6D0]',
         Aceptada: 'text-[#8060FF] border-[#8060FF]',
         Rechazada: 'text-[#FF5597] border-[#FF5597]',
         Cancelada: 'text-[#FF5597] border-[#FF5597]',
@@ -281,6 +313,14 @@
                         <dd class="text-[#F7F5FC]">{formatearFecha(detalle.fechaHoraInicio)}</dd>
                         <dt class="text-[#A5A1B3]">Fin</dt>
                         <dd class="text-[#F7F5FC]">{formatearFecha(detalle.fechaHoraFin)}</dd>
+                        {#if detalle.fechaContrapropuestaInicio}
+                            <dt class="text-[#A5A1B3]">Horario propuesto</dt>
+                            <dd class="text-[#35D6D0]">{formatearFecha(detalle.fechaContrapropuestaInicio)}</dd>
+                        {/if}
+                        {#if detalle.notaContrapropuesta}
+                            <dt class="text-[#A5A1B3]">Nota del proveedor</dt>
+                            <dd class="text-[#F7F5FC]">{detalle.notaContrapropuesta}</dd>
+                        {/if}
                         <dt class="text-[#A5A1B3]">Dirección</dt>
                         <dd class="text-[#F7F5FC]">{detalle.direccionAtencion}</dd>
                         <dt class="text-[#A5A1B3]">Barrio</dt>
@@ -294,6 +334,40 @@
                         <dt class="text-[#A5A1B3]">Última actualización</dt>
                         <dd class="text-[#F7F5FC]">{formatearFecha(detalle.fechaUltimaActualizacion)}</dd>
                     </dl>
+                    {#if detalle.estado === 'Contrapropuesta'}
+                        <div class="grid gap-3 border-t border-[#34313F] pt-4 mt-4">
+                            <h4 class="text-sm font-bold text-[#F7F5FC]">Responder contrapropuesta</h4>
+                            <button
+                                type="button"
+                                onclick={() => responderContrapropuesta('aceptar')}
+                                disabled={guardandoRespuesta}
+                                class="motion-btn rounded-xl bg-[#8060FF] px-4 py-2.5 text-sm font-bold text-white hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
+                            >
+                                Aceptar horario propuesto
+                            </button>
+                            <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
+                                Motivo para rechazar
+                                <textarea
+                                    bind:value={motivoRechazoContrapropuesta}
+                                    maxlength="255"
+                                    rows="2"
+                                    class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
+                                    placeholder="Explica brevemente el motivo"
+                                ></textarea>
+                            </label>
+                            <button
+                                type="button"
+                                onclick={() => responderContrapropuesta('rechazar')}
+                                disabled={guardandoRespuesta || !motivoRechazoContrapropuesta.trim()}
+                                class="motion-btn rounded-xl border border-[#FF5597]/60 px-4 py-2.5 text-sm font-bold text-[#FF5597] hover:bg-[#FF5597]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                Rechazar horario propuesto
+                            </button>
+                            {#if errorRespuesta}
+                                <p role="alert" class="text-sm text-[#FF5597]">{errorRespuesta}</p>
+                            {/if}
+                        </div>
+                    {/if}
                 {/if}
             </aside>
         {/if}

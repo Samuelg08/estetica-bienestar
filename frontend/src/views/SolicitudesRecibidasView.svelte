@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
-  import { obtenerSolicitudesRecibidas, obtenerSolicitudRecibida } from '../services/solicitud-proveedor';
+  import {
+    aceptarSolicitud,
+    obtenerSolicitudesRecibidas,
+    obtenerSolicitudRecibida,
+    proponerHorario,
+    rechazarSolicitud
+  } from '../services/solicitud-proveedor';
   import type { SolicitudProveedorResponse } from '../types/solicitud';
   import { transicionEntradaVista, transicionSuave, transicionTarjetaEscalonada } from '../lib/motion';
 
@@ -12,6 +18,9 @@
   let cargando = $state(true);
   let cargandoDetalle = $state(false);
   let error = $state<string | null>(null);
+  let motivoRechazo = $state('');
+  let fechaHoraPropuesta = $state('');
+  let guardando = $state(false);
 
   const formatoFechaHora = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
   const formatoPrecio = new Intl.NumberFormat('es-CO', {
@@ -52,10 +61,36 @@
     error = null;
     try {
       detalle = await obtenerSolicitudRecibida(id, accessToken);
+      motivoRechazo = '';
+      fechaHoraPropuesta = '';
     } catch (e) {
       error = e instanceof Error ? e.message : 'No se pudo conectar con el servidor.';
     } finally {
       cargandoDetalle = false;
+    }
+  }
+
+  async function ejecutarRespuesta(
+    accion: 'aceptar' | 'rechazar' | 'proponer'
+  ): Promise<void> {
+    if (!detalle) return;
+    const solicitudId = detalle.id;
+    guardando = true;
+    error = null;
+    try {
+      if (accion === 'aceptar') {
+        await aceptarSolicitud(detalle.id, accessToken);
+      } else if (accion === 'rechazar') {
+        await rechazarSolicitud(detalle.id, accessToken, motivoRechazo);
+      } else {
+        await proponerHorario(solicitudId, accessToken, fechaHoraPropuesta);
+      }
+      detalle = await obtenerSolicitudRecibida(solicitudId, accessToken);
+      solicitudes = await obtenerSolicitudesRecibidas(accessToken);
+    } catch (e) {
+      error = e instanceof Error ? e.message : 'No se pudo actualizar la solicitud.';
+    } finally {
+      guardando = false;
     }
   }
 
@@ -152,6 +187,18 @@
                   <dt class="text-xs text-[#A5A1B3]">Fin</dt>
                   <dd class="text-[#F7F5FC]">{fechaHora(detalle.fechaHoraFin)}</dd>
                 </div>
+                {#if detalle.fechaContrapropuestaInicio}
+                  <div class="sm:col-span-2">
+                    <dt class="text-xs text-[#A5A1B3]">Horario propuesto</dt>
+                    <dd class="text-[#35D6D0]">{fechaHora(detalle.fechaContrapropuestaInicio)}</dd>
+                  </div>
+                {/if}
+                {#if detalle.notaContrapropuesta}
+                  <div class="sm:col-span-2">
+                    <dt class="text-xs text-[#A5A1B3]">Nota de la propuesta</dt>
+                    <dd class="text-[#F7F5FC]">{detalle.notaContrapropuesta}</dd>
+                  </div>
+                {/if}
                 <div>
                   <dt class="text-xs text-[#A5A1B3]">Dirección de atención</dt>
                   <dd class="text-[#F7F5FC]">{detalle.direccionAtencion}</dd>
@@ -187,6 +234,53 @@
                   <dd class="text-[#F7F5FC]">{fechaHora(detalle.fechaUltimaActualizacion)}</dd>
                 </div>
               </dl>
+              {#if detalle.estado === 'Pendiente'}
+                <div class="grid gap-3 border-t border-[#34313F] pt-4">
+                  <h4 class="text-sm font-bold text-[#F7F5FC]">Responder solicitud</h4>
+                  <button
+                    type="button"
+                    onclick={() => ejecutarRespuesta('aceptar')}
+                    disabled={guardando}
+                    class="motion-btn rounded-xl bg-[#8060FF] px-4 py-2.5 text-sm font-bold text-white hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    Aceptar horario solicitado
+                  </button>
+                  <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
+                    Motivo para rechazar
+                    <textarea
+                      bind:value={motivoRechazo}
+                      maxlength="255"
+                      rows="2"
+                      class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
+                      placeholder="Explica brevemente el motivo"
+                    ></textarea>
+                  </label>
+                  <button
+                    type="button"
+                    onclick={() => ejecutarRespuesta('rechazar')}
+                    disabled={guardando || !motivoRechazo.trim()}
+                    class="motion-btn rounded-xl border border-[#FF5597]/60 px-4 py-2.5 text-sm font-bold text-[#FF5597] hover:bg-[#FF5597]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Rechazar solicitud
+                  </button>
+                  <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
+                    Proponer otro horario
+                    <input
+                      type="datetime-local"
+                      bind:value={fechaHoraPropuesta}
+                      class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onclick={() => ejecutarRespuesta('proponer')}
+                    disabled={guardando || !fechaHoraPropuesta}
+                    class="motion-btn rounded-xl border border-[#35D6D0]/60 px-4 py-2.5 text-sm font-bold text-[#35D6D0] hover:bg-[#35D6D0]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Enviar propuesta
+                  </button>
+                </div>
+              {/if}
             </div>
           {/key}
         {:else}

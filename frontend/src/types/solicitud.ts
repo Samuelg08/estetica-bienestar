@@ -21,6 +21,9 @@ export interface SolicitudServicioResponse {
   servicioDuracionMinutos: number;
   fechaHoraInicio: string;
   fechaHoraFin: string;
+  fechaContrapropuestaInicio: string | null;
+  fechaContrapropuestaFin: string | null;
+  notaContrapropuesta: string | null;
   direccionAtencion: string;
   barrio: string;
   informacionComplementaria: string | null;
@@ -34,7 +37,7 @@ export interface SolicitudServicioResponse {
   fechaUltimaActualizacion: string;
 }
 
-export type EstadoSolicitud = 'Pendiente' | 'Aceptada' | 'Rechazada' | 'Cancelada' | 'Completada';
+export type EstadoSolicitud = 'Pendiente' | 'Aceptada' | 'Rechazada' | 'Cancelada' | 'Completada' | 'Contrapropuesta';
 
 export type OrdenSolicitud = 'fechaCreacion' | 'fechaHoraInicio';
 
@@ -88,6 +91,9 @@ export interface SolicitudProveedorResponse {
   servicioDuracionMinutos: number;
   fechaHoraInicio: string;
   fechaHoraFin: string;
+  fechaContrapropuestaInicio: string | null;
+  fechaContrapropuestaFin: string | null;
+  notaContrapropuesta: string | null;
   direccionAtencion: string;
   barrio: string;
   informacionComplementaria: string | null;

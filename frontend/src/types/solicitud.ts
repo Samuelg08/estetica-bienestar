@@ -37,7 +37,7 @@ export interface SolicitudServicioResponse {
   fechaUltimaActualizacion: string;
 }
 
-export type EstadoSolicitud = 'Pendiente' | 'Aceptada' | 'Rechazada' | 'Cancelada' | 'Completada' | 'Contrapropuesta';
+export type EstadoSolicitud = 'Pendiente' | 'Aceptada' | 'Rechazada' | 'Cancelada' | 'Completada' | 'Sugerida' | 'Contrapropuesta';
 
 export type OrdenSolicitud = 'fechaCreacion' | 'fechaHoraInicio';
 

@@ -16,7 +16,7 @@ import lombok.Setter;
 @Builder
 public class FiltroSolicitudClienteDTO {
 
-    @Pattern(regexp = "Pendiente|Aceptada|Rechazada|Cancelada|Completada|Contrapropuesta", message = "El estado de filtro no es válido")
+    @Pattern(regexp = "Pendiente|Aceptada|Rechazada|Cancelada|Completada|Sugerida|Contrapropuesta", message = "El estado de filtro no es válido")
     private String estado;
 
     @Builder.Default

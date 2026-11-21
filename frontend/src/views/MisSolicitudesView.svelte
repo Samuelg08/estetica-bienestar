@@ -18,7 +18,7 @@
 
     let { accessToken } = $props<{ accessToken: string }>();
 
-    const ESTADOS: EstadoSolicitud[] = ['Pendiente', 'Contrapropuesta', 'Aceptada', 'Rechazada', 'Cancelada', 'Completada'];
+    const ESTADOS: EstadoSolicitud[] = ['Pendiente', 'Sugerida', 'Contrapropuesta', 'Aceptada', 'Rechazada', 'Cancelada', 'Completada'];
     const TAMANO_PAGINA = 10;
 
     let pagina = $state<PaginaResponse<SolicitudServicioResponse> | null>(null);
@@ -119,6 +119,7 @@
 
     const CLASES_ESTADO: Record<string, string> = {
         Pendiente: 'text-[#35D6D0] border-[#35D6D0]',
+        Sugerida: 'text-[#35D6D0] border-[#35D6D0]',
         Contrapropuesta: 'text-[#35D6D0] border-[#35D6D0]',
         Aceptada: 'text-[#8060FF] border-[#8060FF]',
         Rechazada: 'text-[#FF5597] border-[#FF5597]',
@@ -334,7 +335,7 @@
                         <dt class="text-[#A5A1B3]">Última actualización</dt>
                         <dd class="text-[#F7F5FC]">{formatearFecha(detalle.fechaUltimaActualizacion)}</dd>
                     </dl>
-                    {#if detalle.estado === 'Contrapropuesta'}
+                    {#if detalle.estado === 'Sugerida' || detalle.estado === 'Contrapropuesta'}
                         <div class="grid gap-3 border-t border-[#34313F] pt-4 mt-4">
                             <h4 class="text-sm font-bold text-[#F7F5FC]">Responder contrapropuesta</h4>
                             <button

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
+  import { cancelarSolicitud } from '../services/solicitud';
   import { obtenerSolicitudesRecibidas, obtenerSolicitudRecibida } from '../services/solicitud-proveedor';
   import type { SolicitudProveedorResponse } from '../types/solicitud';
   import { transicionEntradaVista, transicionSuave, transicionTarjetaEscalonada } from '../lib/motion';
@@ -12,6 +13,15 @@
   let cargando = $state(true);
   let cargandoDetalle = $state(false);
   let error = $state<string | null>(null);
+  let mensajeExito = $state<string | null>(null);
+
+  let dialogoCancelarAbierto = $state(false);
+  let motivoCancelacion = $state('');
+  let errorMotivo = $state<string | null>(null);
+  let cancelando = $state(false);
+  let errorAccionCancelar = $state<string | null>(null);
+
+  const admiteCancelacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
 
   const formatoFechaHora = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
   const formatoPrecio = new Intl.NumberFormat('es-CO', {
@@ -20,8 +30,15 @@
     maximumFractionDigits: 0
   });
 
-  function fechaHora(valor: string): string {
-    return formatoFechaHora.format(new Date(valor));
+  function fechaHora(valor: string | null | undefined): string {
+    if (!valor) {
+      return '';
+    }
+    const fecha = new Date(valor);
+    if (Number.isNaN(fecha.getTime())) {
+      return valor;
+    }
+    return formatoFechaHora.format(fecha);
   }
 
   function claseEstado(estado: string): string {
@@ -50,6 +67,7 @@
   async function abrirDetalle(id: string): Promise<void> {
     cargandoDetalle = true;
     error = null;
+    mensajeExito = null;
     try {
       detalle = await obtenerSolicitudRecibida(id, accessToken);
     } catch (e) {
@@ -59,8 +77,91 @@
     }
   }
 
+  function abrirModalCancelar(): void {
+    motivoCancelacion = '';
+    errorMotivo = null;
+    errorAccionCancelar = null;
+    dialogoCancelarAbierto = true;
+  }
+
+  function cerrarModalCancelar(): void {
+    if (cancelando) {
+      return;
+    }
+    dialogoCancelarAbierto = false;
+    motivoCancelacion = '';
+    errorMotivo = null;
+    errorAccionCancelar = null;
+  }
+
+  function manejarTeclaModal(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && dialogoCancelarAbierto && !cancelando) {
+      cerrarModalCancelar();
+    }
+  }
+
+  async function ejecutarCancelacion(): Promise<void> {
+    if (!detalle || cancelando) {
+      return;
+    }
+
+    const motivoNormalizado = motivoCancelacion.trim();
+    if (motivoNormalizado.length === 0) {
+      errorMotivo = 'El motivo de cancelación es obligatorio';
+      return;
+    }
+
+    if (motivoNormalizado.length > 255) {
+      errorMotivo = 'El motivo de cancelación no puede superar los 255 caracteres';
+      return;
+    }
+
+    errorMotivo = null;
+    errorAccionCancelar = null;
+    cancelando = true;
+
+    try {
+      const resp = await cancelarSolicitud(detalle.id, { motivo: motivoNormalizado }, accessToken);
+
+      solicitudes = solicitudes.map((item) =>
+        item.id === resp.id
+          ? {
+              ...item,
+              estado: resp.estado,
+              motivoCierre: resp.motivoCancelacion,
+              motivoCancelacion: resp.motivoCancelacion,
+              canceladoPor: resp.canceladoPor,
+              fechaCancelacion: resp.fechaCancelacion,
+              fechaUltimaActualizacion: resp.fechaUltimaActualizacion
+            }
+          : item
+      );
+
+      if (detalle && detalle.id === resp.id) {
+        detalle = {
+          ...detalle,
+          estado: resp.estado,
+          motivoCierre: resp.motivoCancelacion,
+          motivoCancelacion: resp.motivoCancelacion,
+          canceladoPor: resp.canceladoPor,
+          fechaCancelacion: resp.fechaCancelacion,
+          fechaUltimaActualizacion: resp.fechaUltimaActualizacion
+        };
+      }
+
+      mensajeExito = 'La reserva fue cancelada exitosamente.';
+      dialogoCancelarAbierto = false;
+    } catch (err) {
+      errorAccionCancelar = err instanceof Error ? err.message : 'No fue posible cancelar la reserva.';
+    } finally {
+      cancelando = false;
+    }
+  }
+
   onMount(cargarSolicitudes);
 </script>
+
+<svelte:window onkeydown={manejarTeclaModal} />
 
 <section class="max-w-7xl mx-auto" in:fly={transicionEntradaVista()}>
   <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -84,6 +185,16 @@
       transition:fade={transicionSuave()}
     >
       {error}
+    </div>
+  {/if}
+
+  {#if mensajeExito}
+    <div
+      role="status"
+      class="mb-4 rounded-xl border border-[#35D6D0]/50 bg-[#1C1B26] px-4 py-3 text-sm text-[#35D6D0]"
+      transition:fade={transicionSuave()}
+    >
+      {mensajeExito}
     </div>
   {/if}
 
@@ -172,7 +283,24 @@
                     <dd class="text-[#F7F5FC]">{detalle.observaciones}</dd>
                   </div>
                 {/if}
-                {#if detalle.motivoCierre}
+                {#if detalle.estado === 'Cancelada'}
+                  <div class="sm:col-span-2">
+                    <dt class="text-xs text-[#A5A1B3]">Motivo de cancelación</dt>
+                    <dd class="text-[#FF5597]">{detalle.motivoCancelacion || detalle.motivoCierre}</dd>
+                  </div>
+                  {#if detalle.canceladoPor}
+                    <div>
+                      <dt class="text-xs text-[#A5A1B3]">Cancelado por</dt>
+                      <dd class="text-[#F7F5FC]">{detalle.canceladoPor}</dd>
+                    </div>
+                  {/if}
+                  {#if detalle.fechaCancelacion}
+                    <div>
+                      <dt class="text-xs text-[#A5A1B3]">Fecha de cancelación</dt>
+                      <dd class="text-[#F7F5FC]">{fechaHora(detalle.fechaCancelacion)}</dd>
+                    </div>
+                  {/if}
+                {:else if detalle.motivoCierre}
                   <div class="sm:col-span-2">
                     <dt class="text-xs text-[#A5A1B3]">Motivo</dt>
                     <dd class="text-[#FF5597]">{detalle.motivoCierre}</dd>
@@ -187,6 +315,18 @@
                   <dd class="text-[#F7F5FC]">{fechaHora(detalle.fechaUltimaActualizacion)}</dd>
                 </div>
               </dl>
+
+              {#if admiteCancelacion}
+                <div class="mt-4 pt-3 border-t border-[#34313F]">
+                  <button
+                    type="button"
+                    onclick={abrirModalCancelar}
+                    class="motion-btn w-full py-2 px-3 rounded-xl border border-[#FF5597] text-[#FF5597] hover:bg-[#FF5597]/10 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                  >
+                    Cancelar reserva
+                  </button>
+                </div>
+              {/if}
             </div>
           {/key}
         {:else}
@@ -195,4 +335,97 @@
       </div>
     </div>
   {/if}
+
+  {#if dialogoCancelarAbierto && detalle}
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      transition:fade={transicionSuave()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-dialogo-cancelar-proveedor"
+        class="w-full max-w-md p-6 rounded-2xl border border-[#34313F] bg-[#1C1B26] shadow-xl text-left"
+        in:fly={transicionEntradaVista()}
+      >
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h3 id="titulo-dialogo-cancelar-proveedor" class="text-base font-bold text-[#F7F5FC]">
+              Cancelar reserva
+            </h3>
+            <p class="text-xs text-[#A5A1B3] mt-1">
+              {detalle.servicioNombre} · {fechaHora(detalle.fechaHoraInicio)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick={cerrarModalCancelar}
+            disabled={cancelando}
+            aria-label="Cerrar diálogo"
+            class="motion-btn text-[#A5A1B3] hover:text-[#F7F5FC] text-sm p-1 cursor-pointer disabled:opacity-40"
+          >
+            ✕
+          </button>
+        </div>
+
+        {#if errorAccionCancelar}
+          <div role="alert" class="p-3 mb-4 rounded-xl border border-[#FF5597] text-xs text-[#FF5597] bg-[#20202B]">
+            {errorAccionCancelar}
+          </div>
+        {/if}
+
+        <form onsubmit={(e) => { e.preventDefault(); void ejecutarCancelacion(); }}>
+          <div class="mb-4">
+            <label for="motivo-cancelacion-proveedor" class="block text-xs font-semibold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
+              Motivo de cancelación <span class="text-[#FF5597]">*</span>
+            </label>
+            <textarea
+              id="motivo-cancelacion-proveedor"
+              bind:value={motivoCancelacion}
+              disabled={cancelando}
+              rows="3"
+              maxlength="255"
+              aria-required="true"
+              aria-invalid={errorMotivo !== null}
+              aria-describedby="desc-motivo-prov {errorMotivo ? 'error-motivo-prov' : ''}"
+              placeholder="Indica el motivo por el cual cancelas esta reserva..."
+              class="w-full px-3 py-2 rounded-xl border border-[#34313F] bg-[#20202B] text-sm text-[#F7F5FC] focus:border-[#8060FF] outline-none resize-none disabled:opacity-50"
+            ></textarea>
+            <div class="flex items-center justify-between mt-1 text-xs text-[#A5A1B3]">
+              <span id="desc-motivo-prov">Obligatorio, máximo 255 caracteres</span>
+              <span>{motivoCancelacion.length} / 255</span>
+            </div>
+            {#if errorMotivo}
+              <p id="error-motivo-prov" role="alert" class="mt-1.5 text-xs text-[#FF5597]">
+                {errorMotivo}
+              </p>
+            {/if}
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-2 border-t border-[#34313F]">
+            <button
+              type="button"
+              onclick={cerrarModalCancelar}
+              disabled={cancelando}
+              class="motion-btn px-4 py-2 rounded-xl border border-[#34313F] bg-[#20202B] text-xs font-bold text-[#A5A1B3] hover:text-[#F7F5FC] cursor-pointer disabled:opacity-40"
+            >
+              Volver
+            </button>
+            <button
+              type="submit"
+              disabled={cancelando}
+              class="motion-btn px-4 py-2 rounded-xl bg-[#FF5597] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#FF5597]/90 cursor-pointer disabled:opacity-50 flex items-center gap-2"
+            >
+              {#if cancelando}
+                <span>Cancelando...</span>
+              {:else}
+                <span>Confirmar cancelación</span>
+              {/if}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  {/if}
 </section>
+

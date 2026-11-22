@@ -199,9 +199,50 @@ class SolicitudServicioTransicionesControllerTests {
 
         mockMvc.perform(patch("/api/solicitudes/sol-1/cancelar")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
+                        .content("{\"motivo\":\"Conflicto de prueba\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("La solicitud fue modificada por otro usuario o proceso simultáneamente. Por favor, recarga la información para ver el estado actual."));
+    }
+
+    @Test
+    void cancelarSolicitudSinMotivoRetorna400BadRequest() throws Exception {
+        mockMvc.perform(patch("/api/solicitudes/sol-1/cancelar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("El motivo de cancelación es obligatorio"));
+    }
+
+    @Test
+    void cancelarSolicitudConMotivoVacioRetorna400BadRequest() throws Exception {
+        mockMvc.perform(patch("/api/solicitudes/sol-1/cancelar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("El motivo de cancelación es obligatorio"));
+    }
+
+    @Test
+    void cancelarSolicitudConMotivoSoloEspaciosRetorna400BadRequest() throws Exception {
+        mockMvc.perform(patch("/api/solicitudes/sol-1/cancelar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("El motivo de cancelación es obligatorio"));
+    }
+
+    @Test
+    void cancelarSolicitudConMotivoDemasiadoLargoRetorna400BadRequest() throws Exception {
+        String motivoLargo = "A".repeat(256);
+        mockMvc.perform(patch("/api/solicitudes/sol-1/cancelar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"" + motivoLargo + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("El motivo de cancelación no puede superar los 255 caracteres"));
     }
 }

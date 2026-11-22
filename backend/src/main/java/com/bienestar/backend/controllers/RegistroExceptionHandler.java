@@ -39,11 +39,14 @@ public class RegistroExceptionHandler {
         for (FieldError error : exception.getBindingResult().getFieldErrors()) {
             errores.putIfAbsent(error.getField(), error.getDefaultMessage());
         }
+        String mensaje = errores.size() == 1
+                ? errores.values().iterator().next()
+                : "Revisa los datos ingresados";
         return ResponseEntity.badRequest()
                 .body(ErrorResponseDTO.ofErrors(
                         HttpStatus.BAD_REQUEST.value(),
                         HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                        "Revisa los datos del registro",
+                        mensaje,
                         errores
                 ));
     }

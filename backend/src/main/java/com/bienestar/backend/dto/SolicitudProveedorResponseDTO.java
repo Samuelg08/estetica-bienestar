@@ -31,6 +31,9 @@ public class SolicitudProveedorResponseDTO {
     private String observaciones;
     private String estado;
     private String motivoCierre;
+    private String motivoCancelacion;
+    private String canceladoPor;
+    private LocalDateTime fechaCancelacion;
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaUltimaActualizacion;
 }

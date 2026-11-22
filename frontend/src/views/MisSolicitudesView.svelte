@@ -2,6 +2,7 @@
     import { onMount } from 'svelte';
     import { fade, fly } from 'svelte/transition';
     import {
+        cancelarSolicitud,
         aceptarContrapropuesta,
         obtenerDetalleSolicitud,
         obtenerMisSolicitudes,
@@ -28,6 +29,7 @@
     let direccion = $state<DireccionOrden>('desc');
     let cargando = $state(true);
     let mensajeError = $state<string | null>(null);
+    let mensajeExito = $state<string | null>(null);
 
     let detalle = $state<SolicitudServicioResponse | null>(null);
     let cargandoDetalle = $state(false);
@@ -35,6 +37,17 @@
     let errorRespuesta = $state<string | null>(null);
     let guardandoRespuesta = $state(false);
     let motivoRechazoContrapropuesta = $state('');
+
+    let dialogoCancelarAbierto = $state(false);
+    let motivoCancelacion = $state('');
+    let errorMotivo = $state<string | null>(null);
+    let cancelando = $state(false);
+    let errorAccionCancelar = $state<string | null>(null);
+
+    const admiteCancelacion = $derived(
+        detalle !== null &&
+        (detalle.estado === 'Pendiente' || detalle.estado === 'Sugerida' || detalle.estado === 'Contrapropuesta' || detalle.estado === 'Aceptada')
+    );
 
     onMount(() => {
         void cargarSolicitudes();
@@ -81,6 +94,7 @@
         errorRespuesta = null;
         motivoRechazoContrapropuesta = '';
         detalle = null;
+        mensajeExito = null;
         try {
             detalle = await obtenerDetalleSolicitud(id, accessToken);
         } catch (err) {
@@ -117,6 +131,80 @@
         }
     }
 
+    function abrirModalCancelar(): void {
+        motivoCancelacion = '';
+        errorMotivo = null;
+        errorAccionCancelar = null;
+        dialogoCancelarAbierto = true;
+    }
+
+    function cerrarModalCancelar(): void {
+        if (cancelando) {
+            return;
+        }
+        dialogoCancelarAbierto = false;
+        motivoCancelacion = '';
+        errorMotivo = null;
+        errorAccionCancelar = null;
+    }
+
+    function manejarTeclaModal(event: KeyboardEvent): void {
+        if (event.key === 'Escape' && dialogoCancelarAbierto && !cancelando) {
+            cerrarModalCancelar();
+        }
+    }
+
+    async function ejecutarCancelacion(): Promise<void> {
+        if (!detalle || cancelando) {
+            return;
+        }
+
+        const motivoNormalizado = motivoCancelacion.trim();
+        if (motivoNormalizado.length === 0) {
+            errorMotivo = 'El motivo de cancelación es obligatorio';
+            return;
+        }
+
+        if (motivoNormalizado.length > 255) {
+            errorMotivo = 'El motivo de cancelación no puede superar los 255 caracteres';
+            return;
+        }
+
+        errorMotivo = null;
+        errorAccionCancelar = null;
+        cancelando = true;
+
+        try {
+            const actualizada = await cancelarSolicitud(detalle.id, { motivo: motivoNormalizado }, accessToken);
+            detalle = { ...detalle, ...actualizada };
+
+            if (pagina) {
+                pagina = {
+                    ...pagina,
+                    contenido: pagina.contenido.map((item) =>
+                        item.id === actualizada.id
+                            ? {
+                                  ...item,
+                                  estado: actualizada.estado,
+                                  motivoCancelacion: actualizada.motivoCancelacion,
+                                  canceladoPor: actualizada.canceladoPor,
+                                  fechaCancelacion: actualizada.fechaCancelacion,
+                                  fechaUltimaActualizacion: actualizada.fechaUltimaActualizacion
+                              }
+                            : item
+                    )
+                };
+            }
+
+            mensajeExito = 'La cancelación se realizó correctamente.';
+            dialogoCancelarAbierto = false;
+        } catch (err) {
+            errorAccionCancelar = err instanceof Error ? err.message : 'No fue posible cancelar la solicitud.';
+        } finally {
+            cancelando = false;
+        }
+    }
+
     const CLASES_ESTADO: Record<string, string> = {
         Pendiente: 'text-[#35D6D0] border-[#35D6D0]',
         Sugerida: 'text-[#35D6D0] border-[#35D6D0]',
@@ -131,7 +219,10 @@
         return CLASES_ESTADO[estado] || 'text-[#A5A1B3] border-[#34313F]';
     }
 
-    function formatearFecha(valor: string): string {
+    function formatearFecha(valor: string | null | undefined): string {
+        if (!valor) {
+            return '';
+        }
         const fecha = new Date(valor);
         if (Number.isNaN(fecha.getTime())) {
             return valor;
@@ -145,6 +236,8 @@
 
     const hayDetalleAbierto = $derived(cargandoDetalle || detalle !== null || errorDetalle !== null);
 </script>
+
+<svelte:window onkeydown={manejarTeclaModal} />
 
 <section class="max-w-6xl mx-auto" aria-labelledby="titulo-mis-solicitudes">
     <header class="mb-4">
@@ -196,6 +289,12 @@
     {#if mensajeError}
         <div role="alert" class="p-3 mb-4 rounded-xl border border-[#FF5597] text-sm text-[#FF5597] bg-[#1C1B26]" transition:fade={transicionSuave()}>
             {mensajeError}
+        </div>
+    {/if}
+
+    {#if mensajeExito}
+        <div role="status" class="p-3 mb-4 rounded-xl border border-[#35D6D0] text-sm text-[#35D6D0] bg-[#1C1B26]" transition:fade={transicionSuave()}>
+            {mensajeExito}
         </div>
     {/if}
 
@@ -302,9 +401,17 @@
                             <dt class="text-[#A5A1B3]">Motivo de rechazo</dt>
                             <dd class="text-[#FF5597]">{detalle.motivoRechazo}</dd>
                         {/if}
-                        {#if detalle.estado === 'Cancelada' && detalle.motivoCancelacion}
+                        {#if detalle.estado === 'Cancelada' && (detalle.motivoCancelacion || detalle.motivoRechazo)}
                             <dt class="text-[#A5A1B3]">Motivo de cancelación</dt>
-                            <dd class="text-[#FF5597]">{detalle.motivoCancelacion}</dd>
+                            <dd class="text-[#FF5597]">{detalle.motivoCancelacion || detalle.motivoRechazo}</dd>
+                        {/if}
+                        {#if detalle.estado === 'Cancelada' && detalle.canceladoPor}
+                            <dt class="text-[#A5A1B3]">Cancelado por</dt>
+                            <dd class="text-[#F7F5FC]">{detalle.canceladoPor}</dd>
+                        {/if}
+                        {#if detalle.estado === 'Cancelada' && detalle.fechaCancelacion}
+                            <dt class="text-[#A5A1B3]">Fecha de cancelación</dt>
+                            <dd class="text-[#F7F5FC]">{formatearFecha(detalle.fechaCancelacion)}</dd>
                         {/if}
                         <dt class="text-[#A5A1B3]">Precio</dt>
                         <dd class="text-[#F7F5FC]">{formatearPrecio(detalle.servicioPrecio)}</dd>
@@ -369,8 +476,111 @@
                             {/if}
                         </div>
                     {/if}
+                    {#if admiteCancelacion}
+                        <div class="mt-4 pt-3 border-t border-[#34313F]">
+                            <button
+                                type="button"
+                                onclick={abrirModalCancelar}
+                                class="motion-btn w-full py-2 px-3 rounded-xl border border-[#FF5597] text-[#FF5597] hover:bg-[#FF5597]/10 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                            >
+                                {detalle.estado === 'Aceptada' ? 'Cancelar reserva' : 'Cancelar solicitud'}
+                            </button>
+                        </div>
+                    {/if}
                 {/if}
             </aside>
         {/if}
     </div>
+
+    {#if dialogoCancelarAbierto && detalle}
+        <div
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+            transition:fade={transicionSuave()}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="titulo-dialogo-cancelar-cliente"
+                class="w-full max-w-md p-6 rounded-2xl border border-[#34313F] bg-[#1C1B26] shadow-xl text-left"
+                in:fly={transicionEntradaVista()}
+            >
+                <div class="flex items-start justify-between gap-3 mb-4">
+                    <div>
+                        <h3 id="titulo-dialogo-cancelar-cliente" class="text-base font-bold text-[#F7F5FC]">
+                            {detalle.estado === 'Aceptada' ? 'Cancelar reserva' : 'Cancelar solicitud'}
+                        </h3>
+                        <p class="text-xs text-[#A5A1B3] mt-1">
+                            {detalle.servicioNombre} · {formatearFecha(detalle.fechaHoraInicio)}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onclick={cerrarModalCancelar}
+                        disabled={cancelando}
+                        aria-label="Cerrar diálogo"
+                        class="motion-btn text-[#A5A1B3] hover:text-[#F7F5FC] text-sm p-1 cursor-pointer disabled:opacity-40"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                {#if errorAccionCancelar}
+                    <div role="alert" class="p-3 mb-4 rounded-xl border border-[#FF5597] text-xs text-[#FF5597] bg-[#20202B]">
+                        {errorAccionCancelar}
+                    </div>
+                {/if}
+
+                <form onsubmit={(e) => { e.preventDefault(); void ejecutarCancelacion(); }}>
+                    <div class="mb-4">
+                        <label for="motivo-cancelacion-cliente" class="block text-xs font-semibold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
+                            Motivo de cancelación <span class="text-[#FF5597]">*</span>
+                        </label>
+                        <textarea
+                            id="motivo-cancelacion-cliente"
+                            bind:value={motivoCancelacion}
+                            disabled={cancelando}
+                            rows="3"
+                            maxlength="255"
+                            aria-required="true"
+                            aria-invalid={errorMotivo !== null}
+                            aria-describedby="desc-motivo-cliente {errorMotivo ? 'error-motivo-cliente' : ''}"
+                            placeholder="Indica el motivo por el cual cancelas este servicio..."
+                            class="w-full px-3 py-2 rounded-xl border border-[#34313F] bg-[#20202B] text-sm text-[#F7F5FC] focus:border-[#8060FF] outline-none resize-none disabled:opacity-50"
+                        ></textarea>
+                        <div class="flex items-center justify-between mt-1 text-xs text-[#A5A1B3]">
+                            <span id="desc-motivo-cliente">Obligatorio, máximo 255 caracteres</span>
+                            <span>{motivoCancelacion.length} / 255</span>
+                        </div>
+                        {#if errorMotivo}
+                            <p id="error-motivo-cliente" role="alert" class="mt-1.5 text-xs text-[#FF5597]">
+                                {errorMotivo}
+                            </p>
+                        {/if}
+                    </div>
+
+                    <div class="flex items-center justify-end gap-3 pt-2 border-t border-[#34313F]">
+                        <button
+                            type="button"
+                            onclick={cerrarModalCancelar}
+                            disabled={cancelando}
+                            class="motion-btn px-4 py-2 rounded-xl border border-[#34313F] bg-[#20202B] text-xs font-bold text-[#A5A1B3] hover:text-[#F7F5FC] cursor-pointer disabled:opacity-40"
+                        >
+                            Volver
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={cancelando}
+                            class="motion-btn px-4 py-2 rounded-xl bg-[#FF5597] text-white text-xs font-bold uppercase tracking-wider hover:bg-[#FF5597]/90 cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                        >
+                            {#if cancelando}
+                                <span>Cancelando...</span>
+                            {:else}
+                                <span>Confirmar cancelación</span>
+                            {/if}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {/if}
 </section>

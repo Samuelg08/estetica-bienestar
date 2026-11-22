@@ -247,6 +247,37 @@ class SolicitudServicioTransicionesTests {
         assertEquals("CLIENTE", respuesta.getCanceladoPor());
         assertEquals("Emergencia laboral", respuesta.getMotivoCancelacion());
         assertNotNull(respuesta.getFechaCancelacion());
+        assertNotNull(respuesta.getFechaUltimaActualizacion());
+    }
+
+    @Test
+    void cancelarSolicitudClienteDesdePendienteExitoso() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Pendiente");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+        when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
+
+        SolicitudServicioResponseDTO respuesta = service.cancelarSolicitud("sol-1", "cli-1", new CancelarSolicitudDTO("Ya no requiero el servicio"));
+
+        assertNotNull(respuesta);
+        assertEquals("Cancelada", respuesta.getEstado());
+        assertEquals("CLIENTE", respuesta.getCanceladoPor());
+        assertEquals("Ya no requiero el servicio", respuesta.getMotivoCancelacion());
+        assertNotNull(respuesta.getFechaCancelacion());
+    }
+
+    @Test
+    void cancelarSolicitudClienteDesdeContrapropuestaExitoso() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Contrapropuesta");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+        when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
+
+        SolicitudServicioResponseDTO respuesta = service.cancelarSolicitud("sol-1", "cli-1", new CancelarSolicitudDTO("El nuevo horario propuesto no me sirve"));
+
+        assertNotNull(respuesta);
+        assertEquals("Cancelada", respuesta.getEstado());
+        assertEquals("CLIENTE", respuesta.getCanceladoPor());
+        assertEquals("El nuevo horario propuesto no me sirve", respuesta.getMotivoCancelacion());
+        assertNotNull(respuesta.getFechaCancelacion());
     }
 
     @Test
@@ -255,12 +286,78 @@ class SolicitudServicioTransicionesTests {
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
         when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
 
-        SolicitudServicioResponseDTO respuesta = service.cancelarSolicitud("sol-1", "prov-1", null);
+        SolicitudServicioResponseDTO respuesta = service.cancelarSolicitud("sol-1", "prov-1", new CancelarSolicitudDTO("Imprevisto operativo"));
 
         assertNotNull(respuesta);
         assertEquals("Cancelada", respuesta.getEstado());
         assertEquals("PROVEEDOR", respuesta.getCanceladoPor());
+        assertEquals("Imprevisto operativo", respuesta.getMotivoCancelacion());
         assertNotNull(respuesta.getFechaCancelacion());
+    }
+
+    @Test
+    void cancelarSolicitudProveedorDesdeAceptadaExitoso() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Aceptada");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+        when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
+
+        SolicitudServicioResponseDTO respuesta = service.cancelarSolicitud("sol-1", "prov-1", new CancelarSolicitudDTO("Calamidad doméstica de fuerza mayor"));
+
+        assertNotNull(respuesta);
+        assertEquals("Cancelada", respuesta.getEstado());
+        assertEquals("PROVEEDOR", respuesta.getCanceladoPor());
+        assertEquals("Calamidad doméstica de fuerza mayor", respuesta.getMotivoCancelacion());
+        assertNotNull(respuesta.getFechaCancelacion());
+    }
+
+    @Test
+    void cancelarSolicitudFallaSiMotivoEsNulo() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Aceptada");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.cancelarSolicitud("sol-1", "cli-1", null));
+        assertEquals("El motivo de cancelación es obligatorio", ex.getMessage());
+    }
+
+    @Test
+    void cancelarSolicitudFallaSiMotivoEstaVacio() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Aceptada");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.cancelarSolicitud("sol-1", "cli-1", new CancelarSolicitudDTO("")));
+        assertEquals("El motivo de cancelación es obligatorio", ex.getMessage());
+    }
+
+    @Test
+    void cancelarSolicitudFallaSiMotivoSoloEspacios() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Aceptada");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.cancelarSolicitud("sol-1", "cli-1", new CancelarSolicitudDTO("   ")));
+        assertEquals("El motivo de cancelación es obligatorio", ex.getMessage());
+    }
+
+    @Test
+    void cancelarSolicitudFallaSiMotivoSupera255Caracteres() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Aceptada");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+
+        String motivoLargo = "A".repeat(256);
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.cancelarSolicitud("sol-1", "cli-1", new CancelarSolicitudDTO(motivoLargo)));
+        assertEquals("El motivo de cancelación no puede superar los 255 caracteres", ex.getMessage());
+    }
+
+    @Test
+    void cancelarSolicitudFallaSiUsuarioNoAutorizado() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Aceptada");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.cancelarSolicitud("sol-1", "intruso-1", new CancelarSolicitudDTO("Motivo válido")));
     }
 
     @Test
@@ -268,7 +365,17 @@ class SolicitudServicioTransicionesTests {
         SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Completada");
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
 
-        assertThrows(EstadoSolicitudInvalidoException.class, () -> service.cancelarSolicitud("sol-1", "cli-1", null));
+        assertThrows(EstadoSolicitudInvalidoException.class,
+                () -> service.cancelarSolicitud("sol-1", "cli-1", new CancelarSolicitudDTO("Motivo válido")));
+    }
+
+    @Test
+    void cancelarSolicitudFallaSiYaEstaCancelada() {
+        SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Cancelada");
+        when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
+
+        assertThrows(EstadoSolicitudInvalidoException.class,
+                () -> service.cancelarSolicitud("sol-1", "cli-1", new CancelarSolicitudDTO("Intento duplicado")));
     }
 
     @Test

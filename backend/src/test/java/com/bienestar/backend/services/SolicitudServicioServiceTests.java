@@ -407,7 +407,7 @@ class SolicitudServicioServiceTests {
     }
 
     @Test
-    void crearSolicitudIncluyeZonasAtencionDelProveedorCuandoBarrioPerteneceACobertura() {
+    void crearSolicitudIncluyeZonasAtencionDelProveedor() {
         String clienteId = "cliente-uuid-hu5";
         String proveedorId = "proveedor-uuid-hu5";
         String servicioId = "servicio-uuid-hu5";
@@ -583,7 +583,7 @@ class SolicitudServicioServiceTests {
     }
 
     @Test
-    void rechazaCreacionSiBarrioNoPerteneceAZonasDeCoberturaDelProveedor() {
+    void permiteCreacionCuandoBarrioNoPerteneceAZonasOrientativasDelProveedor() {
         String clienteId = "cliente-1";
         String proveedorId = "prov-1";
         String servicioId = "serv-1";
@@ -611,6 +611,7 @@ class SolicitudServicioServiceTests {
         when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
                 .thenReturn(List.of(Disponibilidad.builder().id("d1").proveedorId(proveedorId).diaSemana(diaCodigo)
                         .horaInicio(LocalTime.of(8, 0)).horaFin(LocalTime.of(18, 0)).tipo("D").build()));
+        when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
 
         SolicitudServicioRequestDTO requestFueraDeZona = SolicitudServicioRequestDTO.builder()
                 .proveedorId(proveedorId)
@@ -620,7 +621,12 @@ class SolicitudServicioServiceTests {
                 .barrio("Ciudad Jardín")
                 .build();
 
-        assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(requestFueraDeZona, clienteId));
+        SolicitudServicioResponseDTO respuesta = service.crearSolicitud(requestFueraDeZona, clienteId);
+        assertNotNull(respuesta);
+        assertEquals("Ciudad Jardín", respuesta.getBarrio());
+        assertEquals("Pendiente", respuesta.getEstado());
+        assertNotNull(respuesta.getZonasAtencionProveedor());
+        assertTrue(respuesta.getNotaOrientativaZona().contains("orientativo"));
     }
 
     @Test

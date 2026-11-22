@@ -1,4 +1,5 @@
 import type {
+  CancelarSolicitudRequest,
   Disponibilidad,
   FiltroSolicitudes,
   PaginaResponse,
@@ -199,4 +200,39 @@ export function aceptarContrapropuesta(id: string, token: string): Promise<void>
 
 export function rechazarContrapropuesta(id: string, token: string, motivoRechazo: string): Promise<void> {
   return responderSolicitud(id, token, 'rechazar', motivoRechazo);
+}
+
+export async function cancelarSolicitud(
+  id: string,
+  request: CancelarSolicitudRequest,
+  token: string
+): Promise<SolicitudServicioResponse> {
+  const response = await fetch(`${SOLICITUDES_URL}/${encodeURIComponent(id)}/cancelar`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ motivo: request.motivo })
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    let mensaje = `Error al cancelar la solicitud (${response.status})`;
+    if (typeof payload === 'object' && payload !== null) {
+      if ('errors' in payload && payload.errors && typeof payload.errors === 'object') {
+        const errorsObj = payload.errors as Record<string, string>;
+        const detalles = Object.values(errorsObj).join('. ');
+        if (detalles) {
+          mensaje = detalles;
+        }
+      } else if ('message' in payload && payload.message) {
+        mensaje = String(payload.message);
+      }
+    }
+    throw new Error(mensaje);
+  }
+
+  return payload as SolicitudServicioResponse;
 }

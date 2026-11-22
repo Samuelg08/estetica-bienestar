@@ -31,6 +31,8 @@ export interface SolicitudServicioResponse {
   estado: string;
   motivoRechazo: string | null;
   motivoCancelacion: string | null;
+  canceladoPor?: string | null;
+  fechaCancelacion?: string | null;
   zonasAtencionProveedor?: string[];
   notaOrientativaZona?: string | null;
   fechaCreacion: string;
@@ -100,7 +102,14 @@ export interface SolicitudProveedorResponse {
   observaciones: string | null;
   estado: string;
   motivoCierre: string | null;
+  motivoCancelacion?: string | null;
+  canceladoPor?: string | null;
+  fechaCancelacion?: string | null;
   fechaCreacion: string;
   fechaUltimaActualizacion: string;
+}
+
+export interface CancelarSolicitudRequest {
+  motivo: string;
 }
 

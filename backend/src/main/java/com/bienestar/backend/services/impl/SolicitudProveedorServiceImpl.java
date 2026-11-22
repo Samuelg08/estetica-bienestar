@@ -68,6 +68,9 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
                 .observaciones(s.getObservaciones())
                 .estado(s.getEstado())
                 .motivoCierre(s.getMotivoCierre())
+                .motivoCancelacion(s.getMotivoCancelacion())
+                .canceladoPor(s.getCanceladoPor())
+                .fechaCancelacion(s.getFechaCancelacion())
                 .fechaCreacion(s.getFechaCreacion())
                 .fechaUltimaActualizacion(s.getFechaUltimaActualizacion())
                 .build();

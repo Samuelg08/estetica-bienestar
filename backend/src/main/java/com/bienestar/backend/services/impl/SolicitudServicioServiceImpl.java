@@ -39,7 +39,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -129,7 +128,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         validarDisponibilidadProveedor(proveedor.getId(), fechaHoraInicio, fechaHoraFin);
 
         List<String> zonasOrientativas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
-        validarZonaCoberturaProveedor(zonasOrientativas, request.getBarrio());
 
         SolicitudServicio solicitud = SolicitudServicio.builder()
                 .clienteId(usuarioAutenticadoId)
@@ -553,10 +551,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Transactional
     public SolicitudServicioResponseDTO cancelarSolicitud(String solicitudId, String usuarioAutenticadoId, CancelarSolicitudDTO request) {
         SolicitudServicio solicitud = buscarSolicitud(solicitudId);
-        String estadoActual = solicitud.getEstado();
-        if (!"Pendiente".equals(estadoActual) && !"Aceptada".equals(estadoActual) && !esEstadoSugerido(estadoActual)) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden cancelar solicitudes en estado 'Pendiente', 'Aceptada' o 'Sugerida'. Estado actual: " + estadoActual);
-        }
 
         boolean esCliente = solicitud.getClienteId().equals(usuarioAutenticadoId);
         boolean esProveedor = solicitud.getProveedorId().equals(usuarioAutenticadoId);
@@ -564,11 +558,21 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new AccesoDenegadoException("No tiene autorización para cancelar esta solicitud");
         }
 
-        String canceladoPor = esCliente ? "CLIENTE" : "PROVEEDOR";
-        String motivo = (request != null && request.motivoCancelacion() != null && !request.motivoCancelacion().isBlank())
-                ? request.motivoCancelacion().trim()
-                : ("Cancelada por " + canceladoPor.toLowerCase());
+        if (request == null || request.motivoCancelacion() == null || request.motivoCancelacion().trim().isEmpty()) {
+            throw new IllegalArgumentException("El motivo de cancelación es obligatorio");
+        }
 
+        String motivo = request.motivoCancelacion().trim();
+        if (motivo.length() > 255) {
+            throw new IllegalArgumentException("El motivo de cancelación no puede superar los 255 caracteres");
+        }
+
+        String estadoActual = solicitud.getEstado();
+        if (!"Pendiente".equals(estadoActual) && !"Aceptada".equals(estadoActual) && !esEstadoSugerido(estadoActual)) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden cancelar solicitudes en estado 'Pendiente', 'Aceptada' o 'Sugerida'. Estado actual: " + estadoActual);
+        }
+
+        String canceladoPor = esCliente ? "CLIENTE" : "PROVEEDOR";
         LocalDateTime ahora = LocalDateTime.now();
         solicitud.setEstado("Cancelada");
         solicitud.setCanceladoPor(canceladoPor);
@@ -692,43 +696,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
     private boolean esEstadoSugerido(String estado) {
         return ESTADO_SUGERIDA.equals(estado) || ESTADO_CONTRAPROPUESTA_ANTERIOR.equals(estado);
-    }
-
-    private void validarZonaCoberturaProveedor(List<String> zonasAtencion, String barrio) {
-        String barrioNormalizado = normalizarTextoZona(barrio);
-        if (barrioNormalizado.isEmpty() || zonasAtencion == null || zonasAtencion.isEmpty()) {
-            throw new IllegalArgumentException("El barrio o sector indicado no pertenece a las zonas de atención del proveedor");
-        }
-
-        boolean coincide = zonasAtencion.stream()
-                .filter(zona -> zona != null && !zona.isBlank())
-                .anyMatch(zona -> coincideZona(zona, barrioNormalizado));
-
-        if (!coincide) {
-            throw new IllegalArgumentException("El barrio o sector indicado no pertenece a las zonas de atención del proveedor");
-        }
-    }
-
-    private static boolean coincideZona(String zonaConfigurada, String barrioNormalizado) {
-        if (normalizarTextoZona(zonaConfigurada).equals(barrioNormalizado)) {
-            return true;
-        }
-        for (String segmento : zonaConfigurada.split("[,;-]")) {
-            String segmentoNormalizado = normalizarTextoZona(segmento);
-            if (!segmentoNormalizado.isEmpty() && segmentoNormalizado.equals(barrioNormalizado)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String normalizarTextoZona(String valor) {
-        if (valor == null) {
-            return "";
-        }
-        String sinAcentos = Normalizer.normalize(valor.trim(), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "");
-        return sinAcentos.replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private static String obtenerCodigoDiaSemana(int dayOfWeekValue) {

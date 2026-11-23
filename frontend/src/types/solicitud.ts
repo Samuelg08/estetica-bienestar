@@ -109,6 +109,14 @@ export interface SolicitudProveedorResponse {
   fechaUltimaActualizacion: string;
 }
 
+export interface PaginaAgendaProveedor {
+  contenido: SolicitudProveedorResponse[];
+  pagina: number;
+  tamano: number;
+  totalElementos: number;
+  totalPaginas: number;
+}
+
 export interface CancelarSolicitudRequest {
   motivo: string;
 }

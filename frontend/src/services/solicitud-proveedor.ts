@@ -1,4 +1,4 @@
-import type { SolicitudProveedorResponse } from '../types/solicitud';
+import type { PaginaAgendaProveedor, SolicitudProveedorResponse } from '../types/solicitud';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
 const SOLICITUDES_PROVEEDOR_URL = `${API_BASE}/proveedor/solicitudes`;
@@ -33,6 +33,21 @@ export async function obtenerSolicitudRecibida(id: string, token: string): Promi
     headers: { Authorization: `Bearer ${token}` }
   });
   return leerRespuesta<SolicitudProveedorResponse>(response, 'Error al consultar la solicitud');
+}
+
+export async function obtenerAgendaProveedor(
+  token: string,
+  pagina: number,
+  desde: string,
+  hasta: string
+): Promise<PaginaAgendaProveedor> {
+  const parametros = new URLSearchParams({ pagina: String(pagina), tamano: '20' });
+  if (desde) parametros.set('desde', desde);
+  if (hasta) parametros.set('hasta', hasta);
+  const response = await fetch(`${SOLICITUDES_PROVEEDOR_URL}/agenda?${parametros.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  return leerRespuesta<PaginaAgendaProveedor>(response, 'Error al consultar la agenda');
 }
 
 async function enviarRespuesta(

@@ -8,6 +8,7 @@ import com.bienestar.backend.dto.DisponibilidadDTO;
 import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
+import com.bienestar.backend.dto.RechazarContrapropuestaDTO;
 import com.bienestar.backend.dto.RechazarSolicitudDTO;
 import com.bienestar.backend.dto.SlotHorarioDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
@@ -27,6 +28,8 @@ public interface ISolicitudServicioService {
     SolicitudServicioResponseDTO aceptarSolicitud(String solicitudId, String usuarioAutenticadoId, AceptarSolicitudDTO request);
     SolicitudServicioResponseDTO rechazarSolicitud(String solicitudId, String usuarioAutenticadoId, RechazarSolicitudDTO request);
     SolicitudServicioResponseDTO proponerContrapropuesta(String solicitudId, String usuarioAutenticadoId, ContrapropuestaSolicitudDTO request);
+    SolicitudServicioResponseDTO aceptarContrapropuesta(String solicitudId, String clienteAutenticadoId);
+    SolicitudServicioResponseDTO rechazarContrapropuesta(String solicitudId, String clienteAutenticadoId, RechazarContrapropuestaDTO request);
     SolicitudServicioResponseDTO cancelarSolicitud(String solicitudId, String usuarioAutenticadoId, CancelarSolicitudDTO request);
     SolicitudServicioResponseDTO completarSolicitud(String solicitudId, String usuarioAutenticadoId, CompletarSolicitudDTO request);
 }

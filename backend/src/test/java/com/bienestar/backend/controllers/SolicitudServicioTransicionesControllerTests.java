@@ -245,4 +245,56 @@ class SolicitudServicioTransicionesControllerTests {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("El motivo de cancelación no puede superar los 255 caracteres"));
     }
+
+    @Test
+    void aceptarContrapropuestaRetorna200() throws Exception {
+        SolicitudServicioResponseDTO responseMock = SolicitudServicioResponseDTO.builder()
+                .id("sol-1")
+                .estado("Aceptada")
+                .build();
+
+        when(solicitudServicioService.aceptarContrapropuesta("sol-1", "user-auth-1"))
+                .thenReturn(responseMock);
+
+        mockMvc.perform(patch("/api/solicitudes/sol-1/contrapropuesta/aceptar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("sol-1"))
+                .andExpect(jsonPath("$.estado").value("Aceptada"));
+    }
+
+    @Test
+    void rechazarContrapropuestaSinBodyRetorna200Cancelada() throws Exception {
+        SolicitudServicioResponseDTO responseMock = SolicitudServicioResponseDTO.builder()
+                .id("sol-1")
+                .estado("Cancelada")
+                .build();
+
+        when(solicitudServicioService.rechazarContrapropuesta(eq("sol-1"), eq("user-auth-1"), any()))
+                .thenReturn(responseMock);
+
+        mockMvc.perform(patch("/api/solicitudes/sol-1/contrapropuesta/rechazar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("Cancelada"));
+    }
+
+    @Test
+    void rechazarContrapropuestaConMotivoMuyLargoRetorna400() throws Exception {
+        String motivoLargo = "A".repeat(256);
+        mockMvc.perform(patch("/api/solicitudes/sol-1/contrapropuesta/rechazar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\":\"" + motivoLargo + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void aceptarContrapropuestaYaResueltaRetorna409() throws Exception {
+        when(solicitudServicioService.aceptarContrapropuesta("sol-1", "user-auth-1"))
+                .thenThrow(new EstadoSolicitudInvalidoException("La solicitud ya no se encuentra en estado Sugerida"));
+
+        mockMvc.perform(patch("/api/solicitudes/sol-1/contrapropuesta/aceptar"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("La solicitud ya no se encuentra en estado Sugerida"));
+    }
 }

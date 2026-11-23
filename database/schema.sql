@@ -81,8 +81,16 @@ CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
     motivo_cierre VARCHAR(255) NULL,
     motivo_rechazo VARCHAR(255) NULL,
     motivo_cancelacion VARCHAR(255) NULL,
+    fecha_respuesta DATETIME NULL,
+    fecha_contrapropuesta_inicio DATETIME NULL,
+    fecha_contrapropuesta_fin DATETIME NULL,
+    nota_contrapropuesta VARCHAR(255) NULL,
+    cancelado_por VARCHAR(20) NULL,
+    fecha_cancelacion DATETIME NULL,
+    fecha_completada DATETIME NULL,
     fecha_creacion DATETIME NOT NULL,
     fecha_ultima_actualizacion DATETIME NOT NULL,
+    version BIGINT NOT NULL DEFAULT 0,
     CONSTRAINT pk_solicitudes_servicio PRIMARY KEY (id),
     CONSTRAINT fk_solicitudes_cliente FOREIGN KEY (cliente_id)
         REFERENCES USUARIOS (id)

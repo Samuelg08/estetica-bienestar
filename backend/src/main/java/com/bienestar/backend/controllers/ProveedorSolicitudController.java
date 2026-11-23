@@ -34,4 +34,5 @@ public class ProveedorSolicitudController {
     ) {
         return ResponseEntity.ok(solicitudProveedorService.consultarSolicitudRecibida(id, jwt.getSubject()));
     }
+
 }

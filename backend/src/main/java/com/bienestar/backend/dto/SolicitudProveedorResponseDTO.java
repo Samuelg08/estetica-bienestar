@@ -22,6 +22,9 @@ public class SolicitudProveedorResponseDTO {
     private Integer servicioDuracionMinutos;
     private LocalDateTime fechaHoraInicio;
     private LocalDateTime fechaHoraFin;
+    private LocalDateTime fechaContrapropuestaInicio;
+    private LocalDateTime fechaContrapropuestaFin;
+    private String notaContrapropuesta;
     private String direccionAtencion;
     private String barrio;
     private String informacionComplementaria;

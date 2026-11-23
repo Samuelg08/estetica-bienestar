@@ -8,6 +8,7 @@ import com.bienestar.backend.dto.RechazarSolicitudDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
 import com.bienestar.backend.entities.Disponibilidad;
 import com.bienestar.backend.entities.SolicitudServicio;
+import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.exceptions.AccesoDenegadoException;
 import com.bienestar.backend.exceptions.EstadoSolicitudInvalidoException;
 import com.bienestar.backend.exceptions.HorarioNoDisponibleException;
@@ -32,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -55,6 +57,26 @@ class SolicitudServicioTransicionesTests {
         usuarioRepository = mock(UsuarioRepository.class);
         perfilProveedorRepository = mock(PerfilProveedorRepository.class);
 
+        when(solicitudServicioRepository.findByIdForUpdate(anyString()))
+                .thenAnswer(invocation -> solicitudServicioRepository.findById(invocation.getArgument(0)));
+        when(usuarioRepository.findByIdForUpdate(anyString()))
+                .thenReturn(Optional.of(Usuario.builder().build()));
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                anyString(), any(), anyString(), any(LocalDateTime.class), any(LocalDateTime.class)))
+                .thenReturn(List.of());
+        when(solicitudServicioRepository.existsByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                anyString(), any(), anyString(), any(LocalDateTime.class), any(LocalDateTime.class)))
+                .thenReturn(false);
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                anyString(), eq("N"), any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(false);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(anyString(), eq("D"), anyString()))
+                .thenAnswer(invocation -> List.of(Disponibilidad.builder()
+                        .horaInicio(LocalTime.MIDNIGHT)
+                        .horaFin(LocalTime.of(23, 59))
+                        .tipo("D")
+                        .build()));
+
         service = new SolicitudServicioServiceImpl(
                 solicitudServicioRepository,
                 disponibilidadRepository,
@@ -70,8 +92,8 @@ class SolicitudServicioTransicionesTests {
         SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Pendiente");
 
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
-        when(solicitudServicioRepository.existsByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
-                eq("prov-1"), eq(List.of("Aceptada")), eq("sol-1"), any(), any())).thenReturn(false);
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq("prov-1"), eq(List.of("Aceptada")), eq("sol-1"), any(), any())).thenReturn(List.of());
         when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
 
         SolicitudServicioResponseDTO respuesta = service.aceptarSolicitud("sol-1", "prov-1", new AceptarSolicitudDTO("Cita confirmada"));
@@ -92,8 +114,8 @@ class SolicitudServicioTransicionesTests {
         solicitud.setFechaContrapropuestaFin(nuevaFin);
 
         when(solicitudServicioRepository.findById("sol-cp")).thenReturn(Optional.of(solicitud));
-        when(solicitudServicioRepository.existsByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
-                eq("prov-1"), eq(List.of("Aceptada")), eq("sol-cp"), eq(nuevaFin), eq(nuevaInicio))).thenReturn(false);
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq("prov-1"), eq(List.of("Aceptada")), eq("sol-cp"), any(), any())).thenReturn(List.of());
         when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
 
         SolicitudServicioResponseDTO respuesta = service.aceptarSolicitud("sol-cp", "cli-1", null);
@@ -126,8 +148,9 @@ class SolicitudServicioTransicionesTests {
         SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Pendiente");
 
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
-        when(solicitudServicioRepository.existsByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
-                eq("prov-1"), eq(List.of("Aceptada")), eq("sol-1"), any(), any())).thenReturn(true);
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq("prov-1"), eq(List.of("Aceptada")), eq("sol-1"), any(), any()))
+                .thenReturn(List.of(crearSolicitud("reserva-1", "cli-2", "prov-1", "Aceptada")));
 
         assertThrows(HorarioNoDisponibleException.class, () -> service.aceptarSolicitud("sol-1", "prov-1", null));
     }
@@ -196,7 +219,7 @@ class SolicitudServicioTransicionesTests {
         SolicitudServicioResponseDTO respuesta = service.proponerContrapropuesta("sol-1", "prov-1", request);
 
         assertNotNull(respuesta);
-        assertEquals("Contrapropuesta", respuesta.getEstado());
+        assertEquals("Sugerida", respuesta.getEstado());
         assertEquals(nuevaHora, respuesta.getFechaContrapropuestaInicio());
         assertEquals("Propongo este nuevo horario", respuesta.getNotaContrapropuesta());
         assertNotNull(respuesta.getFechaRespuesta());

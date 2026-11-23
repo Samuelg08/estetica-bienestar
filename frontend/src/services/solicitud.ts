@@ -171,6 +171,37 @@ export async function obtenerDetalleSolicitud(
   return payload as SolicitudServicioResponse;
 }
 
+async function responderSolicitud(
+  id: string,
+  token: string,
+  accion: 'aceptar' | 'rechazar',
+  motivoRechazo?: string
+): Promise<void> {
+  const response = await fetch(`${SOLICITUDES_URL}/${encodeURIComponent(id)}/${accion}`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(motivoRechazo ? { 'Content-Type': 'application/json' } : {})
+    },
+    ...(motivoRechazo ? { body: JSON.stringify({ motivoRechazo }) } : {})
+  });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const mensaje = typeof payload === 'object' && payload !== null && 'message' in payload && payload.message
+      ? String(payload.message)
+      : `No se pudo responder la contrapropuesta (${response.status})`;
+    throw new Error(mensaje);
+  }
+}
+
+export function aceptarContrapropuesta(id: string, token: string): Promise<void> {
+  return responderSolicitud(id, token, 'aceptar');
+}
+
+export function rechazarContrapropuesta(id: string, token: string, motivoRechazo: string): Promise<void> {
+  return responderSolicitud(id, token, 'rechazar', motivoRechazo);
+}
+
 export async function cancelarSolicitud(
   id: string,
   request: CancelarSolicitudRequest,

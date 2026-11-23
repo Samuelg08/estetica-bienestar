@@ -112,17 +112,27 @@
     }
 
     async function responderContrapropuesta(accion: 'aceptar' | 'rechazar'): Promise<void> {
-        if (!detalle) return;
+        if (!detalle || guardandoRespuesta) return;
         const solicitudId = detalle.id;
+        const motivoNormalizado = motivoRechazoContrapropuesta.trim();
+        if (accion === 'rechazar' && motivoNormalizado.length > 255) {
+            errorRespuesta = 'El motivo no puede superar los 255 caracteres.';
+            return;
+        }
         guardandoRespuesta = true;
         errorRespuesta = null;
+        mensajeExito = null;
         try {
-            if (accion === 'aceptar') {
-                await aceptarContrapropuesta(solicitudId, accessToken);
+            const actualizada = accion === 'aceptar'
+                ? await aceptarContrapropuesta(solicitudId, accessToken)
+                : await rechazarContrapropuesta(solicitudId, accessToken, motivoNormalizado || undefined);
+            detalle = { ...detalle, ...actualizada };
+            if (accion === 'rechazar') {
+                motivoRechazoContrapropuesta = '';
+                mensajeExito = 'Contrapropuesta rechazada. La solicitud fue cancelada.';
             } else {
-                await rechazarContrapropuesta(solicitudId, accessToken, motivoRechazoContrapropuesta);
+                mensajeExito = 'Contrapropuesta aceptada. Tu reserva quedó confirmada.';
             }
-            detalle = await obtenerDetalleSolicitud(solicitudId, accessToken);
             await cargarSolicitudes();
         } catch (err) {
             errorRespuesta = err instanceof Error ? err.message : 'No fue posible responder la propuesta.';
@@ -423,7 +433,9 @@
                         <dd class="text-[#F7F5FC]">{formatearFecha(detalle.fechaHoraFin)}</dd>
                         {#if detalle.fechaContrapropuestaInicio}
                             <dt class="text-[#A5A1B3]">Horario propuesto</dt>
-                            <dd class="text-[#35D6D0]">{formatearFecha(detalle.fechaContrapropuestaInicio)}</dd>
+                            <dd class="text-[#35D6D0]">
+                                {formatearFecha(detalle.fechaContrapropuestaInicio)}{#if detalle.fechaContrapropuestaFin} · Fin: {formatearFecha(detalle.fechaContrapropuestaFin)}{/if}
+                            </dd>
                         {/if}
                         {#if detalle.notaContrapropuesta}
                             <dt class="text-[#A5A1B3]">Nota del proveedor</dt>
@@ -449,25 +461,26 @@
                                 type="button"
                                 onclick={() => responderContrapropuesta('aceptar')}
                                 disabled={guardandoRespuesta}
-                                class="motion-btn rounded-xl bg-[#8060FF] px-4 py-2.5 text-sm font-bold text-white hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
+                                class="motion-btn rounded-xl bg-[#8060FF] px-4 py-2.5 text-sm font-bold text-white hover:brightness-110 cursor-pointer disabled:cursor-wait disabled:opacity-60"
                             >
                                 Aceptar horario propuesto
                             </button>
                             <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
-                                Motivo para rechazar
+                                Motivo (opcional)
                                 <textarea
                                     bind:value={motivoRechazoContrapropuesta}
+                                    disabled={guardandoRespuesta}
                                     maxlength="255"
                                     rows="2"
-                                    class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
-                                    placeholder="Explica brevemente el motivo"
+                                    class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC] focus:border-[#8060FF] outline-none disabled:opacity-50"
+                                    placeholder="Opcional: explica por qué rechazas el horario propuesto"
                                 ></textarea>
                             </label>
                             <button
                                 type="button"
                                 onclick={() => responderContrapropuesta('rechazar')}
-                                disabled={guardandoRespuesta || !motivoRechazoContrapropuesta.trim()}
-                                class="motion-btn rounded-xl border border-[#FF5597]/60 px-4 py-2.5 text-sm font-bold text-[#FF5597] hover:bg-[#FF5597]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                                disabled={guardandoRespuesta}
+                                class="motion-btn rounded-xl border border-[#FF5597]/60 px-4 py-2.5 text-sm font-bold text-[#FF5597] hover:bg-[#FF5597]/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Rechazar horario propuesto
                             </button>

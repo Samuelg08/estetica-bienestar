@@ -3,6 +3,7 @@
   import { fade, fly } from 'svelte/transition';
   import {
     aceptarSolicitud,
+    completarSolicitud,
     obtenerSolicitudesRecibidas,
     obtenerSolicitudRecibida,
     proponerHorario,
@@ -30,7 +31,12 @@
   let cancelando = $state(false);
   let errorAccionCancelar = $state<string | null>(null);
 
+  let dialogoCompletarAbierto = $state(false);
+  let completando = $state(false);
+  let errorAccionCompletar = $state<string | null>(null);
+
   const admiteCancelacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
+  const admiteFinalizacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
 
   const formatoFechaHora = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
   const formatoPrecio = new Intl.NumberFormat('es-CO', {
@@ -132,6 +138,63 @@
   function manejarTeclaModal(event: KeyboardEvent): void {
     if (event.key === 'Escape' && dialogoCancelarAbierto && !cancelando) {
       cerrarModalCancelar();
+    }
+    if (event.key === 'Escape' && dialogoCompletarAbierto && !completando) {
+      cerrarModalCompletar();
+    }
+  }
+
+  function abrirModalCompletar(): void {
+    errorAccionCompletar = null;
+    dialogoCompletarAbierto = true;
+  }
+
+  function cerrarModalCompletar(): void {
+    if (completando) {
+      return;
+    }
+    dialogoCompletarAbierto = false;
+    errorAccionCompletar = null;
+  }
+
+  async function ejecutarFinalizacion(): Promise<void> {
+    if (!detalle || completando) {
+      return;
+    }
+
+    errorAccionCompletar = null;
+    mensajeExito = null;
+    completando = true;
+
+    try {
+      const resp = await completarSolicitud(detalle.id, accessToken);
+
+      solicitudes = solicitudes.map((item) =>
+        item.id === resp.id
+          ? {
+              ...item,
+              estado: resp.estado,
+              fechaCompletada: resp.fechaCompletada,
+              fechaUltimaActualizacion: resp.fechaUltimaActualizacion
+            }
+          : item
+      );
+
+      if (detalle && detalle.id === resp.id) {
+        detalle = {
+          ...detalle,
+          estado: resp.estado,
+          fechaCompletada: resp.fechaCompletada,
+          fechaUltimaActualizacion: resp.fechaUltimaActualizacion
+        };
+      }
+
+      mensajeExito = 'La reserva fue marcada como completada exitosamente.';
+      dialogoCompletarAbierto = false;
+    } catch (err) {
+      errorAccionCompletar = err instanceof Error ? err.message : 'No fue posible marcar la reserva como completada.';
+    } finally {
+      completando = false;
     }
   }
 
@@ -353,6 +416,12 @@
                     <dd class="text-[#FF5597]">{detalle.motivoCierre}</dd>
                   </div>
                 {/if}
+                {#if detalle.estado === 'Completada' && detalle.fechaCompletada}
+                  <div>
+                    <dt class="text-xs text-[#A5A1B3]">Fecha de finalización</dt>
+                    <dd class="text-[#35D6D0]">{fechaHora(detalle.fechaCompletada)}</dd>
+                  </div>
+                {/if}
                 <div>
                   <dt class="text-xs text-[#A5A1B3]">Fecha de creación</dt>
                   <dd class="text-[#F7F5FC]">{fechaHora(detalle.fechaCreacion)}</dd>
@@ -409,15 +478,26 @@
                   </button>
                 </div>
               {/if}
-              {#if admiteCancelacion}
-                <div class="mt-4 pt-3 border-t border-[#34313F]">
-                  <button
-                    type="button"
-                    onclick={abrirModalCancelar}
-                    class="motion-btn w-full py-2 px-3 rounded-xl border border-[#FF5597] text-[#FF5597] hover:bg-[#FF5597]/10 text-xs font-bold uppercase tracking-wider cursor-pointer"
-                  >
-                    Cancelar reserva
-                  </button>
+              {#if admiteFinalizacion || admiteCancelacion}
+                <div class="mt-4 pt-3 border-t border-[#34313F] grid gap-3 sm:grid-cols-2">
+                  {#if admiteFinalizacion}
+                    <button
+                      type="button"
+                      onclick={abrirModalCompletar}
+                      class="motion-btn w-full py-2 px-3 rounded-xl border border-[#35D6D0] text-[#35D6D0] hover:bg-[#35D6D0]/10 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      Marcar como completada
+                    </button>
+                  {/if}
+                  {#if admiteCancelacion}
+                    <button
+                      type="button"
+                      onclick={abrirModalCancelar}
+                      class="motion-btn w-full py-2 px-3 rounded-xl border border-[#FF5597] text-[#FF5597] hover:bg-[#FF5597]/10 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                    >
+                      Cancelar reserva
+                    </button>
+                  {/if}
                 </div>
               {/if}
             </div>
@@ -517,6 +597,78 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  {/if}
+
+  {#if dialogoCompletarAbierto && detalle}
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      transition:fade={transicionSuave()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-dialogo-completar-proveedor"
+        class="w-full max-w-md p-6 rounded-2xl border border-[#34313F] bg-[#1C1B26] shadow-xl text-left"
+        in:fly={transicionEntradaVista()}
+      >
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h3 id="titulo-dialogo-completar-proveedor" class="text-base font-bold text-[#F7F5FC]">
+              Confirmar finalización del servicio
+            </h3>
+            <p class="text-xs text-[#A5A1B3] mt-1">
+              {detalle.servicioNombre} · {fechaHora(detalle.fechaHoraInicio)} – {fechaHora(detalle.fechaHoraFin)}
+            </p>
+            <p class="text-xs text-[#A5A1B3] mt-0.5">
+              {detalle.direccionAtencion} · {detalle.barrio}
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick={cerrarModalCompletar}
+            disabled={completando}
+            aria-label="Cerrar diálogo"
+            class="motion-btn text-[#A5A1B3] hover:text-[#F7F5FC] text-sm p-1 cursor-pointer disabled:opacity-40"
+          >
+            ✕
+          </button>
+        </div>
+
+        {#if errorAccionCompletar}
+          <div role="alert" class="p-3 mb-4 rounded-xl border border-[#FF5597] text-xs text-[#FF5597] bg-[#20202B]">
+            {errorAccionCompletar}
+          </div>
+        {/if}
+
+        <p class="text-sm text-[#A5A1B3] mb-5 leading-relaxed">
+          ¿Confirmas que el servicio ya fue prestado? Esta acción cambiará el estado de la reserva a
+          <strong class="text-[#35D6D0]">Completada</strong> y no se puede deshacer.
+        </p>
+
+        <div class="flex items-center justify-end gap-3 pt-2 border-t border-[#34313F]">
+          <button
+            type="button"
+            onclick={cerrarModalCompletar}
+            disabled={completando}
+            class="motion-btn px-4 py-2 rounded-xl border border-[#34313F] bg-[#20202B] text-xs font-bold text-[#A5A1B3] hover:text-[#F7F5FC] cursor-pointer disabled:opacity-40"
+          >
+            Volver
+          </button>
+          <button
+            type="button"
+            onclick={ejecutarFinalizacion}
+            disabled={completando}
+            class="motion-btn px-4 py-2 rounded-xl bg-[#35D6D0] text-[#101017] text-xs font-bold uppercase tracking-wider hover:brightness-110 cursor-pointer disabled:opacity-50 flex items-center gap-2"
+          >
+            {#if completando}
+              <span>Guardando...</span>
+            {:else}
+              <span>Confirmar finalización</span>
+            {/if}
+          </button>
+        </div>
       </div>
     </div>
   {/if}

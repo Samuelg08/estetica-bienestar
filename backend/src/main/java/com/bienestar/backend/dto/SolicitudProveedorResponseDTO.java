@@ -34,6 +34,7 @@ public class SolicitudProveedorResponseDTO {
     private String motivoCancelacion;
     private String canceladoPor;
     private LocalDateTime fechaCancelacion;
+    private LocalDateTime fechaCompletada;
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaUltimaActualizacion;
 }

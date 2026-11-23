@@ -1,4 +1,4 @@
-import type { PaginaAgendaProveedor, SolicitudProveedorResponse } from '../types/solicitud';
+import type { PaginaAgendaProveedor, SolicitudProveedorResponse, SolicitudServicioResponse } from '../types/solicitud';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
 const SOLICITUDES_PROVEEDOR_URL = `${API_BASE}/proveedor/solicitudes`;
@@ -7,10 +7,18 @@ async function leerRespuesta<T>(response: Response, mensajePorDefecto: string): 
   const payload: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const mensaje =
-      typeof payload === 'object' && payload !== null && 'message' in payload && payload.message
-        ? String(payload.message)
-        : `${mensajePorDefecto} (${response.status})`;
+    let mensaje = `${mensajePorDefecto} (${response.status})`;
+    if (typeof payload === 'object' && payload !== null) {
+      if ('errors' in payload && payload.errors && typeof payload.errors === 'object') {
+        const errorsObj = payload.errors as Record<string, string>;
+        const detalles = Object.values(errorsObj).join('. ');
+        if (detalles) {
+          mensaje = detalles;
+        }
+      } else if ('message' in payload && payload.message) {
+        mensaje = String(payload.message);
+      }
+    }
     throw new Error(mensaje);
   }
 
@@ -82,4 +90,17 @@ export function proponerHorario(
   nuevaFechaHora: string
 ): Promise<void> {
   return enviarRespuesta(id, token, 'proponer', { nuevaFechaHora });
+}
+
+export async function completarSolicitud(
+  id: string,
+  token: string
+): Promise<SolicitudServicioResponse> {
+  const response = await fetch(`${API_BASE}/solicitudes/${encodeURIComponent(id)}/completar`, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+  return leerRespuesta<SolicitudServicioResponse>(response, 'No se pudo marcar la reserva como completada');
 }

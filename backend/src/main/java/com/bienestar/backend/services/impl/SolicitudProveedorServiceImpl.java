@@ -103,6 +103,7 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
                 .motivoCancelacion(s.getMotivoCancelacion())
                 .canceladoPor(s.getCanceladoPor())
                 .fechaCancelacion(s.getFechaCancelacion())
+                .fechaCompletada(s.getFechaCompletada())
                 .fechaCreacion(s.getFechaCreacion())
                 .fechaUltimaActualizacion(s.getFechaUltimaActualizacion())
                 .build();

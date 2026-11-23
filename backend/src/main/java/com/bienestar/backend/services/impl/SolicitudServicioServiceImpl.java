@@ -670,15 +670,13 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Override
     @Transactional
     public SolicitudServicioResponseDTO completarSolicitud(String solicitudId, String usuarioAutenticadoId, CompletarSolicitudDTO request) {
-        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
-        if (!"Aceptada".equals(solicitud.getEstado())) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden marcar como completadas solicitudes en estado 'Aceptada'. Estado actual: " + solicitud.getEstado());
+        SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
+            throw new AccesoDenegadoException("Solo el proveedor asignado puede marcar esta reserva como completada");
         }
-
-        boolean esProveedor = solicitud.getProveedorId().equals(usuarioAutenticadoId);
-        boolean esCliente = solicitud.getClienteId().equals(usuarioAutenticadoId);
-        if (!esProveedor && !esCliente) {
-            throw new AccesoDenegadoException("No tiene autorización para completar esta solicitud");
+        if (!"Aceptada".equals(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden marcar como completadas reservas en estado 'Aceptada'. Estado actual: " + solicitud.getEstado());
         }
 
         LocalDateTime ahora = LocalDateTime.now();

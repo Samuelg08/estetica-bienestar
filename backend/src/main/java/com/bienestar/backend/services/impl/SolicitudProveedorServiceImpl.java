@@ -1,6 +1,7 @@
 package com.bienestar.backend.services.impl;
 
 import com.bienestar.backend.dto.SolicitudProveedorResponseDTO;
+import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.SolicitudServicio;
 import com.bienestar.backend.entities.Usuario;
@@ -11,9 +12,13 @@ import com.bienestar.backend.services.ISolicitudProveedorService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +46,33 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
             throw new AccesoDenegadoException("No tienes permiso para consultar esta solicitud");
         }
         return mapearADTO(solicitud);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaginaResponseDTO<SolicitudProveedorResponseDTO> consultarAgenda(String proveedorId, LocalDate desde, LocalDate hasta, int pagina, int tamano) {
+        validarProveedor(proveedorId);
+        if (pagina < 0 || tamano < 1 || tamano > 100 || (desde != null && hasta != null && desde.isAfter(hasta))) {
+            throw new IllegalArgumentException("El rango o la paginación de la agenda no son válidos");
+        }
+        LocalDateTime inicio = desde == null ? null : desde.atStartOfDay();
+        LocalDateTime finExclusivo = hasta == null ? null : hasta.plusDays(1).atStartOfDay();
+        Page<SolicitudServicio> reservas = solicitudServicioRepository.buscarAgendaProveedor(
+                proveedorId,
+                inicio,
+                finExclusivo,
+                PageRequest.of(pagina, tamano)
+        );
+        List<SolicitudProveedorResponseDTO> contenido = reservas.getContent().stream()
+                .map(this::mapearAgenda)
+                .toList();
+        return PaginaResponseDTO.<SolicitudProveedorResponseDTO>builder()
+                .contenido(contenido)
+                .pagina(reservas.getNumber())
+                .tamano(reservas.getSize())
+                .totalElementos(reservas.getTotalElements())
+                .totalPaginas(reservas.getTotalPages())
+                .build();
     }
 
     private void validarProveedor(String proveedorId) {
@@ -73,6 +105,19 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
                 .fechaCancelacion(s.getFechaCancelacion())
                 .fechaCreacion(s.getFechaCreacion())
                 .fechaUltimaActualizacion(s.getFechaUltimaActualizacion())
+                .build();
+    }
+
+    private SolicitudProveedorResponseDTO mapearAgenda(SolicitudServicio s) {
+        return SolicitudProveedorResponseDTO.builder()
+                .id(s.getId())
+                .servicioNombre(s.getServicioNombre())
+                .servicioDuracionMinutos(s.getServicioDuracionMinutos())
+                .fechaHoraInicio(s.getFechaHoraInicio())
+                .fechaHoraFin(s.getFechaHoraInicio().plusMinutes(s.getServicioDuracionMinutos()))
+                .direccionAtencion(s.getDireccionAtencion())
+                .barrio(s.getBarrio())
+                .estado(s.getEstado())
                 .build();
     }
 }

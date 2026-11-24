@@ -9,6 +9,7 @@
   import ServiceForm from './views/ServiceForm.svelte';
   import AvailabilityManager from './views/AvailabilityManager.svelte';
   import SolicitudesRecibidasView from './views/SolicitudesRecibidasView.svelte';
+  import AgendaProveedorView from './views/AgendaProveedorView.svelte';
   import ClientProfileView from './views/ClientProfileView.svelte';
   import ExploracionCatalogo from './views/ExploracionCatalogo.svelte';
   import ProviderPublicProfileView from './views/ProviderPublicProfileView.svelte';
@@ -26,7 +27,7 @@
   let cargandoSesion = $state(true);
   let cerrandoSesion = $state(false);
   let mensajeError = $state<string | null>(null);
-  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo' | 'disponibilidad' | 'solicitudes'>('login');
+  let vista = $state<'login' | 'registro' | 'perfil' | 'catalogo' | 'disponibilidad' | 'solicitudes' | 'agenda'>('login');
   let vistaCliente = $state<'perfil' | 'catalogo' | 'proveedor' | 'solicitar' | 'solicitudes' | 'detalle'>('perfil');
   let origenDetalle = $state<'catalogo' | 'proveedor' | 'directo'>('directo');
   let proveedorSeleccionadoId = $state<string | null>(null);
@@ -425,6 +426,7 @@
             >
               Solicitudes
             </button>
+            <button type="button" onclick={() => { vista = 'agenda'; actualizarUrlHash('#/'); }} class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${vista === 'agenda' ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]' : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'}`}>Agenda</button>
           {:else}
             <button
               type="button"
@@ -605,6 +607,8 @@
                 <AvailabilityManager accessToken={sesion.accessToken} />
               {:else if vista === 'solicitudes'}
                 <SolicitudesRecibidasView accessToken={sesion.accessToken} />
+              {:else if vista === 'agenda'}
+                <AgendaProveedorView accessToken={sesion.accessToken} />
               {:else}
                 <ServiceForm accessToken={sesion.accessToken} />
               {/if}

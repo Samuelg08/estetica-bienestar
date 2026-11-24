@@ -8,6 +8,7 @@ import com.bienestar.backend.dto.DisponibilidadDTO;
 import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
+import com.bienestar.backend.dto.RechazarContrapropuestaDTO;
 import com.bienestar.backend.dto.RechazarSolicitudDTO;
 import com.bienestar.backend.dto.SlotHorarioDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
@@ -127,6 +128,25 @@ public class SolicitudServicioController {
             @AuthenticationPrincipal Jwt jwt
     ) {
         SolicitudServicioResponseDTO respuesta = solicitudServicioService.proponerContrapropuesta(id, jwt.getSubject(), request);
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @PatchMapping("/{id}/contrapropuesta/aceptar")
+    public ResponseEntity<SolicitudServicioResponseDTO> aceptarContrapropuesta(
+            @PathVariable String id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        SolicitudServicioResponseDTO respuesta = solicitudServicioService.aceptarContrapropuesta(id, jwt.getSubject());
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @PatchMapping("/{id}/contrapropuesta/rechazar")
+    public ResponseEntity<SolicitudServicioResponseDTO> rechazarContrapropuesta(
+            @PathVariable String id,
+            @RequestBody(required = false) @Valid RechazarContrapropuestaDTO request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        SolicitudServicioResponseDTO respuesta = solicitudServicioService.rechazarContrapropuesta(id, jwt.getSubject(), request);
         return ResponseEntity.ok(respuesta);
     }
 

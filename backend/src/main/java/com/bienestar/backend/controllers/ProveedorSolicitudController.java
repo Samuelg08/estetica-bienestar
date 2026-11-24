@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import com.bienestar.backend.dto.PaginaResponseDTO;
+import java.time.LocalDate;
 
 import java.util.List;
 
@@ -19,6 +22,17 @@ import java.util.List;
 public class ProveedorSolicitudController {
 
     private final ISolicitudProveedorService solicitudProveedorService;
+
+    @GetMapping("/agenda")
+    public ResponseEntity<PaginaResponseDTO<SolicitudProveedorResponseDTO>> consultarAgenda(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) LocalDate desde,
+            @RequestParam(required = false) LocalDate hasta,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "20") int tamano
+    ) {
+        return ResponseEntity.ok(solicitudProveedorService.consultarAgenda(jwt.getSubject(), desde, hasta, pagina, tamano));
+    }
 
     @GetMapping
     public ResponseEntity<List<SolicitudProveedorResponseDTO>> listarSolicitudesRecibidas(

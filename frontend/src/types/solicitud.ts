@@ -33,6 +33,7 @@ export interface SolicitudServicioResponse {
   motivoCancelacion: string | null;
   canceladoPor?: string | null;
   fechaCancelacion?: string | null;
+  fechaCompletada?: string | null;
   zonasAtencionProveedor?: string[];
   notaOrientativaZona?: string | null;
   fechaCreacion: string;
@@ -105,8 +106,17 @@ export interface SolicitudProveedorResponse {
   motivoCancelacion?: string | null;
   canceladoPor?: string | null;
   fechaCancelacion?: string | null;
+  fechaCompletada?: string | null;
   fechaCreacion: string;
   fechaUltimaActualizacion: string;
+}
+
+export interface PaginaAgendaProveedor {
+  contenido: SolicitudProveedorResponse[];
+  pagina: number;
+  tamano: number;
+  totalElementos: number;
+  totalPaginas: number;
 }
 
 export interface CancelarSolicitudRequest {

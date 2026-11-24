@@ -115,8 +115,17 @@ export async function obtenerSlotsDisponibles(
 
 
 function extraerMensaje(payload: unknown, porDefecto: string): string {
-  if (typeof payload === 'object' && payload !== null && 'message' in payload && payload.message) {
-    return String(payload.message);
+  if (typeof payload === 'object' && payload !== null) {
+    if ('errors' in payload && payload.errors && typeof payload.errors === 'object') {
+      const errorsObj = payload.errors as Record<string, string>;
+      const detalles = Object.values(errorsObj).join('. ');
+      if (detalles) {
+        return detalles;
+      }
+    }
+    if ('message' in payload && payload.message) {
+      return String(payload.message);
+    }
   }
   return porDefecto;
 }
@@ -171,35 +180,39 @@ export async function obtenerDetalleSolicitud(
   return payload as SolicitudServicioResponse;
 }
 
-async function responderSolicitud(
+async function responderContrapropuesta(
   id: string,
   token: string,
   accion: 'aceptar' | 'rechazar',
-  motivoRechazo?: string
-): Promise<void> {
-  const response = await fetch(`${SOLICITUDES_URL}/${encodeURIComponent(id)}/${accion}`, {
+  motivo?: string
+): Promise<SolicitudServicioResponse> {
+  const motivoNormalizado = motivo?.trim();
+  const tieneMotivo = Boolean(motivoNormalizado && motivoNormalizado.length > 0);
+  const response = await fetch(`${SOLICITUDES_URL}/${encodeURIComponent(id)}/contrapropuesta/${accion}`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${token}`,
-      ...(motivoRechazo ? { 'Content-Type': 'application/json' } : {})
+      ...(tieneMotivo ? { 'Content-Type': 'application/json' } : {})
     },
-    ...(motivoRechazo ? { body: JSON.stringify({ motivoRechazo }) } : {})
+    ...(tieneMotivo ? { body: JSON.stringify({ motivo: motivoNormalizado }) } : {})
   });
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const mensaje = typeof payload === 'object' && payload !== null && 'message' in payload && payload.message
-      ? String(payload.message)
-      : `No se pudo responder la contrapropuesta (${response.status})`;
-    throw new Error(mensaje);
+    throw new Error(extraerMensaje(payload, `No se pudo responder la contrapropuesta (${response.status})`));
   }
+  return payload as SolicitudServicioResponse;
 }
 
-export function aceptarContrapropuesta(id: string, token: string): Promise<void> {
-  return responderSolicitud(id, token, 'aceptar');
+export function aceptarContrapropuesta(id: string, token: string): Promise<SolicitudServicioResponse> {
+  return responderContrapropuesta(id, token, 'aceptar');
 }
 
-export function rechazarContrapropuesta(id: string, token: string, motivoRechazo: string): Promise<void> {
-  return responderSolicitud(id, token, 'rechazar', motivoRechazo);
+export function rechazarContrapropuesta(
+  id: string,
+  token: string,
+  motivo?: string
+): Promise<SolicitudServicioResponse> {
+  return responderContrapropuesta(id, token, 'rechazar', motivo);
 }
 
 export async function cancelarSolicitud(

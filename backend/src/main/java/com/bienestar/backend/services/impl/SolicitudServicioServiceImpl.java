@@ -8,6 +8,7 @@ import com.bienestar.backend.dto.DisponibilidadDTO;
 import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
+import com.bienestar.backend.dto.RechazarContrapropuestaDTO;
 import com.bienestar.backend.dto.RechazarSolicitudDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
 import com.bienestar.backend.dto.SlotHorarioDTO;
@@ -425,6 +426,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
 
         LocalDateTime inicioReserva;
+        boolean esContrapropuesta = false;
         if ("Pendiente".equals(estadoActual)) {
             if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
                 throw new AccesoDenegadoException("Solo el proveedor puede aceptar una solicitud en estado 'Pendiente'");
@@ -438,10 +440,50 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             if (inicioReserva == null) {
                 throw new EstadoSolicitudInvalidoException("La solicitud sugerida no tiene un horario válido");
             }
+            esContrapropuesta = true;
         }
 
+        return confirmarReserva(solicitud, inicioReserva, request, esContrapropuesta);
+    }
+
+    @Override
+    @Transactional
+    public SolicitudServicioResponseDTO aceptarContrapropuesta(String solicitudId, String clienteAutenticadoId) {
+        SolicitudServicio solicitudInicial = solicitudServicioRepository.findById(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        usuarioRepository.findByIdForUpdate(solicitudInicial.getProveedorId())
+                .orElseThrow(() -> new EntityNotFoundException("El proveedor asociado a la solicitud no existe"));
+        SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        if (!solicitud.getClienteId().equals(clienteAutenticadoId)) {
+            throw new AccesoDenegadoException("No tiene autorización para responder esta contrapropuesta");
+        }
+        if (!esEstadoSugerido(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("La solicitud ya no se encuentra en estado Sugerida");
+        }
+        LocalDateTime inicioReserva = solicitud.getFechaContrapropuestaInicio();
+        if (inicioReserva == null) {
+            throw new EstadoSolicitudInvalidoException("La solicitud sugerida no tiene un horario propuesto válido");
+        }
+
+        return confirmarReserva(solicitud, inicioReserva, null, true);
+    }
+
+    private SolicitudServicioResponseDTO confirmarReserva(
+            SolicitudServicio solicitud,
+            LocalDateTime inicioReserva,
+            AceptarSolicitudDTO request,
+            boolean esContrapropuesta
+    ) {
         LocalDateTime finReserva = inicioReserva.plusMinutes(solicitud.getServicioDuracionMinutos());
-        validarFranjaDisponibilidadProveedor(solicitud.getProveedorId(), inicioReserva, finReserva);
+        try {
+            validarFranjaDisponibilidadProveedor(solicitud.getProveedorId(), inicioReserva, finReserva);
+        } catch (HorarioNoDisponibleException ex) {
+            if (esContrapropuesta) {
+                throw new HorarioNoDisponibleException("El horario sugerido ya no se encuentra disponible");
+            }
+            throw ex;
+        }
 
         boolean solapa = !solicitudServicioRepository
                 .findByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
@@ -452,7 +494,10 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                         inicioReserva.minusMinutes(MARGEN_TRANSICION_MINUTOS)
                 ).isEmpty();
         if (solapa) {
-            throw new HorarioNoDisponibleException("El horario presenta un conflicto con otra reserva aceptada o con su margen de transición");
+            String mensaje = esContrapropuesta
+                    ? "El horario sugerido presenta un conflicto con otra reserva aceptada"
+                    : "El horario presenta un conflicto con otra reserva aceptada o con su margen de transición";
+            throw new HorarioNoDisponibleException(mensaje);
         }
 
         LocalDateTime ahora = LocalDateTime.now();
@@ -482,16 +527,57 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
                 throw new AccesoDenegadoException("Solo el proveedor puede rechazar una solicitud en estado 'Pendiente'");
             }
-        } else {
-            if (!solicitud.getClienteId().equals(usuarioAutenticadoId)) {
-                throw new AccesoDenegadoException("Solo el cliente puede rechazar la contrapropuesta");
-            }
+            LocalDateTime ahora = LocalDateTime.now();
+            solicitud.setEstado("Rechazada");
+            solicitud.setMotivoRechazo(request.motivoRechazo().trim());
+            solicitud.setMotivoCierre(request.motivoRechazo().trim());
+            solicitud.setFechaRespuesta(ahora);
+            solicitud.setFechaUltimaActualizacion(ahora);
+
+            SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
+            return mapearAResponseDTO(guardada);
         }
 
+        if (!solicitud.getClienteId().equals(usuarioAutenticadoId)) {
+            throw new AccesoDenegadoException("Solo el cliente puede rechazar la contrapropuesta");
+        }
+        return cancelarPorRechazoContrapropuesta(solicitud, request.motivoRechazo());
+    }
+
+    @Override
+    @Transactional
+    public SolicitudServicioResponseDTO rechazarContrapropuesta(
+            String solicitudId,
+            String clienteAutenticadoId,
+            RechazarContrapropuestaDTO request
+    ) {
+        SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        if (!solicitud.getClienteId().equals(clienteAutenticadoId)) {
+            throw new AccesoDenegadoException("No tiene autorización para responder esta contrapropuesta");
+        }
+        if (!esEstadoSugerido(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("La solicitud ya no se encuentra en estado Sugerida");
+        }
+
+        String motivoOpcional = request != null ? request.motivo() : null;
+        return cancelarPorRechazoContrapropuesta(solicitud, motivoOpcional);
+    }
+
+    private SolicitudServicioResponseDTO cancelarPorRechazoContrapropuesta(SolicitudServicio solicitud, String motivoOpcional) {
+        String motivo = textoOpcional(motivoOpcional);
+        if (motivo != null && motivo.length() > 255) {
+            throw new IllegalArgumentException("El motivo no puede superar los 255 caracteres");
+        }
+        if (motivo == null) {
+            motivo = "Contrapropuesta rechazada por el cliente";
+        }
         LocalDateTime ahora = LocalDateTime.now();
-        solicitud.setEstado("Rechazada");
-        solicitud.setMotivoRechazo(request.motivoRechazo().trim());
-        solicitud.setMotivoCierre(request.motivoRechazo().trim());
+        solicitud.setEstado("Cancelada");
+        solicitud.setCanceladoPor("CLIENTE");
+        solicitud.setMotivoCancelacion(motivo);
+        solicitud.setMotivoCierre(motivo);
+        solicitud.setFechaCancelacion(ahora);
         solicitud.setFechaRespuesta(ahora);
         solicitud.setFechaUltimaActualizacion(ahora);
 
@@ -586,15 +672,13 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Override
     @Transactional
     public SolicitudServicioResponseDTO completarSolicitud(String solicitudId, String usuarioAutenticadoId, CompletarSolicitudDTO request) {
-        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
-        if (!"Aceptada".equals(solicitud.getEstado())) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden marcar como completadas solicitudes en estado 'Aceptada'. Estado actual: " + solicitud.getEstado());
+        SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
+            throw new AccesoDenegadoException("Solo el proveedor asignado puede marcar esta reserva como completada");
         }
-
-        boolean esProveedor = solicitud.getProveedorId().equals(usuarioAutenticadoId);
-        boolean esCliente = solicitud.getClienteId().equals(usuarioAutenticadoId);
-        if (!esProveedor && !esCliente) {
-            throw new AccesoDenegadoException("No tiene autorización para completar esta solicitud");
+        if (!"Aceptada".equals(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden marcar como completadas reservas en estado 'Aceptada'. Estado actual: " + solicitud.getEstado());
         }
 
         LocalDateTime ahora = LocalDateTime.now();

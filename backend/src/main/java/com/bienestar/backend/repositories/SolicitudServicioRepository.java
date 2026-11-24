@@ -25,6 +25,8 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
     List<SolicitudServicio> findByProveedorId(String proveedorId);
     Page<SolicitudServicio> findByClienteId(String clienteId, Pageable pageable);
     Page<SolicitudServicio> findByClienteIdAndEstado(String clienteId, String estado, Pageable pageable);
+    @Query("SELECT solicitud FROM SolicitudServicio solicitud WHERE solicitud.proveedorId = :proveedorId AND solicitud.estado = 'Aceptada' AND (:inicio IS NULL OR solicitud.fechaHoraInicio >= :inicio) AND (:fin IS NULL OR solicitud.fechaHoraInicio < :fin) ORDER BY solicitud.fechaHoraInicio ASC")
+    Page<SolicitudServicio> buscarAgendaProveedor(@Param("proveedorId") String proveedorId, @Param("inicio") LocalDateTime inicio, @Param("fin") LocalDateTime fin, Pageable pageable);
     List<SolicitudServicio> findByProveedorIdOrderByFechaCreacionDesc(String proveedorId);
     boolean existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
             String proveedorId,

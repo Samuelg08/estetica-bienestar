@@ -413,6 +413,10 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Override
     @Transactional
     public SolicitudServicioResponseDTO aceptarSolicitud(String solicitudId, String usuarioAutenticadoId, AceptarSolicitudDTO request) {
+        SolicitudServicio solicitudInicial = solicitudServicioRepository.findById(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        usuarioRepository.findByIdForUpdate(solicitudInicial.getProveedorId())
+                .orElseThrow(() -> new EntityNotFoundException("El proveedor asociado a la solicitud no existe"));
         SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
                 .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
         String estadoActual = solicitud.getEstado();
@@ -436,9 +440,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             }
         }
 
-        usuarioRepository.findByIdForUpdate(solicitud.getProveedorId())
-                .orElseThrow(() -> new EntityNotFoundException("El proveedor asociado a la solicitud no existe"));
-
         LocalDateTime finReserva = inicioReserva.plusMinutes(solicitud.getServicioDuracionMinutos());
         validarFranjaDisponibilidadProveedor(solicitud.getProveedorId(), inicioReserva, finReserva);
 
@@ -460,10 +461,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         solicitud.setEstado("Aceptada");
         solicitud.setFechaRespuesta(ahora);
         solicitud.setFechaUltimaActualizacion(ahora);
-        if (request != null && request.observaciones() != null && !request.observaciones().isBlank()) {
-            solicitud.setObservaciones(request.observaciones().trim());
-        }
-
         SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
         return mapearAResponseDTO(guardada);
     }
@@ -486,8 +483,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 throw new AccesoDenegadoException("Solo el proveedor puede rechazar una solicitud en estado 'Pendiente'");
             }
         } else {
-            if (!solicitud.getClienteId().equals(usuarioAutenticadoId) && !solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
-                throw new AccesoDenegadoException("No tiene autorización para rechazar la contrapropuesta");
+            if (!solicitud.getClienteId().equals(usuarioAutenticadoId)) {
+                throw new AccesoDenegadoException("Solo el cliente puede rechazar la contrapropuesta");
             }
         }
 
@@ -509,6 +506,10 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new IllegalArgumentException("La nueva fecha y hora propuesta es obligatoria");
         }
 
+        SolicitudServicio solicitudInicial = solicitudServicioRepository.findById(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        usuarioRepository.findByIdForUpdate(solicitudInicial.getProveedorId())
+                .orElseThrow(() -> new EntityNotFoundException("El proveedor asociado a la solicitud no existe"));
         SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
                 .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
         if (!"Pendiente".equals(solicitud.getEstado())) {
@@ -518,9 +519,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
             throw new AccesoDenegadoException("Solo el proveedor puede realizar una contrapropuesta");
         }
-
-        usuarioRepository.findByIdForUpdate(solicitud.getProveedorId())
-                .orElseThrow(() -> new EntityNotFoundException("El proveedor asociado a la solicitud no existe"));
 
         LocalDateTime nuevaInicio = request.nuevaFechaHora();
         LocalDateTime ahora = LocalDateTime.now();

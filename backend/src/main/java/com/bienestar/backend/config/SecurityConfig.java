@@ -48,6 +48,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/providers", "/api/providers/*", "/api/services", "/api/catalog/**").hasAnyRole("CLIENTE", "PROVEEDOR")
                         .requestMatchers(HttpMethod.POST, "/api/solicitudes/disponibilidad").hasRole("PROVEEDOR")
                         .requestMatchers("/api/proveedor/solicitudes/**").hasRole("PROVEEDOR")
+                        .requestMatchers(HttpMethod.PATCH,
+                                "/api/solicitudes/*/aceptar",
+                                "/api/solicitudes/*/rechazar",
+                                "/api/solicitudes/*/cancelar",
+                                "/api/solicitudes/*/completar").hasAnyRole("CLIENTE", "PROVEEDOR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/solicitudes/*/contrapropuesta").hasRole("PROVEEDOR")
                         .requestMatchers("/api/solicitudes/**").hasRole("CLIENTE")
                         .requestMatchers("/api/services", "/api/services/**", "/api/providers/**").hasRole("PROVEEDOR")
                         .requestMatchers("/api/clients/**").hasRole("CLIENTE")

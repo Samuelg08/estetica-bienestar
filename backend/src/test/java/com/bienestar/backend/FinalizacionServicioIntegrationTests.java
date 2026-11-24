@@ -106,6 +106,33 @@ class FinalizacionServicioIntegrationTests {
     }
 
     @Test
+    void proveedorPuedeRechazarSolicitudPendientePeroClienteNo() throws Exception {
+        Usuario proveedor = crearUsuario("prov-rechazo@test.com", RolUsuario.PROVEEDOR);
+        Usuario cliente = crearUsuario("cli-rechazo@test.com", RolUsuario.CLIENTE);
+        SolicitudServicio solicitud = crearReserva(cliente.getId(), proveedor.getId(), "Pendiente");
+        String ruta = "/api/solicitudes/" + solicitud.getId() + "/rechazar";
+        String motivo = "{\"motivoRechazo\":\"No tengo disponibilidad en esa fecha\"}";
+
+        mockMvc.perform(patch(ruta)
+                        .header("Authorization", "Bearer " + generarToken(cliente))
+                        .contentType("application/json")
+                        .content(motivo))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+
+        mockMvc.perform(patch(ruta)
+                        .header("Authorization", "Bearer " + generarToken(proveedor))
+                        .contentType("application/json")
+                        .content(motivo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("Rechazada"))
+                .andExpect(jsonPath("$.motivoRechazo").value("No tengo disponibilidad en esa fecha"));
+
+        SolicitudServicio persistida = solicitudServicioRepository.findById(solicitud.getId()).orElseThrow();
+        assertEquals("Rechazada", persistida.getEstado());
+    }
+
+    @Test
     void completarReservaEnEstadoNoAceptadaRetorna409YConservaEstado() throws Exception {
         Usuario proveedor = crearUsuario("prov-fin-est@test.com", RolUsuario.PROVEEDOR);
         Usuario cliente = crearUsuario("cli-fin-est@test.com", RolUsuario.CLIENTE);

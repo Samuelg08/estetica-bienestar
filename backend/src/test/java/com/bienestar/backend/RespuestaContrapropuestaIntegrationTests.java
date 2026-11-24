@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -139,6 +140,55 @@ class RespuestaContrapropuestaIntegrationTests {
 
         SolicitudServicio persistida = solicitudServicioRepository.findById(solicitud.getId()).orElseThrow();
         assertEquals("Sugerida", persistida.getEstado());
+    }
+
+    @Test
+    void proveedorPuedeEnviarContrapropuestaDeHorarioPorHttp() throws Exception {
+        Usuario proveedor = crearUsuario("prov-propuesta@test.com", RolUsuario.PROVEEDOR);
+        Usuario cliente = crearUsuario("cli-propuesta@test.com", RolUsuario.CLIENTE);
+        LocalDate fecha = LocalDate.now().plusDays(5);
+        LocalDateTime fechaOriginal = fecha.atTime(9, 0);
+        LocalDateTime fechaPropuesta = fecha.atTime(11, 0);
+        disponibilidadRepository.saveAndFlush(Disponibilidad.builder()
+                .proveedorId(proveedor.getId())
+                .diaSemana(codigoDia(fecha))
+                .horaInicio(LocalTime.of(8, 0))
+                .horaFin(LocalTime.of(18, 0))
+                .tipo("D")
+                .build());
+        SolicitudServicio solicitud = solicitudServicioRepository.saveAndFlush(SolicitudServicio.builder()
+                .clienteId(cliente.getId())
+                .proveedorId(proveedor.getId())
+                .servicioId("serv-propuesta-1")
+                .servicioNombre("Masaje Integral")
+                .servicioPrecio(new BigDecimal("110000.00"))
+                .servicioDuracionMinutos(60)
+                .fechaHoraInicio(fechaOriginal)
+                .fechaHoraFin(fechaOriginal.plusMinutes(60))
+                .direccionAtencion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .estado("Pendiente")
+                .fechaCreacion(LocalDateTime.now().minusHours(1))
+                .fechaUltimaActualizacion(LocalDateTime.now().minusHours(1))
+                .build());
+
+        mockMvc.perform(patch("/api/solicitudes/" + solicitud.getId() + "/contrapropuesta")
+                        .header("Authorization", "Bearer " + generarToken(proveedor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "nuevaFechaHora": "%s",
+                                  "nota": "Horario alternativo disponible"
+                                }
+                                """.formatted(fechaPropuesta)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("Sugerida"))
+                .andExpect(jsonPath("$.fechaContrapropuestaInicio").value(fechaPropuesta + ":00"))
+                .andExpect(jsonPath("$.notaContrapropuesta").value("Horario alternativo disponible"));
+
+        SolicitudServicio persistida = solicitudServicioRepository.findById(solicitud.getId()).orElseThrow();
+        assertEquals("Sugerida", persistida.getEstado());
+        assertEquals(fechaPropuesta, persistida.getFechaContrapropuestaInicio());
     }
 
     @Test

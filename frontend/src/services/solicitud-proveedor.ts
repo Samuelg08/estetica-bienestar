@@ -62,7 +62,7 @@ async function enviarRespuesta(
   id: string,
   token: string,
   accion: 'aceptar' | 'rechazar' | 'proponer',
-  cuerpo?: { motivoRechazo: string } | { nuevaFechaHora: string }
+  cuerpo?: { motivoRechazo: string } | { nuevaFechaHora: string; nota?: string }
 ): Promise<void> {
   const accionApi = accion === 'proponer' ? 'contrapropuesta' : accion;
   const response = await fetch(`${API_BASE}/solicitudes/${encodeURIComponent(id)}/${accionApi}`, {
@@ -87,9 +87,10 @@ export function rechazarSolicitud(id: string, token: string, motivoRechazo: stri
 export function proponerHorario(
   id: string,
   token: string,
-  nuevaFechaHora: string
+  nuevaFechaHora: string,
+  nota?: string
 ): Promise<void> {
-  return enviarRespuesta(id, token, 'proponer', { nuevaFechaHora });
+  return enviarRespuesta(id, token, 'proponer', { nuevaFechaHora, ...(nota?.trim() ? { nota: nota.trim() } : {}) });
 }
 
 export async function completarSolicitud(

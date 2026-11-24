@@ -90,6 +90,7 @@ class SolicitudServicioTransicionesTests {
     @Test
     void aceptarSolicitudPendientePorProveedorExitoso() {
         SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Pendiente");
+        solicitud.setObservaciones("Preferencia de la cliente");
 
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
         when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
@@ -100,7 +101,7 @@ class SolicitudServicioTransicionesTests {
 
         assertNotNull(respuesta);
         assertEquals("Aceptada", respuesta.getEstado());
-        assertEquals("Cita confirmada", respuesta.getObservaciones());
+        assertEquals("Preferencia de la cliente", respuesta.getObservaciones());
         assertNotNull(respuesta.getFechaRespuesta());
     }
 
@@ -164,6 +165,21 @@ class SolicitudServicioTransicionesTests {
     }
 
     @Test
+    void aceptarSolicitudRechazaHorarioFueraDeDisponibilidadDelProveedor() {
+        SolicitudServicio solicitud = crearSolicitud("sol-fuera-disponibilidad", "cli-1", "prov-1", "Pendiente");
+        when(solicitudServicioRepository.findById("sol-fuera-disponibilidad")).thenReturn(Optional.of(solicitud));
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(eq("prov-1"), eq("D"), anyString()))
+                .thenReturn(List.of(Disponibilidad.builder()
+                        .horaInicio(LocalTime.NOON)
+                        .horaFin(LocalTime.of(13, 0))
+                        .tipo("D")
+                        .build()));
+
+        assertThrows(HorarioNoDisponibleException.class,
+                () -> service.aceptarSolicitud("sol-fuera-disponibilidad", "prov-1", null));
+    }
+
+    @Test
     void rechazarSolicitudPendientePorProveedorExitoso() {
         SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Pendiente");
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
@@ -188,6 +204,15 @@ class SolicitudServicioTransicionesTests {
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
 
         assertThrows(AccesoDenegadoException.class, () -> service.rechazarSolicitud("sol-1", "ajeno", new RechazarSolicitudDTO("Motivo")));
+    }
+
+    @Test
+    void rechazarSolicitudSugeridaNoPermiteQueProveedorRechaceContrapropuesta() {
+        SolicitudServicio solicitud = crearSolicitud("sol-sugerida", "cli-1", "prov-1", "Sugerida");
+        when(solicitudServicioRepository.findById("sol-sugerida")).thenReturn(Optional.of(solicitud));
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.rechazarSolicitud("sol-sugerida", "prov-1", new RechazarSolicitudDTO("Motivo")));
     }
 
     @Test
@@ -232,6 +257,33 @@ class SolicitudServicioTransicionesTests {
 
         ContrapropuestaSolicitudDTO request = new ContrapropuestaSolicitudDTO(LocalDateTime.now().plusDays(3).withHour(10).withMinute(0), "Nota");
         assertThrows(EstadoSolicitudInvalidoException.class, () -> service.proponerContrapropuesta("sol-1", "prov-1", request));
+    }
+
+    @Test
+    void proponerContrapropuestaRechazaHorarioFueraDeDisponibilidad() {
+        SolicitudServicio solicitud = crearSolicitud("sol-propuesta-fuera", "cli-1", "prov-1", "Pendiente");
+        when(solicitudServicioRepository.findById("sol-propuesta-fuera")).thenReturn(Optional.of(solicitud));
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(eq("prov-1"), eq("D"), anyString()))
+                .thenReturn(List.of(Disponibilidad.builder()
+                        .horaInicio(LocalTime.of(8, 0))
+                        .horaFin(LocalTime.of(9, 0))
+                        .tipo("D")
+                        .build()));
+
+        LocalDateTime propuesta = LocalDate.now().plusDays(5).atTime(10, 0);
+        assertThrows(HorarioNoDisponibleException.class,
+                () -> service.proponerContrapropuesta("sol-propuesta-fuera", "prov-1",
+                        new ContrapropuestaSolicitudDTO(propuesta, null)));
+    }
+
+    @Test
+    void proponerContrapropuestaRechazaElHorarioOriginal() {
+        SolicitudServicio solicitud = crearSolicitud("sol-mismo-horario", "cli-1", "prov-1", "Pendiente");
+        when(solicitudServicioRepository.findById("sol-mismo-horario")).thenReturn(Optional.of(solicitud));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.proponerContrapropuesta("sol-mismo-horario", "prov-1",
+                        new ContrapropuestaSolicitudDTO(solicitud.getFechaHoraInicio(), null)));
     }
 
     @Test

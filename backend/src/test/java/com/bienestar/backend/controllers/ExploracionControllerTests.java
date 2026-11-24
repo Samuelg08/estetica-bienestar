@@ -2,6 +2,7 @@ package com.bienestar.backend.controllers;
 
 import com.bienestar.backend.dto.DetalleProveedorPublicoDTO;
 import com.bienestar.backend.dto.DetalleServicioPublicoDTO;
+import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
 import com.bienestar.backend.dto.InsumoResponseDTO;
 import com.bienestar.backend.dto.MultimediaResponseDTO;
 import com.bienestar.backend.dto.ServicioExploracionResponseDTO;
@@ -9,6 +10,7 @@ import com.bienestar.backend.entities.RolUsuario;
 import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.IExploracionService;
+import com.bienestar.backend.services.ISolicitudServicioService;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +35,7 @@ import java.util.List;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,6 +68,9 @@ class ExploracionControllerTests {
 
     @MockitoBean
     private IExploracionService exploracionService;
+
+    @MockitoBean
+    private ISolicitudServicioService solicitudServicioService;
 
     private MockMvc mockMvc;
 
@@ -231,5 +237,38 @@ class ExploracionControllerTests {
         mockMvc.perform(get("/api/providers/availability")
                         .header("Authorization", "Bearer " + tokenCliente))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void proveedorPuedeUsarRutasPatchDeRespuestaYClienteNoPuedeProponerContrapropuesta() throws Exception {
+        String tokenProveedor = generarToken("proveedor@prueba.com", RolUsuario.PROVEEDOR);
+        String tokenCliente = generarToken("cliente-contrapropuesta@prueba.com", RolUsuario.CLIENTE);
+        when(solicitudServicioService.aceptarSolicitud(org.mockito.ArgumentMatchers.eq("sol-1"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(SolicitudServicioResponseDTO.builder().id("sol-1").estado("Aceptada").build());
+        when(solicitudServicioService.rechazarSolicitud(org.mockito.ArgumentMatchers.eq("sol-1"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(SolicitudServicioResponseDTO.builder().id("sol-1").estado("Rechazada").build());
+        when(solicitudServicioService.proponerContrapropuesta(org.mockito.ArgumentMatchers.eq("sol-1"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(SolicitudServicioResponseDTO.builder().id("sol-1").estado("Sugerida").build());
+
+        mockMvc.perform(patch("/api/solicitudes/sol-1/aceptar")
+                        .header("Authorization", "Bearer " + tokenProveedor))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/solicitudes/sol-1/rechazar")
+                        .header("Authorization", "Bearer " + tokenProveedor)
+                        .contentType("application/json")
+                        .content("{\"motivoRechazo\":\"No disponible\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/solicitudes/sol-1/contrapropuesta")
+                        .header("Authorization", "Bearer " + tokenProveedor)
+                        .contentType("application/json")
+                        .content("{\"nuevaFechaHora\":\"2030-01-02T10:00:00\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/solicitudes/sol-1/contrapropuesta")
+                        .header("Authorization", "Bearer " + tokenCliente)
+                        .contentType("application/json")
+                        .content("{\"nuevaFechaHora\":\"2030-01-02T10:00:00\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/solicitudes/sol-1/aceptar"))
+                .andExpect(status().isUnauthorized());
     }
 }

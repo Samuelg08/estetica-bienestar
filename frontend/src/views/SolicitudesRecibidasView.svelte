@@ -22,6 +22,7 @@
   let error = $state<string | null>(null);
   let motivoRechazo = $state('');
   let fechaHoraPropuesta = $state('');
+  let notaContrapropuesta = $state('');
   let guardando = $state(false);
   let mensajeExito = $state<string | null>(null);
 
@@ -87,6 +88,7 @@
       detalle = await obtenerSolicitudRecibida(id, accessToken);
       motivoRechazo = '';
       fechaHoraPropuesta = '';
+      notaContrapropuesta = '';
     } catch (e) {
       error = e instanceof Error ? e.message : 'No se pudo conectar con el servidor.';
     } finally {
@@ -101,16 +103,22 @@
     const solicitudId = detalle.id;
     guardando = true;
     error = null;
+    mensajeExito = null;
+    let confirmacion = '';
     try {
       if (accion === 'aceptar') {
         await aceptarSolicitud(detalle.id, accessToken);
+        confirmacion = 'Aceptaste la solicitud.';
       } else if (accion === 'rechazar') {
         await rechazarSolicitud(detalle.id, accessToken, motivoRechazo);
+        confirmacion = 'Rechazaste la solicitud.';
       } else {
-        await proponerHorario(solicitudId, accessToken, fechaHoraPropuesta);
+        await proponerHorario(solicitudId, accessToken, fechaHoraPropuesta, notaContrapropuesta);
+        confirmacion = 'Enviaste una contrapropuesta de horario.';
       }
       detalle = await obtenerSolicitudRecibida(solicitudId, accessToken);
       solicitudes = await obtenerSolicitudesRecibidas(accessToken);
+      mensajeExito = confirmacion;
     } catch (e) {
       error = e instanceof Error ? e.message : 'No se pudo actualizar la solicitud.';
     } finally {
@@ -464,9 +472,20 @@
                     Proponer otro horario
                     <input
                       type="datetime-local"
+                      step="1800"
                       bind:value={fechaHoraPropuesta}
                       class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
                     />
+                  </label>
+                  <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
+                    Nota para el cliente (opcional)
+                    <textarea
+                      bind:value={notaContrapropuesta}
+                      maxlength="255"
+                      rows="2"
+                      class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
+                      placeholder="Agrega un detalle sobre el horario propuesto"
+                    ></textarea>
                   </label>
                   <button
                     type="button"

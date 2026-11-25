@@ -1,9 +1,7 @@
 package com.bienestar.backend.repositories;
 
 import com.bienestar.backend.entities.Usuario;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,8 +15,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, String> {
 
     Optional<Usuario> findByCorreo(String correo);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT usuario FROM Usuario usuario WHERE usuario.id = :id")
+    @Query(value = "SELECT * FROM usuarios WHERE id = :id FOR UPDATE", nativeQuery = true)
     Optional<Usuario> findByIdForUpdate(@Param("id") String id);
 
     @Modifying

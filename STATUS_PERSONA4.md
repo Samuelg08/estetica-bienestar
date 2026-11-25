@@ -110,7 +110,7 @@ npm --prefix frontend run check
 | #24 | Hecho | No se puede editar ni eliminar una franja si deja fuera de horario una cita `Aceptada` o una solicitud `Pendiente`/`Sugerida` futura (se fusionan franjas contiguas al revisar la cobertura). |
 | #25 | Hecho | El calendario del periodo no disponible solo deja elegir desde hoy hasta dentro de un año. Backend: `NO_DISPONIBLE`: no puede empezar en el pasado ni pasar de 1 año desde hoy; tampoco se puede crear si hay citas `Aceptada` **o solicitudes `Pendiente`/`Sugerida`** en esas fechas. |
 | #95 | Hecho | Horarios ordenados lunes→domingo y por hora. **Editar** sube al formulario y pone el foco en el primer campo. El botón **Sí** de eliminar se bloquea mientras se borra (no más 404 por doble clic). |
-| #26 | Hecho | `DisponibilidadServiceImpl` bloquea la fila de `usuarios` (`findByIdForUpdate`), igual que `SolicitudServicioServiceImpl`, para que aceptar una cita y crear un bloqueo no se crucen. |
+| #26 | Hecho | `DisponibilidadServiceImpl` bloquea la fila de `usuarios` (`findByIdForUpdate`), igual que `SolicitudServicioServiceImpl`, para que aceptar una cita y crear un bloqueo no se crucen. **Además:** los bloqueos (`@Lock`) generaban `FOR UPDATE OF alias`, que **MariaDB no acepta** (error 500 al aceptar solicitudes o crear horarios en MariaDB). Se cambiaron por consultas nativas `SELECT … FOR UPDATE`, válidas en MySQL y MariaDB. |
 | #27 | Hecho | Un `PUT` no puede cambiar el tipo (horario semanal ↔ periodo no disponible); hay que eliminar y crear. |
 
 ## Decisiones tomadas
@@ -121,8 +121,49 @@ npm --prefix frontend run check
 - **Fusión (#23):** se hace al guardar. Las franjas contiguas que ya existían en una base vieja se fusionan la próxima vez que se edite alguna de ellas. El cálculo de horarios en `SolicitudServicioServiceImpl` (Persona 5) no se tocó.
 
 ## Pendientes y coordinación
+- **Push y PR:** nada se subió. Esta rama está encima de `persona3-catalogo`; el PR debe apuntar a esa rama.
+- **Personas 5 y 6:** el cambio de bloqueos a `SELECT … FOR UPDATE` nativo afecta `SolicitudServicioRepository` y `UsuarioRepository`, usados al aceptar y contraproponer.
 - **#58 vista previa:** el perfil público ahora es solo para clientes (#74 de Persona 1). Para que el proveedor lo previsualice habría que agregar un `GET /api/providers/profile/preview` (rol PROVEEDOR) que devuelva su propio `DetalleProveedorPublicoDTO`, y un botón en "Mi Perfil" que lo muestre con `ProviderPublicProfileView`.
 - **Persona 5:** `SolicitudServicioForm` recibe `proveedorInicialId` y `servicioInicialId` (botón de reservar desde la ficha, #56).
 - **Persona 5:** `SolicitudServicioServiceImpl.listarProveedoresDisponibles` ahora filtra proveedores sin servicios activos, zonas u horarios (#12).
 
+## Verificación
+- Backend: 263 pruebas OK (nuevas: bloques de 30 min, franja corta, periodos pasados/lejanos, tipo inmutable, cita sin cobertura, categoría sin mayúsculas/inexistente, escape de `%`, teléfono oculto).
+- Frontend: `npm run check` y `npm run build` sin errores.
+- API en vivo (MariaDB, base nueva): `08:07–11:53` y `09:00–09:05` → 400; `08–10` + `10–12` → un solo registro `08:00–12:00`; periodo desde 2020 o hasta 2099 → 400; cambiar tipo con PUT → 400; proveedor sin título ni servicio no aparece en especialistas y aparece al completar perfil + servicio activo; teléfono público `null`; categoría `cuidado facial` → 200, `Peluqueria` → 400; búsqueda `%` → `[]`.
+
 ## Pasos de prueba en el navegador
+
+### 0. Antes de empezar
+Prepara la base limpia y arranca backend y frontend como dice **"Cómo preparar y correr esta rama"** (arriba). Abre **http://localhost:5173**.
+Crea un **proveedor** (`luis@test.com` / `ClaveSegura1`, teléfono `3001112233`, una zona) y un **cliente** (`ana@test.com` / `ClaveSegura1`, teléfono `3001234567`, dirección `Calle 5 # 10-20`).
+
+### 1. Disponibilidad (#20–#25, #27, #95) — como Luis, pestaña **Disponibilidad**
+1. Tipo **Disponible**, día **Lunes**: las listas de **Hora inicial / Hora final** solo ofrecen horas en punto y media. ✅
+2. Guarda Lunes `08:00–10:00` y luego Lunes `10:00–12:00`. ✅ Queda **un solo** horario Lunes `08:00–12:00`.
+3. Crea horarios en Domingo, Miércoles y Lunes. ✅ La lista sale en orden **Lunes, Martes, Miércoles… Domingo**.
+4. Pulsa **Editar** en un horario de abajo. ✅ La página sube al formulario y el cursor queda en el campo **Día**.
+5. Tipo **No disponible**: el calendario de **Fecha inicial** no deja elegir días pasados ni más de un año adelante. ✅
+6. **Eliminar** un horario → **Sí** (haz doble clic rápido). ✅ Se borra una vez, sin error 404.
+
+### 2. El proveedor aparece en el catálogo solo si puede atender (#12, #11)
+1. Como Ana: **Explorar Catálogo** → "especialistas activos" = 0 mientras Luis no tenga título, horario y un servicio activo.
+2. Como Luis: **Mi Perfil** → Título `Masajista`, Años `5` → **Guardar**; **Mis Servicios** → crea un servicio **Activo**.
+3. Como Ana: **Explorar Catálogo**. ✅ Aparece Luis y su servicio.
+
+### 3. Catálogo (#42 #48 #56 #57 #58)
+1. Como Luis, agrega una foto `https://…jpg` al servicio (panel **Gestionar insumos y medios**).
+2. Como Ana: **Explorar Catálogo**. ✅ La tarjeta muestra la **foto** arriba, el título "Masajista · 5 años exp. · 60 min" y el nombre de Luis **una sola vez** ("Ofrecido por").
+3. Busca `%`. ✅ "0 resultados de N en catálogo" (antes traía todo).
+4. Pulsa varias categorías rápido. ✅ Siempre queda el resultado de la última que pulsaste.
+5. Usa **Zona** y **Precio máximo** (`50000`). ✅ Filtra; si hay más de 9 servicios aparecen **← Anterior / Siguiente →**.
+
+### 4. Ficha del servicio y teléfono (#04 #51 #56)
+1. Abre **Ver detalle** de un servicio. ✅ En vez del teléfono dice "El teléfono se comparte cuando el proveedor acepte tu solicitud".
+2. Si una foto del servicio tiene un enlace roto, ✅ aparece "⚠️ No se pudo cargar esta foto…".
+3. Pulsa **Solicitar este servicio**. ✅ Abre **Solicitar Servicio** con Luis y el servicio ya elegidos.
+4. Envía la solicitud; como Luis, **Solicitudes** → **Aceptar**. Como Ana, vuelve a la ficha o al perfil de Luis. ✅ Ahora sí se ve el teléfono.
+
+### 5. Cita protegida (#24)
+1. Con la solicitud **Aceptada** del paso anterior, como Luis ve a **Disponibilidad** e intenta **Eliminar** el horario de ese día. ✅ "Hay una cita o solicitud activa el … que quedaría fuera de tu horario".
+2. Intenta crear un periodo **No disponible** que cubra ese día. ✅ Rechazado por la cita.

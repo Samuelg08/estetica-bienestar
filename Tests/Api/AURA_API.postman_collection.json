@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "AURA / Bienestar en Casa - Pruebas funcionales API",
-    "description": "Pruebas funcionales del backend (Spring Boot) para las historias de usuario HU-01 a HU-10. Ejecutar con Collection Runner en orden secuencial.",
+    "description": "Pruebas funcionales del backend (Spring Boot) para las historias de usuario HU-01 a HU-19. Ejecutar con Collection Runner en orden secuencial sobre una base limpia (database/schema.sql).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -54,7 +54,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"correo\": \"cliente.{{runId}}@test.com\",\n  \"contrasena\": \"Clave1234\",\n  \"rol\": \"CLIENTE\"\n}",
+              "raw": "{\n  \"correo\": \"cliente.{{runId}}@test.com\",\n  \"contrasena\": \"Clave1234\",\n  \"rol\": \"CLIENTE\",\n  \"nombre\": \"Ana\",\n  \"apellido\": \"Torres\",\n  \"telefono\": \"+57 300 123 4567\",\n  \"direccionPrincipal\": \"Calle 5 # 38-20\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -65,6 +65,39 @@
               "type": "noauth"
             },
             "description": "Esperado: 201 Created con id, correo y rol."
+          }
+        },
+        {
+          "name": "AUTH-00 Zonas públicas para el registro de proveedor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const zonas = pm.response.json();",
+                  "pm.collectionVariables.set('zonaId1', zonas[0].id);",
+                  "pm.collectionVariables.set('zonaId2', zonas[1].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/providers/profile/zones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "providers",
+                "profile",
+                "zones"
+              ]
+            }
           }
         },
         {
@@ -102,7 +135,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"correo\": \"proveedor.{{runId}}@test.com\",\n  \"contrasena\": \"Clave1234\",\n  \"rol\": \"PROVEEDOR\",\n  \"nombreCompleto\": \"Laura Gómez\",\n  \"tituloProfesional\": \"Especialista en estética corporal\",\n  \"aniosExperiencia\": 5,\n  \"telefono\": \"3001234567\"\n}",
+              "raw": "{\n  \"correo\": \"proveedor.{{runId}}@test.com\",\n  \"contrasena\": \"Clave1234\",\n  \"rol\": \"PROVEEDOR\",\n  \"nombre\": \"Laura\",\n  \"apellido\": \"Gómez\",\n  \"telefono\": \"3001112233\",\n  \"zonasAtencionIds\": [\n    \"{{zonaId1}}\"\n  ],\n  \"descripcionPerfil\": \"Especialista en masajes relajantes y bienestar estético\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -149,7 +182,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"correo\": \"cliente.{{runId}}@test.com\",\n  \"contrasena\": \"Clave1234\",\n  \"rol\": \"CLIENTE\"\n}",
+              "raw": "{\n  \"correo\": \"cliente.{{runId}}@test.com\",\n  \"contrasena\": \"Clave1234\",\n  \"rol\": \"CLIENTE\",\n  \"nombre\": \"Ana\",\n  \"apellido\": \"Torres\",\n  \"telefono\": \"+57 300 123 4567\",\n  \"direccionPrincipal\": \"Calle 5 # 38-20\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -196,7 +229,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"correo\": \"debil.{{runId}}@test.com\",\n  \"contrasena\": \"abc\",\n  \"rol\": \"CLIENTE\"\n}",
+              "raw": "{\n  \"correo\": \"debil.{{runId}}@test.com\",\n  \"contrasena\": \"abc\",\n  \"rol\": \"CLIENTE\",\n  \"nombre\": \"Ana\",\n  \"apellido\": \"Torres\",\n  \"telefono\": \"+57 300 123 4567\",\n  \"direccionPrincipal\": \"Calle 5 # 38-20\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -647,7 +680,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombreCompleto\": \"Ana Torres\",\n  \"telefono\": \"+57 300 123 4567\",\n  \"direccionAtencion\": \"Calle 5 # 38-20\",\n  \"barrioComuna\": \"San Fernando\"\n}",
+              "raw": "{\n  \"nombres\": \"Ana María\",\n  \"apellidos\": \"Torres Díaz\",\n  \"telefono\": \"+57 300 123 4567\",\n  \"direccionAtencion\": \"Calle 5 # 38-20\",\n  \"barrioComuna\": \"San Fernando\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -741,7 +774,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombreCompleto\": \"Ana Torres\",\n  \"telefono\": \"abc\",\n  \"direccionAtencion\": \"Calle 5\",\n  \"barrioComuna\": \"Centro\"\n}",
+              "raw": "{\n  \"nombres\": \"Ana\",\n  \"apellidos\": \"Torres\",\n  \"telefono\": \"abc\",\n  \"direccionAtencion\": \"Calle 5\",\n  \"barrioComuna\": \"Centro\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -794,7 +827,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombreCompleto\": \"\",\n  \"telefono\": \"\",\n  \"direccionAtencion\": \"\",\n  \"barrioComuna\": \"\"\n}",
+              "raw": "{\n  \"nombres\": \"\",\n  \"apellidos\": \"\",\n  \"telefono\": \"\",\n  \"direccionAtencion\": \"\",\n  \"barrioComuna\": \"\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1015,7 +1048,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tituloProfesional\": \"Especialista en estética corporal y relajación\",\n  \"aniosExperiencia\": 5,\n  \"descripcionProfesional\": \"Especialista en masajes relajantes y bienestar estético\",\n  \"especialidades\": \"Masaje sueco, piedras volcánicas, aromaterapia\",\n  \"zonasAtencionIds\": [\n    \"{{zonaId1}}\",\n    \"{{zonaId2}}\"\n  ]\n}",
+              "raw": "{\n  \"tituloProfesional\": \"Especialista en estética corporal y relajación\",\n  \"aniosExperiencia\": 5,\n  \"descripcionProfesional\": \"Especialista en masajes relajantes y bienestar estético\",\n  \"especialidades\": \"Masaje sueco, piedras volcánicas, aromaterapia\",\n  \"zonasAtencionIds\": [\n    \"{{zonaId1}}\",\n    \"{{zonaId2}}\"\n  ],\n  \"nombres\": \"Laura\",\n  \"apellidos\": \"Gómez\",\n  \"telefono\": \"3001112233\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1069,7 +1102,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tituloProfesional\": \"Especialista en estética corporal\",\n  \"aniosExperiencia\": -1,\n  \"zonasAtencionIds\": [\n    \"{{zonaId1}}\"\n  ]\n}",
+              "raw": "{\n  \"tituloProfesional\": \"Especialista en estética corporal\",\n  \"aniosExperiencia\": -1,\n  \"zonasAtencionIds\": [\n    \"{{zonaId1}}\"\n  ],\n  \"nombres\": \"Laura\",\n  \"apellidos\": \"Gómez\",\n  \"telefono\": \"3001112233\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1130,6 +1163,208 @@
       ]
     },
     {
+      "name": "3b. Disponibilidad (HU-11)",
+      "item": [
+        {
+          "name": "DISP-01 Crear horario semanal OK",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const dias = ['DOMINGO','LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO'];",
+                  "const f = new Date(Date.now() + 3 * 86400000);",
+                  "const iso = f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');",
+                  "pm.collectionVariables.set('fechaCita', iso);",
+                  "pm.collectionVariables.set('diaCita', dias[f.getDay()]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/providers/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "providers",
+                "availability"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"DISPONIBLE\",\n  \"diaSemana\": \"{{diaCita}}\",\n  \"horaInicio\": \"08:00\",\n  \"horaFin\": \"18:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DISP-02 Horas fuera de bloques de 30 min -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/providers/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "providers",
+                "availability"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"DISPONIBLE\",\n  \"diaSemana\": \"{{diaCita}}\",\n  \"horaInicio\": \"19:07\",\n  \"horaFin\": \"20:53\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DISP-03 Periodo no disponible en el pasado -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/providers/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "providers",
+                "availability"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"NO_DISPONIBLE\",\n  \"fechaInicio\": \"2020-01-01\",\n  \"fechaFin\": \"2020-01-05\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "DISP-04 Consultar disponibilidad propia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tiene horarios', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/providers/availability",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "providers",
+                "availability"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "4. Servicios (proveedor)",
       "item": [
         {
@@ -1168,7 +1403,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Masaje relajante\",\n  \"categoria\": \"Masajes Corporales\",\n  \"descripcion\": \"Sesión de 60 minutos\",\n  \"duracionMinutos\": 60,\n  \"precio\": 85000,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Masaje relajante\",\n  \"categoria\": \"Masajes Corporales\",\n  \"descripcion\": \"Sesión de masaje relajante de 60 minutos\",\n  \"duracionMinutos\": 60,\n  \"precio\": 85000,\n  \"estado\": \"ACTIVO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1221,7 +1456,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Limpieza facial básica\",\n  \"categoria\": \"Cuidado Facial\",\n  \"duracionMinutos\": 30,\n  \"precio\": 40000,\n  \"estado\": \"INACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Limpieza facial básica\",\n  \"categoria\": \"Cuidado Facial\",\n  \"duracionMinutos\": 30,\n  \"precio\": 40000,\n  \"estado\": \"INACTIVO\",\n  \"descripcion\": \"Limpieza facial básica con hidratación\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1348,7 +1583,7 @@
           }
         },
         {
-          "name": "SRV-05 Nombre > 30 caracteres -> 400",
+          "name": "SRV-05 Nombre > 80 caracteres -> 400",
           "event": [
             {
               "listen": "test",
@@ -1380,7 +1615,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\n  \"categoria\": \"Depilación\",\n  \"duracionMinutos\": 30,\n  \"precio\": 1000,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\n  \"categoria\": \"Depilación\",\n  \"duracionMinutos\": 30,\n  \"precio\": 1000,\n  \"estado\": \"ACTIVO\",\n  \"descripcion\": \"Descripción suficientemente larga\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1620,7 +1855,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Masaje relajante aromático\",\n  \"categoria\": \"Masajes Corporales\",\n  \"descripcion\": \"Sesión de relajación con aceites esenciales\",\n  \"duracionMinutos\": 75,\n  \"precio\": 95000,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Masaje relajante aromático\",\n  \"categoria\": \"Masajes Corporales\",\n  \"descripcion\": \"Sesión de relajación con aceites esenciales\",\n  \"duracionMinutos\": 90,\n  \"precio\": 95000,\n  \"estado\": \"ACTIVO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1728,7 +1963,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Masaje relajante\",\n  \"categoria\": \"Masajes Corporales\",\n  \"descripcion\": \"Sesión de 60 minutos\",\n  \"duracionMinutos\": 60,\n  \"precio\": 85000,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"nombre\": \"Masaje relajante\",\n  \"categoria\": \"Masajes Corporales\",\n  \"descripcion\": \"Sesión de masaje relajante de 60 minutos\",\n  \"duracionMinutos\": 60,\n  \"precio\": 85000,\n  \"estado\": \"ACTIVO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2411,6 +2646,631 @@
       ]
     },
     {
+      "name": "8. Solicitudes, respuestas, agenda y cierre (HU-12 a HU-19)",
+      "item": [
+        {
+          "name": "SOL-01 Horarios disponibles del servicio (HU-12)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Hay horarios', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/slots-disponibles?proveedorId={{proveedorId}}&servicioId={{servicioId}}&fecha={{fechaCita}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "slots-disponibles"
+              ],
+              "query": [
+                {
+                  "key": "proveedorId",
+                  "value": "{{proveedorId}}"
+                },
+                {
+                  "key": "servicioId",
+                  "value": "{{servicioId}}"
+                },
+                {
+                  "key": "fecha",
+                  "value": "{{fechaCita}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "SOL-02 Dirección sin letras -> 400 (HU-12)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"proveedorId\": \"{{proveedorId}}\",\n  \"servicioId\": \"{{servicioId}}\",\n  \"fechaHora\": \"{{fechaCita}}T10:00:00\",\n  \"direccion\": \"123\",\n  \"barrio\": \"@@@\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SOL-03 Crear solicitud OK (HU-12)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('solicitudId', pm.response.json().id);",
+                  "pm.test('Pendiente', () => pm.expect(pm.response.json().estado).to.eql('Pendiente'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"proveedorId\": \"{{proveedorId}}\",\n  \"servicioId\": \"{{servicioId}}\",\n  \"fechaHora\": \"{{fechaCita}}T10:00:00\",\n  \"direccion\": \"Calle 5 # 38-20\",\n  \"barrio\": \"San Fernando\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "SOL-04 Cita propia que se cruza -> 400 (HU-12)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"proveedorId\": \"{{proveedorId}}\",\n  \"servicioId\": \"{{servicioId}}\",\n  \"fechaHora\": \"{{fechaCita}}T10:30:00\",\n  \"direccion\": \"Calle 5 # 38-20\",\n  \"barrio\": \"San Fernando\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "MIS-01 Mis solicitudes con estado vacío (HU-13)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes?estado=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": ""
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "MIS-02 Detalle muestra al especialista (HU-13)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Nombre del proveedor', () => pm.expect(pm.response.json().proveedorNombre).to.be.a('string'));",
+                  "pm.test('Sin teléfono antes de aceptar', () => pm.expect(pm.response.json().proveedorTelefono).to.eql(null));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/{{solicitudId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "{{solicitudId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "REC-PRO-01 Bandeja del proveedor con nombre del cliente (HU-14)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye clienteNombre', () => pm.expect(pm.response.json()[0].clienteNombre).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/proveedor/solicitudes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "proveedor",
+                "solicitudes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "RESP-01 Proponer otro horario (HU-15)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Sugerida', () => pm.expect(pm.response.json().estado).to.eql('Sugerida'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/contrapropuesta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "{{solicitudId}}",
+                "contrapropuesta"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevaFechaHora\": \"{{fechaCita}}T14:00:00\",\n  \"nota\": \"Ese día tengo libre en la tarde\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "RESP-02 El horario propuesto ya no se ofrece a otros (HU-15)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('14:00 bloqueado', () => pm.expect(pm.response.json().map(s => s.horaInicio)).to.not.include('14:00'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/slots-disponibles?proveedorId={{proveedorId}}&servicioId={{servicioId}}&fecha={{fechaCita}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "slots-disponibles"
+              ],
+              "query": [
+                {
+                  "key": "proveedorId",
+                  "value": "{{proveedorId}}"
+                },
+                {
+                  "key": "servicioId",
+                  "value": "{{servicioId}}"
+                },
+                {
+                  "key": "fecha",
+                  "value": "{{fechaCita}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "RESP-03 Cliente acepta la contrapropuesta (HU-16)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Aceptada', () => pm.expect(pm.response.json().estado).to.eql('Aceptada'));",
+                  "pm.test('Ahora ve el teléfono', () => pm.expect(pm.response.json().proveedorTelefono).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/contrapropuesta/aceptar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "{{solicitudId}}",
+                "contrapropuesta",
+                "aceptar"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "AGE-01 Agenda del proveedor con datos de la visita (HU-19)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const cita = pm.response.json().contenido[0];",
+                  "pm.test('Precio y cliente', () => { pm.expect(cita.servicioPrecio).to.be.above(0); pm.expect(cita.clienteNombre).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/proveedor/solicitudes/agenda?pagina=0&tamano=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "proveedor",
+                "solicitudes",
+                "agenda"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "10"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "FIN-01 Completar una cita futura -> 409 (HU-18)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/completar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "{{solicitudId}}",
+                "completar"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenProveedor}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"observaciones\": \"Todo bien\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "CAN-01 Cliente cancela la cita aceptada (HU-17)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Cancelada', () => pm.expect(pm.response.json().estado).to.eql('Cancelada'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "solicitudes",
+                "{{solicitudId}}",
+                "cancelar"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Me surgió un viaje\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "7. Cierre de sesión",
       "item": [
         {
@@ -2584,6 +3444,18 @@
     },
     {
       "key": "servicioInactivoId",
+      "value": ""
+    },
+    {
+      "key": "fechaCita",
+      "value": ""
+    },
+    {
+      "key": "diaCita",
+      "value": ""
+    },
+    {
+      "key": "solicitudId",
       "value": ""
     }
   ]

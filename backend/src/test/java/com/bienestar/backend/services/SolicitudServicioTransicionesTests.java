@@ -344,18 +344,14 @@ class SolicitudServicioTransicionesTests {
     }
 
     @Test
-    void cancelarSolicitudPorProveedorExitoso() {
+    void cancelarSolicitudPorProveedorFallaEnPendiente() {
         SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Pendiente");
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
         when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
 
-        SolicitudServicioResponseDTO respuesta = service.cancelarSolicitud("sol-1", "prov-1", new CancelarSolicitudDTO("Imprevisto operativo"));
-
-        assertNotNull(respuesta);
-        assertEquals("Cancelada", respuesta.getEstado());
-        assertEquals("PROVEEDOR", respuesta.getCanceladoPor());
-        assertEquals("Imprevisto operativo", respuesta.getMotivoCancelacion());
-        assertNotNull(respuesta.getFechaCancelacion());
+        // El proveedor no debe poder cancelar una solicitud en estado 'Pendiente'
+        assertThrows(EstadoSolicitudInvalidoException.class, () ->
+                service.cancelarSolicitud("sol-1", "prov-1", new CancelarSolicitudDTO("Imprevisto operativo")));
     }
 
     @Test

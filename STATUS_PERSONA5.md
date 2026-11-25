@@ -107,6 +107,7 @@ Ninguna nueva.
 | #90 | Hecho | El punto turquesa solo aparece en días con horario `DISPONIBLE`; los días de periodos `NO_DISPONIBLE`, sin horario o fuera de los 90 días se ven tachados y no se pueden elegir; **Hoy** solo selecciona hoy si se puede reservar. |
 | #91 | Hecho | Al cambiar de proveedor se cancela la carga anterior (`AbortController`) y se limpian fecha, hora, mensajes y el mes visual del calendario. Lo mismo al cambiar de servicio (insumos). |
 | #89 | Hecho | En modo oscuro `app.css` pintaba éxito (`#35D6D0`) y error (`#FF5597`) del mismo lila `#AAB4FF`; ahora cada uno conserva su color (turquesa / magenta), con variantes `/10`, `/15`, `/40`… cubiertas en ambos temas. El fondo detrás de la ficha del servicio usa `bg-black/60` para que siga oscuro en el tema claro. |
+| #97 | Hecho | Badge magenta con el número de solicitudes **Pendientes** en "Solicitudes" (proveedor) y de contrapropuestas **Sugeridas** en "Mis Solicitudes" (cliente); se actualiza al cambiar de pestaña. El banner dice "22 comunas y 15 corregimientos" en vez de zonas inventadas. La barra autenticada es un `<nav>`; Solicitar Servicio, Mis Solicitudes y Solicitudes recibidas tienen `<h1>`. `index.html` usa `/favicon.svg`. |
 | #98 | Hecho | El backend fija `America/Bogota` como zona de la JVM al arrancar (`BackendApplication`), en el JDBC (`serverTimezone=America/Bogota`) y en Jackson. "Mis Solicitudes" ahora interpreta y muestra las fechas en hora de Bogotá con `frontend/src/lib/fecha.ts` (las vistas del proveedor ya lo hacían). |
 | #34 | Hecho | Solo se puede reservar dentro de los próximos **90 días** (crear y listar horarios). |
 
@@ -116,7 +117,6 @@ Ninguna nueva.
 
 ## Pendientes y coordinación
 **No alcanzó el tiempo (límite de uso)**. Faltan, en orden sugerido:
-4. **#89 #97:** colores de éxito/error en `app.css` (modo oscuro), badges de pendientes, `<nav>`/`<h1>` y `favicon.svg`.
 
 ## Pasos de prueba en el navegador
 Prepara la base y arranca como dice "Cómo preparar y correr esta rama". Con un proveedor completo (título, zona, horario, servicio activo) y un cliente:

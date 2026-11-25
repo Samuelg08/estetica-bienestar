@@ -446,7 +446,7 @@
 <section class="max-w-7xl mx-auto" in:fly={transicionEntradaVista()}>
   <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
     <div>
-      <h2 class="text-xl font-bold text-[#F7F5FC]">Solicitudes recibidas</h2>
+      <h1 class="text-xl font-bold text-[#F7F5FC]">Solicitudes recibidas</h1>
       <p class="text-sm text-[#A5A1B3]">Solicitudes de servicio dirigidas a tu cuenta.</p>
     </div>
     <button

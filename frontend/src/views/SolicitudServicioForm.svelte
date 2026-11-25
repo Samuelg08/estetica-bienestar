@@ -327,9 +327,9 @@
       <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#8060FF]">
         Agendamiento a Domicilio • HU-012
       </span>
-      <h2 class=" text-3xl font-extrabold text-[#F7F5FC] tracking-tight mt-2">
+      <h1 class=" text-3xl font-extrabold text-[#F7F5FC] tracking-tight mt-2">
         Crear Solicitud de Servicio
-      </h2>
+      </h1>
       <p class="text-[#A5A1B3] text-sm mt-2 leading-relaxed">
         Selecciona un especialista de bienestar y el servicio que deseas recibir a domicilio en Santiago de Cali. Conservarás las condiciones del catálogo vigentes al momento del envío.
       </p>

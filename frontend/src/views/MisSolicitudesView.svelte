@@ -245,7 +245,7 @@
 
 <section class="max-w-6xl mx-auto" aria-labelledby="titulo-mis-solicitudes">
     <header class="mb-4">
-        <h2 id="titulo-mis-solicitudes" class="text-xl font-bold text-[#F7F5FC]">Mis Solicitudes</h2>
+        <h1 id="titulo-mis-solicitudes" class="text-xl font-bold text-[#F7F5FC]">Mis Solicitudes</h1>
         <p class="text-sm text-[#A5A1B3]">Consulta el estado actual y las fechas principales de tus solicitudes y reservas.</p>
     </header>
 

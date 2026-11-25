@@ -25,12 +25,6 @@ public class Proveedor {
     @Column(name = "USUARIO_id", length = 36, nullable = false)
     private String usuarioId;
 
-    @Column(name = "zona_atencion", length = 100)
-    private String zonaAtencion;
-
-    @Column(name = "descripcion_perfil", length = 500)
-    private String descripcionPerfil;
-
     @Column(name = "nombre_completo", length = 100)
     private String nombreCompleto;
 
@@ -113,8 +107,6 @@ public class Proveedor {
 
     public static class ProveedorBuilder {
         private String usuarioId;
-        private String zonaAtencion;
-        private String descripcionPerfil;
         private String nombreCompleto;
         private String tituloProfesional;
         private Integer aniosExperiencia;
@@ -128,16 +120,6 @@ public class Proveedor {
 
         public ProveedorBuilder usuarioId(String usuarioId) {
             this.usuarioId = usuarioId;
-            return this;
-        }
-
-        public ProveedorBuilder zonaAtencion(String zonaAtencion) {
-            this.zonaAtencion = zonaAtencion;
-            return this;
-        }
-
-        public ProveedorBuilder descripcionPerfil(String descripcionPerfil) {
-            this.descripcionPerfil = descripcionPerfil;
             return this;
         }
 
@@ -174,8 +156,6 @@ public class Proveedor {
                     aniosExperiencia,
                     telefono
             );
-            proveedor.setZonaAtencion(zonaAtencion);
-            proveedor.setDescripcionPerfil(descripcionPerfil);
             proveedor.setUsuario(usuario);
             return proveedor;
         }

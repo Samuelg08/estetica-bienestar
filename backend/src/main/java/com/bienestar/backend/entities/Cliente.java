@@ -27,19 +27,16 @@ public class Cliente {
     @Column(name = "USUARIO_id", length = 36, nullable = false)
     private String usuarioId;
 
-    @Column(name = "direccion_principal", length = 200)
-    private String direccionPrincipal;
-
     @Column(name = "nombre_completo", length = 100)
     private String nombreCompleto;
 
     @Column(name = "telefono", length = 20)
     private String telefono;
 
-    @Column(name = "direccion_atencion", length = 200)
+    @Column(name = "direccion_atencion", length = 100)
     private String direccionAtencion;
 
-    @Column(name = "barrio_comuna", length = 60)
+    @Column(name = "barrio_comuna", length = 50)
     private String barrioComuna;
 
     @OneToOne(fetch = FetchType.LAZY)
@@ -53,7 +50,6 @@ public class Cliente {
         this.nombreCompleto = nombreCompleto;
         this.telefono = telefono;
         this.direccionAtencion = direccionAtencion;
-        this.direccionPrincipal = direccionAtencion;
         this.barrioComuna = barrioComuna;
     }
 
@@ -70,13 +66,5 @@ public class Cliente {
             return usuarioId;
         }
         return usuario != null ? usuario.getId() : null;
-    }
-
-    public String getDireccionPrincipal() {
-        return direccionPrincipal != null ? direccionPrincipal : direccionAtencion;
-    }
-
-    public String getDireccionAtencion() {
-        return direccionAtencion != null ? direccionAtencion : direccionPrincipal;
     }
 }

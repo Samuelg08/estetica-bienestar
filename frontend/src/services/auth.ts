@@ -1,19 +1,11 @@
+import { mensajeDeErrorApi } from '../lib/api-error';
 import type { AuthResponse, RegistroRequest, RegistroResponse, UsuarioAutenticado } from '../types/auth';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
 const AUTH_URL = `${API_BASE}/auth`;
 
-// El backend responde con "mensaje" (GlobalExceptionHandler) o con "message" (SecurityConfig),
-// así que se aceptan las dos claves.
 function mensajeDeError(payload: unknown, status: number): string {
-    if (typeof payload === 'object' && payload !== null) {
-        const datos = payload as Record<string, unknown>;
-        for (const clave of ['mensaje', 'message']) {
-            const valor = datos[clave];
-            if (typeof valor === 'string' && valor.trim()) return valor;
-        }
-    }
-    return `No fue posible completar la solicitud (${status}).`;
+    return mensajeDeErrorApi(payload, `No fue posible completar la solicitud (${status}).`);
 }
 
 export async function restablecerPassword(token: string, nuevaContrasena: string): Promise<string> {

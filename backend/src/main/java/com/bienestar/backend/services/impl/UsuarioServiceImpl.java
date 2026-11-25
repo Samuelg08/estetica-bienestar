@@ -90,7 +90,6 @@ public class UsuarioServiceImpl implements IUsuarioService {
         if (request.getRol() == RolUsuario.CLIENTE) {
             String direccion = request.getDireccionPrincipal().trim();
             Cliente cliente = Cliente.builder()
-                    .direccionPrincipal(direccion)
                     .direccionAtencion(direccion)
                     .nombreCompleto(nombreCompleto)
                     .telefono(telefonoLimpio)
@@ -107,22 +106,12 @@ public class UsuarioServiceImpl implements IUsuarioService {
         }
 
         if (request.getRol() == RolUsuario.PROVEEDOR) {
-            String zonaAtencionTexto = request.getZonaAtencion() != null ? request.getZonaAtencion().trim() : "";
-            if (zonaAtencionTexto.isEmpty() && !zonas.isEmpty()) {
-                zonaAtencionTexto = String.join(", ", zonas.stream().map(ZonaAtencion::getNombre).toList());
-            }
-            if (zonaAtencionTexto.length() > 100) {
-                zonaAtencionTexto = zonaAtencionTexto.substring(0, 97) + "...";
-            }
-
             Proveedor proveedor = Proveedor.builder()
                     .usuario(guardado)
                     .nombreCompleto(nombreCompleto)
                     .telefono(telefonoLimpio)
-                    .tituloProfesional("")
-                    .aniosExperiencia(0)
-                    .zonaAtencion(zonaAtencionTexto)
-                    .descripcionPerfil(textoOpcional(request.getDescripcionPerfil()))
+                    .tituloProfesional(null)
+                    .aniosExperiencia(null)
                     .build();
             proveedorRepository.saveAndFlush(proveedor);
             PerfilProveedor perfil = PerfilProveedor.builder()
@@ -156,9 +145,6 @@ public class UsuarioServiceImpl implements IUsuarioService {
         } else if (request.getRol() == RolUsuario.PROVEEDOR) {
             if (esVacio(request.getTelefono())) {
                 errores.put("telefono", "El teléfono es obligatorio para proveedores");
-            }
-            if (esVacio(request.getZonaAtencion()) && (request.getZonasAtencionIds() == null || request.getZonasAtencionIds().isEmpty())) {
-                errores.put("zonaAtencion", "La zona de atención es obligatoria para proveedores");
             }
             if (request.getZonasAtencionIds() == null || request.getZonasAtencionIds().isEmpty()) {
                 errores.put("zonasAtencionIds", "Selecciona al menos una zona de atención");

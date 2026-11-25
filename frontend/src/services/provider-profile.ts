@@ -1,3 +1,4 @@
+import { mensajeDeErrorApi } from '../lib/api-error';
 import type { PerfilProveedor, PerfilProveedorRequest, ZonaAtencion } from '../types/provider-profile';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
@@ -10,9 +11,18 @@ function esZonaAtencion(value: unknown): value is ZonaAtencion {
         && 'nombre' in value && typeof value.nombre === 'string';
 }
 
+function textoONulo(origen: object, campo: string): boolean {
+    const valor = (origen as Record<string, unknown>)[campo];
+    return valor === undefined || valor === null || typeof valor === 'string';
+}
+
 function esPerfilProveedor(value: unknown): value is PerfilProveedor {
     return typeof value === 'object' && value !== null
         && 'proveedorId' in value && typeof value.proveedorId === 'string'
+        && textoONulo(value, 'correo')
+        && textoONulo(value, 'nombres')
+        && textoONulo(value, 'apellidos')
+        && textoONulo(value, 'telefono')
         && 'tituloProfesional' in value && typeof value.tituloProfesional === 'string'
         && 'aniosExperiencia' in value && typeof value.aniosExperiencia === 'number'
         && 'descripcionProfesional' in value
@@ -26,10 +36,7 @@ function esPerfilProveedor(value: unknown): value is PerfilProveedor {
 async function leerZonas(response: Response): Promise<ZonaAtencion[]> {
     const payload: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-        const message = typeof payload === 'object' && payload !== null
-            && 'message' in payload && typeof payload.message === 'string'
-            ? payload.message
-            : `No fue posible consultar las zonas (${response.status}).`;
+        const message = mensajeDeErrorApi(payload, `No fue posible consultar las zonas (${response.status}).`);
         throw new Error(message);
     }
     if (!Array.isArray(payload) || !payload.every(esZonaAtencion)) {
@@ -41,10 +48,7 @@ async function leerZonas(response: Response): Promise<ZonaAtencion[]> {
 async function leerPerfil(response: Response): Promise<PerfilProveedor> {
     const payload: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-        const message = typeof payload === 'object' && payload !== null
-            && 'message' in payload && typeof payload.message === 'string'
-            ? payload.message
-            : `No fue posible consultar el perfil (${response.status}).`;
+        const message = mensajeDeErrorApi(payload, `No fue posible consultar el perfil (${response.status}).`);
         throw new Error(message);
     }
     if (!esPerfilProveedor(payload)) {

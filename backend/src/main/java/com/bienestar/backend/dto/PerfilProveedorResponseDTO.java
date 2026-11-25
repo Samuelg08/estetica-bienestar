@@ -9,6 +9,10 @@ import java.util.List;
 @Builder
 public class PerfilProveedorResponseDTO {
     String proveedorId;
+    String correo;
+    String nombres;
+    String apellidos;
+    String telefono;
     String tituloProfesional;
     Integer aniosExperiencia;
     String descripcionProfesional;

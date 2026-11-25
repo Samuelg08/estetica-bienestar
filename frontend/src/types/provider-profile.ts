@@ -1,5 +1,9 @@
 export interface PerfilProveedor {
   proveedorId: string;
+  correo: string | null;
+  nombres: string | null;
+  apellidos: string | null;
+  telefono: string | null;
   tituloProfesional: string;
   aniosExperiencia: number;
   descripcionProfesional: string | null;
@@ -8,6 +12,9 @@ export interface PerfilProveedor {
 }
 
 export interface PerfilProveedorRequest {
+  nombres: string;
+  apellidos: string;
+  telefono: string;
   tituloProfesional: string;
   aniosExperiencia: number;
   descripcionProfesional: string;

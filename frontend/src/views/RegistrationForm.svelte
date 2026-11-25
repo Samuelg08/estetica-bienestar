@@ -52,7 +52,6 @@
         zonasSeleccionadas = [...zonasSeleccionadas, zona];
         busquedaZona = '';
         mostrarOpciones = false;
-        delete errores.zonaAtencion;
         delete errores.zonasAtencionIds;
     }
 
@@ -96,11 +95,9 @@
 
             if (zonasSeleccionadas.length === 0) {
                 const mensaje = 'Selecciona al menos una zona de atención.';
-                errores.zonaAtencion = mensaje;
                 errores.zonasAtencionIds = mensaje;
             } else if (zonasSeleccionadas.length > 37) {
                 const mensaje = 'Puedes seleccionar hasta 37 zonas.';
-                errores.zonaAtencion = mensaje;
                 errores.zonasAtencionIds = mensaje;
             }
 
@@ -143,8 +140,6 @@
             registro.direccionPrincipal = direccionPrincipal.trim();
         } else {
             registro.telefono = telefono.trim();
-            const nombres = zonasSeleccionadas.map((zona) => zona.nombre).join(', ');
-            registro.zonaAtencion = nombres.length <= 100 ? nombres : `${nombres.slice(0, 97)}...`;
             registro.zonasAtencionIds = zonasSeleccionadas.map((zona) => zona.id);
             const descripcion = descripcionPerfil.trim();
             if (descripcion) registro.descripcionPerfil = descripcion;
@@ -175,20 +170,6 @@
                 Regístrate como cliente o proveedor para comenzar a usar la plataforma.
             </p>
         </header>
-
-        {#if mensajeExito}
-            <div class="mb-6 p-4 bg-[#20202B] border border-[#35D6D0]/60 rounded-2xl text-sm text-[#F7F5FC]" role="status" in:fade={transicionSuave()}>
-                <strong class="font-bold block text-[#35D6D0]">Cuenta creada</strong>
-                <span class="text-[#A5A1B3]">{mensajeExito}</span>
-            </div>
-        {/if}
-
-        {#if mensajeError}
-            <div class="mb-6 p-4 bg-[#20202B] border border-[#FF5597]/60 rounded-2xl text-sm text-[#F7F5FC]" role="alert" in:fade={transicionSuave()}>
-                <strong class="font-bold block text-[#FF5597]">No se pudo completar el registro</strong>
-                <span class="text-[#A5A1B3]">{mensajeError}</span>
-            </div>
-        {/if}
 
         <form onsubmit={handleSubmit} class="space-y-5" novalidate>
             <div>
@@ -263,7 +244,7 @@
                                         </span>
                                     {/each}
                                 </div>
-                                <input id="zonaAtencion" value={busquedaZona} oninput={(event) => { busquedaZona = event.currentTarget.value; mostrarOpciones = true; }} onfocus={() => mostrarOpciones = true} onkeydown={(event) => { if (event.key === 'Escape') mostrarOpciones = false; }} disabled={zonasSeleccionadas.length >= 37} aria-expanded={mostrarOpciones && zonasSeleccionadas.length < 37} aria-controls="opciones-zonas-registro" autocomplete="off" required={zonasSeleccionadas.length === 0} aria-invalid={!!(errores.zonaAtencion || errores.zonasAtencionIds)} aria-describedby={(errores.zonaAtencion || errores.zonasAtencionIds) ? 'error-zona' : undefined} class="w-full bg-transparent px-1 py-2 text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 outline-none disabled:cursor-not-allowed disabled:opacity-60" placeholder={zonasSeleccionadas.length >= 37 ? 'Seleccionaste las 37 zonas disponibles' : 'Busca y selecciona tus comunas o corregimientos...'} />
+                                <input id="zonaAtencion" value={busquedaZona} oninput={(event) => { busquedaZona = event.currentTarget.value; mostrarOpciones = true; }} onfocus={() => mostrarOpciones = true} onkeydown={(event) => { if (event.key === 'Escape') mostrarOpciones = false; }} disabled={zonasSeleccionadas.length >= 37} aria-expanded={mostrarOpciones && zonasSeleccionadas.length < 37} aria-controls="opciones-zonas-registro" autocomplete="off" required={zonasSeleccionadas.length === 0} aria-invalid={!!errores.zonasAtencionIds} aria-describedby={errores.zonasAtencionIds ? 'error-zona' : undefined} class="w-full bg-transparent px-1 py-2 text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 outline-none disabled:cursor-not-allowed disabled:opacity-60" placeholder={zonasSeleccionadas.length >= 37 ? 'Seleccionaste las 37 zonas disponibles' : 'Busca y selecciona tus comunas o corregimientos...'} />
                                 {#if mostrarOpciones && zonasSeleccionadas.length < 37}
                                     <div id="opciones-zonas-registro" role="listbox" aria-label="Zonas disponibles" class="absolute left-0 right-0 top-full z-20 mt-2 max-h-56 overflow-y-auto rounded-xl border border-[#34313F] bg-[#1C1B26] p-2 shadow-2xl" in:fade={transicionSuave(140)}>
                                         {#each zonasFiltradas as zona (zona.id)}
@@ -277,7 +258,7 @@
                             <p class="mt-2 text-xs text-[#A5A1B3]">ℹ️ Tenemos 37 zonas. Son informativas; es decir, no calculamos distancias ni validamos cobertura.</p>
                             <p class="mt-1 text-xs font-semibold text-[#35D6D0]">{zonasSeleccionadas.length} {zonasSeleccionadas.length === 1 ? 'seleccionada' : 'seleccionadas'}</p>
                             {#if errorCargaZonas}<span class="mt-1 block text-xs text-[#FF5597]">{errorCargaZonas}</span>{/if}
-                            {#if errores.zonasAtencionIds || errores.zonaAtencion}<span id="error-zona" class="text-xs text-[#FF5597] mt-1 block">{errores.zonasAtencionIds || errores.zonaAtencion}</span>{/if}
+                            {#if errores.zonasAtencionIds}<span id="error-zona" class="text-xs text-[#FF5597] mt-1 block">{errores.zonasAtencionIds}</span>{/if}
                         </div>
                     </div>
                     <div>
@@ -286,6 +267,20 @@
                         <span id="ayuda-descripcion" class="text-[10px] text-[#A5A1B3] mt-1 block">Opcional. Máximo {MAX_DESCRIPCION} caracteres.</span>
                         {#if errores.descripcionPerfil}<span class="text-xs text-[#FF5597] mt-1 block">{errores.descripcionPerfil}</span>{/if}
                     </div>
+                </div>
+            {/if}
+
+            {#if mensajeExito}
+                <div class="p-4 bg-[#20202B] border border-[#35D6D0]/60 rounded-2xl text-sm text-[#F7F5FC]" role="status" in:fade={transicionSuave()}>
+                    <strong class="font-bold block text-[#35D6D0]">Cuenta creada</strong>
+                    <span class="text-[#A5A1B3]">{mensajeExito}</span>
+                </div>
+            {/if}
+
+            {#if mensajeError}
+                <div class="p-4 bg-[#20202B] border border-[#FF5597]/60 rounded-2xl text-sm text-[#F7F5FC]" role="alert" in:fade={transicionSuave()}>
+                    <strong class="font-bold block text-[#FF5597]">No se pudo completar el registro</strong>
+                    <span class="text-[#A5A1B3]">{mensajeError}</span>
                 </div>
             {/if}
 

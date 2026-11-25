@@ -5,6 +5,7 @@ import com.bienestar.backend.dto.PerfilProveedorResponseDTO;
 import com.bienestar.backend.dto.ZonaAtencionResponseDTO;
 import com.bienestar.backend.entities.PerfilProveedor;
 import com.bienestar.backend.entities.Proveedor;
+import com.bienestar.backend.entities.Usuario;
 import com.bienestar.backend.entities.ZonaAtencion;
 import com.bienestar.backend.repositories.PerfilProveedorRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
@@ -43,10 +44,7 @@ public class PerfilProveedorServiceImpl implements IPerfilProveedorService {
     public PerfilProveedorResponseDTO consultar(String proveedorId) {
         Proveedor proveedor = buscarProveedor(proveedorId);
         PerfilProveedor perfil = perfilRepository.findById(proveedorId)
-                .orElse(PerfilProveedor.builder()
-                        .proveedorId(proveedorId)
-                        .descripcionProfesional(proveedor.getDescripcionPerfil())
-                        .build());
+                .orElse(PerfilProveedor.builder().proveedorId(proveedorId).build());
         List<ZonaAtencion> zonas = perfil.getZonasAtencion().stream().toList();
         return respuesta(proveedor, perfil, zonas);
     }
@@ -55,8 +53,16 @@ public class PerfilProveedorServiceImpl implements IPerfilProveedorService {
     @Transactional
     public PerfilProveedorResponseDTO actualizar(String proveedorId, PerfilProveedorRequestDTO request) {
         Proveedor proveedor = buscarProveedor(proveedorId);
+        Usuario usuario = buscarUsuario(proveedor);
+        String nombres = request.getNombres().trim();
+        String apellidos = request.getApellidos().trim();
+        String telefono = request.getTelefono().trim();
+        usuario.setNombre(nombres);
+        usuario.setApellido(apellidos);
+        usuario.setTelefono(telefono);
+        proveedor.setNombreCompleto(nombres + " " + apellidos);
+        proveedor.setTelefono(telefono);
         proveedor.actualizarDatosProfesionales(request.getTituloProfesional().trim(), request.getAniosExperiencia());
-        proveedor.setDescripcionPerfil(limpiar(request.getDescripcionProfesional()));
 
         PerfilProveedor perfil = perfilRepository.findById(proveedorId)
                 .orElse(PerfilProveedor.builder().proveedorId(proveedorId).build());
@@ -79,14 +85,6 @@ public class PerfilProveedorServiceImpl implements IPerfilProveedorService {
                         && !zonasLegadasActuales.contains(zona.getId()))) {
             throw new ZonasAtencionInvalidasException("Selecciona únicamente zonas del catálogo predeterminado");
         }
-        String resumenZonas = zonas.stream()
-                .sorted(comparadorZonas())
-                .map(ZonaAtencion::getNombre)
-                .collect(Collectors.joining(", "));
-        if (resumenZonas.length() > 100) {
-            resumenZonas = resumenZonas.substring(0, 97) + "...";
-        }
-        proveedor.setZonaAtencion(resumenZonas.isEmpty() ? null : resumenZonas);
 
         perfil.setZonasAtencion(new HashSet<>(zonas));
         perfilRepository.save(perfil);
@@ -109,6 +107,14 @@ public class PerfilProveedorServiceImpl implements IPerfilProveedorService {
                 .orElseThrow(() -> new EntityNotFoundException("No se encontró el perfil del proveedor"));
     }
 
+    private Usuario buscarUsuario(Proveedor proveedor) {
+        Usuario usuario = proveedor.getUsuario();
+        if (usuario == null) {
+            throw new EntityNotFoundException("No se encontró la cuenta del proveedor");
+        }
+        return usuario;
+    }
+
     private String limpiar(String valor) {
         return valor == null || valor.isBlank() ? null : valor.trim();
     }
@@ -118,8 +124,13 @@ public class PerfilProveedorServiceImpl implements IPerfilProveedorService {
             PerfilProveedor perfil,
             List<ZonaAtencion> zonas
     ) {
+        Usuario usuario = proveedor.getUsuario();
         return PerfilProveedorResponseDTO.builder()
                 .proveedorId(proveedor.getUsuarioId())
+                .correo(usuario != null ? usuario.getCorreo() : null)
+                .nombres(usuario != null ? usuario.getNombre() : null)
+                .apellidos(usuario != null ? usuario.getApellido() : null)
+                .telefono(proveedor.getTelefono())
                 .tituloProfesional(proveedor.getTituloProfesional())
                 .aniosExperiencia(proveedor.getAniosExperiencia())
                 .descripcionProfesional(perfil.getDescripcionProfesional())

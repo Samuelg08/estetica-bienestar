@@ -1,5 +1,6 @@
 export interface ClientProfileRequest {
-    nombreCompleto: string;
+    nombres: string;
+    apellidos: string;
     telefono: string;
     direccionAtencion: string;
     barrioComuna: string;
@@ -7,7 +8,8 @@ export interface ClientProfileRequest {
 
 export interface ClientProfileResponse {
     correo: string;
-    nombreCompleto: string | null;
+    nombres: string | null;
+    apellidos: string | null;
     telefono: string | null;
     direccionAtencion: string | null;
     barrioComuna: string | null;

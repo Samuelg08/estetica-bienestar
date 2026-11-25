@@ -6,7 +6,7 @@ SET @fecha_respuesta_existe := (
 );
 SET @fecha_respuesta_ddl := IF(
     @fecha_respuesta_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN fecha_respuesta DATETIME NULL AFTER motivo_cancelacion',
+    'ALTER TABLE solicitudes_servicio ADD COLUMN fecha_respuesta DATETIME NULL AFTER motivo_cancelacion',
     'SELECT 1'
 );
 PREPARE sentencia_fecha_respuesta FROM @fecha_respuesta_ddl;
@@ -21,7 +21,7 @@ SET @fecha_contrapropuesta_inicio_existe := (
 );
 SET @fecha_contrapropuesta_inicio_ddl := IF(
     @fecha_contrapropuesta_inicio_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN fecha_contrapropuesta_inicio DATETIME NULL AFTER fecha_respuesta',
+    'ALTER TABLE solicitudes_servicio ADD COLUMN fecha_contrapropuesta_inicio DATETIME NULL AFTER fecha_respuesta',
     'SELECT 1'
 );
 PREPARE sentencia_fecha_contrapropuesta_inicio FROM @fecha_contrapropuesta_inicio_ddl;
@@ -36,7 +36,7 @@ SET @fecha_contrapropuesta_fin_existe := (
 );
 SET @fecha_contrapropuesta_fin_ddl := IF(
     @fecha_contrapropuesta_fin_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN fecha_contrapropuesta_fin DATETIME NULL AFTER fecha_contrapropuesta_inicio',
+    'ALTER TABLE solicitudes_servicio ADD COLUMN fecha_contrapropuesta_fin DATETIME NULL AFTER fecha_contrapropuesta_inicio',
     'SELECT 1'
 );
 PREPARE sentencia_fecha_contrapropuesta_fin FROM @fecha_contrapropuesta_fin_ddl;
@@ -51,7 +51,7 @@ SET @nota_contrapropuesta_existe := (
 );
 SET @nota_contrapropuesta_ddl := IF(
     @nota_contrapropuesta_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN nota_contrapropuesta VARCHAR(255) NULL AFTER fecha_contrapropuesta_fin',
+    'ALTER TABLE solicitudes_servicio ADD COLUMN nota_contrapropuesta VARCHAR(255) NULL AFTER fecha_contrapropuesta_fin',
     'SELECT 1'
 );
 PREPARE sentencia_nota_contrapropuesta FROM @nota_contrapropuesta_ddl;
@@ -66,7 +66,7 @@ SET @cancelado_por_existe := (
 );
 SET @cancelado_por_ddl := IF(
     @cancelado_por_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN cancelado_por VARCHAR(20) NULL AFTER nota_contrapropuesta',
+    'ALTER TABLE solicitudes_servicio ADD COLUMN cancelado_por VARCHAR(20) NULL AFTER nota_contrapropuesta',
     'SELECT 1'
 );
 PREPARE sentencia_cancelado_por FROM @cancelado_por_ddl;
@@ -81,7 +81,7 @@ SET @fecha_cancelacion_existe := (
 );
 SET @fecha_cancelacion_ddl := IF(
     @fecha_cancelacion_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN fecha_cancelacion DATETIME NULL AFTER cancelado_por',
+    'ALTER TABLE solicitudes_servicio ADD COLUMN fecha_cancelacion DATETIME NULL AFTER cancelado_por',
     'SELECT 1'
 );
 PREPARE sentencia_fecha_cancelacion FROM @fecha_cancelacion_ddl;
@@ -96,7 +96,7 @@ SET @fecha_completada_existe := (
 );
 SET @fecha_completada_ddl := IF(
     @fecha_completada_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN fecha_completada DATETIME NULL AFTER fecha_cancelacion',
+    'ALTER TABLE solicitudes_servicio ADD COLUMN fecha_completada DATETIME NULL AFTER fecha_cancelacion',
     'SELECT 1'
 );
 PREPARE sentencia_fecha_completada FROM @fecha_completada_ddl;
@@ -111,20 +111,20 @@ SET @version_existe := (
 );
 SET @version_ddl := IF(
     @version_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN version BIGINT NOT NULL DEFAULT 0 AFTER fecha_ultima_actualizacion',
+    'ALTER TABLE solicitudes_servicio ADD COLUMN version BIGINT NOT NULL DEFAULT 0 AFTER fecha_ultima_actualizacion',
     'SELECT 1'
 );
 PREPARE sentencia_version FROM @version_ddl;
 EXECUTE sentencia_version;
 DEALLOCATE PREPARE sentencia_version;
 
-UPDATE SOLICITUDES_SERVICIO
+UPDATE solicitudes_servicio
 SET version = 0
 WHERE version IS NULL;
 
-ALTER TABLE SOLICITUDES_SERVICIO
+ALTER TABLE solicitudes_servicio
     MODIFY COLUMN version BIGINT NOT NULL DEFAULT 0;
 
-UPDATE SOLICITUDES_SERVICIO
+UPDATE solicitudes_servicio
 SET estado = 'Sugerida'
 WHERE estado = 'Contrapropuesta';

@@ -13,18 +13,19 @@ apuntaban a nombres en MAYÚSCULA, lo que rompe `ddl-auto=validate` en Linux.
 | Proveedor.java | `@Table(name = "PROVEEDORES")` | `@Table(name = "proveedores")` |
 | Servicio.java | `@Table(name = "SERVICIOS")` | `@Table(name = "servicios")` |
 | Usuario.java | `@Table(name = "USUARIOS")` | `@Table(name = "usuarios")` |
-| ZonaAtencion.java | `@Table(name = "ZONAS_ATENCION_PROVEEDOR")` | `@Table(name = "zonas_atencion_proveedor")` |
+| ZonaAtencion.java | `@Table(name = "ZONAS_ATENCION")` | `@Table(name = "zonas_atencion")` |
 
 ## Documentación (solo menciones de nombres de tabla)
 - docs/GUIA_DESARROLLO.md: `USUARIOS`, `PROVEEDORES`, `SERVICIOS`, `CLIENTES` -> minúscula
 - auditoria_arquitectura.md: `USUARIOS`, `CLIENTES`, `PROVEEDORES`, `SERVICIOS` -> minúscula
 
-## No modificado (a revisar)
-Nombres de COLUMNA con mayúsculas mezcladas: `USUARIO_id` (clientes, proveedores)
-y `PROVEEDORES_USUARIO_id` (servicios). Las columnas NO son sensibles a
-mayúsculas en MySQL, así que no rompen en Linux; se dejaron igual en entidades
-y en schema.sql para no tocar el esquema. Si quieres uniformidad, se pueden
-pasar a `usuario_id` / `proveedores_usuario_id` en ambos lados.
+## Columnas
+Las entidades declaran columnas como `USUARIO_id` (clientes, proveedores),
+`PROVEEDORES_USUARIO_id` (servicios, disponibilidad) y `SERVICIO_id`
+(insumos, multimedia). La estrategia de nombres por defecto de Spring Boot
+las convierte a minúscula (`usuario_id`, `proveedores_usuario_id`,
+`servicio_id`), igual que las tablas. `database/schema.sql` usa esos nombres
+físicos en minúscula para coincidir con lo que genera Hibernate.
 
-`database/*.sql`, repositorios (JPQL usa nombres de entidad), tests y
-`application.properties` ya estaban bien; no requirieron cambios.
+La tabla `zonas_atencion_proveedor` es heredada; solo la lee
+`database/migrations/002_catalogo_zonas_atencion.sql` si todavía existe.

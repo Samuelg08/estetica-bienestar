@@ -24,7 +24,6 @@ public class EmailService {
             helper.setTo(destinatario);
             helper.setSubject("Restablecimiento de Contraseña - Bienestar en Casa");
 
-            // Plantilla HTML con botón e hipervínculo cliqueable
             String contenidoHtml = """
                 <div style="font-family: Arial, sans-serif; padding: 20px; color: #333; max-width: 500px; margin: auto;">
                     <h2 style="color: #007bff;">Recuperación de Contraseña</h2>
@@ -45,7 +44,6 @@ public class EmailService {
                 </div>
             """.formatted(urlEnlace, urlEnlace, urlEnlace);
 
-            // El segundo argumento 'true' habilita la renderización de HTML
             helper.setText(contenidoHtml, true);
 
             mailSender.send(message);

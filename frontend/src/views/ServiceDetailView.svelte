@@ -367,7 +367,7 @@
             onclick={onVolver}
             in:fade={transicionSuave(180)}
             out:fade={transicionSuave(150)}
-            class="fixed inset-0 bg-[#101017]/70 backdrop-blur-xs cursor-default"
+            class="fixed inset-0 bg-black/60 backdrop-blur-xs cursor-default"
         ></button>
 
         <aside

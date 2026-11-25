@@ -31,6 +31,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.Mockito.when;
@@ -270,5 +271,49 @@ class ExploracionControllerTests {
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/solicitudes/sol-1/aceptar"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void proveedorPuedeConsultarBloquesDeContrapropuestaYClienteNoPuede() throws Exception {
+        String tokenProveedor = generarToken("proveedor-slots@prueba.com", RolUsuario.PROVEEDOR);
+        String tokenCliente = generarToken("cliente-slots@prueba.com", RolUsuario.CLIENTE);
+        LocalDate fecha = LocalDate.now().plusDays(5);
+        when(solicitudServicioService.consultarSlotsContrapropuesta(
+                org.mockito.ArgumentMatchers.eq("sol-slots"),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(fecha)
+        )).thenReturn(List.of());
+        when(solicitudServicioService.consultarSlotsDisponibles(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(fecha)
+        )).thenReturn(List.of());
+        when(solicitudServicioService.consultarDisponibilidadProveedor(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/solicitudes/sol-slots/slots-contrapropuesta")
+                        .param("fecha", fecha.toString())
+                        .header("Authorization", "Bearer " + tokenProveedor))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/solicitudes/sol-slots/slots-contrapropuesta")
+                        .param("fecha", fecha.toString())
+                        .header("Authorization", "Bearer " + tokenCliente))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/solicitudes/sol-slots/slots-contrapropuesta")
+                        .param("fecha", fecha.toString()))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/solicitudes/slots-disponibles")
+                        .param("proveedorId", "prov-slots")
+                        .param("servicioId", "serv-slots")
+                        .param("fecha", fecha.toString())
+                        .header("Authorization", "Bearer " + tokenProveedor))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/solicitudes/proveedores/prov-slots/disponibilidad")
+                        .header("Authorization", "Bearer " + tokenProveedor))
+                .andExpect(status().isOk());
     }
 }

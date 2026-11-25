@@ -70,6 +70,15 @@ public class SolicitudServicioController {
         return ResponseEntity.ok(slots);
     }
 
+    @GetMapping("/{id}/slots-contrapropuesta")
+    public ResponseEntity<List<SlotHorarioDTO>> consultarSlotsContrapropuesta(
+            @PathVariable String id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ResponseEntity.ok(solicitudServicioService.consultarSlotsContrapropuesta(id, jwt.getSubject(), fecha));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<SolicitudServicioResponseDTO> consultarDetalle(
             @PathVariable String id,

@@ -40,6 +40,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -895,5 +896,63 @@ class SolicitudServicioServiceTests {
         assertFalse(horasInicio.contains("10:00"));
         assertFalse(horasInicio.contains("10:30"));
         assertFalse(horasInicio.contains("11:00"));
+    }
+
+    @Test
+    void consultarSlotsContrapropuestaUsaDuracionConservadaYExcluyeLaSolicitudActual() {
+        String proveedorId = "prov-propuesta-1";
+        String solicitudId = "sol-propuesta-1";
+        LocalDate fecha = LocalDate.now().plusDays(7);
+        String diaCodigo = obtenerCodigoDiaSemana(fecha.getDayOfWeek().getValue());
+        SolicitudServicio solicitud = SolicitudServicio.builder()
+                .id(solicitudId)
+                .proveedorId(proveedorId)
+                .servicioId("serv-propuesta-1")
+                .servicioNombre("Servicio con duración conservada")
+                .servicioDuracionMinutos(50)
+                .fechaHoraInicio(fecha.atTime(9, 0))
+                .fechaHoraFin(fecha.atTime(9, 50))
+                .estado("Pendiente")
+                .build();
+
+        when(solicitudServicioRepository.findById(solicitudId)).thenReturn(Optional.of(solicitud));
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                proveedorId, "N", fecha, fecha)).thenReturn(false);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(Disponibilidad.builder()
+                        .proveedorId(proveedorId)
+                        .diaSemana(diaCodigo)
+                        .horaInicio(LocalTime.of(8, 0))
+                        .horaFin(LocalTime.of(10, 30))
+                        .tipo("D")
+                        .build()));
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
+                eq(proveedorId), eq(Set.of("Aceptada")), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59))))
+                .thenReturn(List.of(solicitud));
+
+        List<com.bienestar.backend.dto.SlotHorarioDTO> slots =
+                service.consultarSlotsContrapropuesta(solicitudId, proveedorId, fecha);
+
+        assertTrue(slots.stream().anyMatch(slot -> slot.getHoraInicio().equals("09:00") && slot.getHoraFin().equals("09:50")));
+        assertTrue(slots.stream().allMatch(slot -> slot.getHoraInicio().endsWith(":00") || slot.getHoraInicio().endsWith(":30")));
+        verify(solicitudServicioRepository).findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
+                eq(proveedorId), eq(Set.of("Aceptada")), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59)));
+    }
+
+    @Test
+    void consultarSlotsContrapropuestaDeniegaAUnProveedorDistinto() {
+        SolicitudServicio solicitud = SolicitudServicio.builder()
+                .id("sol-propuesta-ajena")
+                .proveedorId("prov-propietario")
+                .estado("Pendiente")
+                .build();
+        when(solicitudServicioRepository.findById("sol-propuesta-ajena")).thenReturn(Optional.of(solicitud));
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> service.consultarSlotsContrapropuesta(
+                        "sol-propuesta-ajena",
+                        "prov-ajeno",
+                        LocalDate.now().plusDays(1)
+                ));
     }
 }

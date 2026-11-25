@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -36,6 +37,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SolicitudServicioTransicionesTests {
@@ -248,6 +251,14 @@ class SolicitudServicioTransicionesTests {
         assertEquals(nuevaHora, respuesta.getFechaContrapropuestaInicio());
         assertEquals("Propongo este nuevo horario", respuesta.getNotaContrapropuesta());
         assertNotNull(respuesta.getFechaRespuesta());
+        verify(solicitudServicioRepository, times(2))
+                .existsByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                        eq("prov-1"),
+                        eq(Set.of("Aceptada")),
+                        eq("sol-1"),
+                        any(LocalDateTime.class),
+                        any(LocalDateTime.class)
+                );
     }
 
     @Test

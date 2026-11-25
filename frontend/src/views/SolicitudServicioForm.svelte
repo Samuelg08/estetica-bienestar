@@ -265,6 +265,14 @@
       mensajeError = 'El barrio debe contener letras.';
       return;
     }
+    if (direccion.trim() && direccion.trim().length < 5) {
+      mensajeError = 'La dirección debe tener al menos 5 caracteres.';
+      return;
+    }
+    if (barrio.trim() && barrio.trim().length < 3) {
+      mensajeError = 'El barrio o sector debe tener al menos 3 caracteres.';
+      return;
+    }
 
     if (!proveedorSeleccionadoId) {
       mensajeError = 'Por favor selecciona un proveedor.';
@@ -581,6 +589,7 @@
             bind:value={direccion}
             placeholder="Ej. Calle 5 # 38 - 25"
             disabled={guardando}
+            minlength="5"
             maxlength="100"
             class="w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-2xl text-sm text-[#F7F5FC] focus:outline-none focus:border-[#8060FF] transition-colors"
             required
@@ -597,6 +606,7 @@
             bind:value={barrio}
             placeholder="Ej. Tequendama, San Fernando, Granada"
             disabled={guardando}
+            minlength="3"
             maxlength="50"
             class="w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-2xl text-sm text-[#F7F5FC] focus:outline-none focus:border-[#8060FF] transition-colors"
             required

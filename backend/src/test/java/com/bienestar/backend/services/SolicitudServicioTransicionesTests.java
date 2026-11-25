@@ -1,5 +1,7 @@
 package com.bienestar.backend.services;
 
+import java.time.ZoneId;
+import java.time.Clock;
 import com.bienestar.backend.dto.AceptarSolicitudDTO;
 import com.bienestar.backend.dto.CancelarSolicitudDTO;
 import com.bienestar.backend.dto.CompletarSolicitudDTO;
@@ -86,7 +88,8 @@ class SolicitudServicioTransicionesTests {
                 proveedorRepository,
                 servicioRepository,
                 usuarioRepository,
-                perfilProveedorRepository
+                perfilProveedorRepository,
+                Clock.system(ZoneId.of("America/Bogota"))
         );
     }
 

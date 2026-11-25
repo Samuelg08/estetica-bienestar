@@ -112,11 +112,19 @@ Ninguna nueva.
 | #34 | Hecho | Solo se puede reservar dentro de los próximos **90 días** (crear y listar horarios). |
 
 ## Decisiones tomadas
-- **Zona horaria (#98):** en vez de inyectar un `Clock` en todos los servicios (decenas de `LocalDateTime.now()`), se fija la zona por defecto de la JVM al arrancar; el efecto es el mismo y el cambio es mínimo. Si usas tu propio `DB_URL`, cambia `serverTimezone=UTC` por `serverTimezone=America/Bogota`.
-- Antelación mínima 60 min, horizonte 90 días, máximo 3 solicitudes abiertas por cliente (constantes en `SolicitudServicioServiceImpl`).
+- **Zona horaria (#98):** la JVM arranca en `America/Bogota` y, además, el servicio de solicitudes usa un `Clock` de Bogotá (`config/TimeConfig`, idea de Samuel), así sus reglas de tiempo no dependen de la zona del servidor y se pueden probar con un reloj fijo.
+- Antelación mínima 60 min, horizonte 90 días, máximo **3** solicitudes abiertas por cliente (la rama de Samuel usaba 5; se dejó 3 hasta que el equipo decida).
+
+## Integración con la rama `fix/hu12-ui-timezone` (Samuel)
+Esa rama atacaba las mismas críticas, pero parte del `main` anterior a los cambios de BD de Persona 2 (#82–#87) y no compila sobre esta cadena. Se conservó esta implementación y se le añadieron sus mejores ideas, con Samuel como coautor del commit:
+1. **Bloqueo del cliente y del proveedor en orden fijo** al crear una solicitud: un mismo cliente que envía dos solicitudes a la vez (a proveedores distintos) ya no puede saltarse la regla de citas cruzadas ni el máximo de pendientes.
+2. **`Clock` de Bogotá** inyectado en el servicio de solicitudes.
+3. **Longitud mínima:** dirección 5 caracteres y barrio o sector 3 (backend y formulario).
+
+No requiere cambios en la base de datos.
 
 ## Verificación
-- Backend: 265 pruebas OK (nuevas: antelación mínima, horizonte de 90 días, cita propia solapada, máximo 3 pendientes, bloqueo del proveedor al crear).
+- Backend: 266 pruebas OK (nuevas: bloqueo de cliente y proveedor en orden, antelación mínima, horizonte de 90 días, cita propia solapada, máximo 3 pendientes, bloqueo del proveedor al crear).
 - Frontend: `npm run check` y `npm run build` sin errores.
 - API en vivo (MariaDB): lista de proveedores para reservar OK; horarios desde las 08:00; dirección `123` → 400; cita a 120 días → 400; reserva válida → 201; reserva propia solapada → 400; **aceptar** la solicitud → 200 (antes daba 500 en MariaDB por el bloqueo, ver Persona 4 #26).
 
@@ -151,6 +159,8 @@ Prepara la base limpia y arranca como dice **"Cómo preparar y correr esta rama"
 2. Navega el calendario más de 90 días adelante: ✅ días tachados.
 3. Crea una solicitud y luego otra a la misma hora con otro proveedor: ✅ "Ya tienes otra cita o solicitud activa…".
 4. Con 3 solicitudes pendientes, intenta una 4.ª: ✅ "Puedes tener máximo 3 solicitudes pendientes…".
+
+- Escribe dirección `Cra` o barrio `El` → **Enviar**. ✅ "La dirección debe tener al menos 5 caracteres." / "El barrio o sector debe tener al menos 3 caracteres."
 
 ### 5. Badges y hora (#97 #98)
 1. Como Luis: ✅ la pestaña **Solicitudes** muestra un número magenta con las pendientes.

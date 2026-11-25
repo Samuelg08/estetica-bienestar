@@ -1,5 +1,7 @@
 package com.bienestar.backend.services;
 
+import java.time.ZoneId;
+import java.time.Clock;
 import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
@@ -80,7 +82,8 @@ class SolicitudServicioServiceTests {
                 proveedorRepository,
                 servicioRepository,
                 usuarioRepository,
-                perfilProveedorRepository
+                perfilProveedorRepository,
+                Clock.system(ZoneId.of("America/Bogota"))
         );
 
         validator = Validation.buildDefaultValidatorFactory().getValidator();
@@ -1074,5 +1077,20 @@ class SolicitudServicioServiceTests {
                 prepararReglasDeAgenda(inicio), "cliente-reglas"));
         assertTrue(acaparamiento.getMessage().contains("máximo 3"));
         verify(usuarioRepository, org.mockito.Mockito.atLeastOnce()).findByIdForUpdate("prov-reglas");
+    }
+
+    @Test
+    void bloqueaClienteYProveedorEnOrdenFijoAntesDeValidarLaAgenda() {
+        LocalDateTime inicio = LocalDate.now().plusDays(3).atTime(10, 0);
+        when(solicitudServicioRepository.findByClienteId("cliente-reglas")).thenReturn(List.of());
+        try {
+            service.crearSolicitud(prepararReglasDeAgenda(inicio), "cliente-reglas");
+        } catch (RuntimeException ignorada) {
+            assertNotNull(ignorada.getMessage());
+        }
+        org.mockito.InOrder orden = org.mockito.Mockito.inOrder(usuarioRepository, solicitudServicioRepository);
+        orden.verify(usuarioRepository).findByIdForUpdate("cliente-reglas");
+        orden.verify(usuarioRepository).findByIdForUpdate("prov-reglas");
+        orden.verify(solicitudServicioRepository).findByClienteId("cliente-reglas");
     }
 }

@@ -1,5 +1,7 @@
 package com.bienestar.backend.services;
 
+import java.time.ZoneId;
+import java.time.Clock;
 import com.bienestar.backend.dto.CompletarSolicitudDTO;
 import com.bienestar.backend.dto.SolicitudProveedorResponseDTO;
 import com.bienestar.backend.dto.SolicitudServicioResponseDTO;
@@ -64,7 +66,8 @@ class FinalizacionServicioServiceTests {
                 proveedorRepository,
                 servicioRepository,
                 usuarioRepository,
-                perfilProveedorRepository
+                perfilProveedorRepository,
+                Clock.system(ZoneId.of("America/Bogota"))
         );
         solicitudProveedorService = new SolicitudProveedorServiceImpl(
                 solicitudServicioRepository,

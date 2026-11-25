@@ -268,7 +268,7 @@
       errorPropuesta = null;
       errorAccion = null;
       notaContrapropuesta = '';
-      if (detalle.estado === 'Pendiente') await cargarFechasDisponiblesContrapropuesta();
+      if (detalle.estado === 'Pendiente' || detalle.estado === 'Sugerida') await cargarFechasDisponiblesContrapropuesta();
     } catch (e) {
       detalle = null;
       error = e instanceof Error ? e.message : 'No se pudo conectar con el servidor.';
@@ -667,14 +667,15 @@
                   <dd class="text-[#F7F5FC]">{fechaHora(detalle.fechaUltimaActualizacion)}</dd>
                 </div>
               </dl>
-              {#if detalle.estado === 'Pendiente'}
+              {#if detalle.estado === 'Pendiente' || detalle.estado === 'Sugerida'}
                 <div class="grid gap-3 border-t border-[#34313F] pt-4">
-                  <h4 class="text-sm font-bold text-[#F7F5FC]">Responder solicitud</h4>
+                  <h4 class="text-sm font-bold text-[#F7F5FC]">{detalle.estado === 'Sugerida' ? 'Ajustar el horario que propusiste' : 'Responder solicitud'}</h4>
                   {#if errorAccion}
                     <div role="alert" class="rounded-xl border border-[#FF5597]/50 bg-[#20202B] px-3 py-2 text-sm text-[#FF5597]">
                       {errorAccion}
                     </div>
                   {/if}
+                  {#if detalle.estado === 'Pendiente'}
                   <button
                     type="button"
                     onclick={() => ejecutarRespuesta('aceptar')}
@@ -707,6 +708,9 @@
                   >
                     Rechazar solicitud
                   </button>
+                  {:else}
+                    <p class="text-xs text-[#A5A1B3]">Mientras el cliente no responda puedes cambiar la fecha u hora que le propusiste. La propuesta vence cuando llega su hora.</p>
+                  {/if}
                   <h5 class="text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
                     Proponer otro horario
                   </h5>

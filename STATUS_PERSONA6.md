@@ -103,14 +103,14 @@ Después de `schema.sql` puedes ejecutar `database/seed.sql` (Workbench: *File �
 | #35 | Ya estaba en `main` | La contrapropuesta ya muestra un calendario con las fechas y horarios libres del proveedor (`/fechas-disponibles-contrapropuesta` y `/slots-contrapropuesta`, permitidos al proveedor dueño), sin `datetime-local` a ciegas. |
 | #92 | Hecho | Filtro por estado con conteos y paginación de 10 en 10 (en el navegador); **Actualizar** también refresca el detalle abierto; si falla abrir otra solicitud se limpia el detalle anterior. Los errores de las acciones ya salían junto a los botones. |
 | #94 | Hecho | La Agenda arranca **desde hoy** (casilla "Incluir citas pasadas"); botones **Hoy** y **Limpiar**; valida `Desde > Hasta` y limpia la tabla si hay error; si la página queda vacía retrocede; botón **Cancelar** con motivo en citas que aún no empiezan; **Completar** solo aparece desde la hora de inicio. |
-| #99 | Hecho | Colección Postman actualizada: registro con nombre/apellido/teléfono (y zonas para proveedor, con un `AUTH-00` que las consulta), perfiles con `nombres`/`apellidos`, servicios con descripción y duraciones válidas, nueva carpeta **3b Disponibilidad (HU-11)** y carpeta **8** con HU-12 a HU-19 (crear solicitud, cita propia cruzada, estado vacío, nombre del especialista, bandeja con cliente, contrapropuesta que bloquea el horario, aceptar, agenda, completar futura → 409, cancelar). **72 peticiones, 0 fallos** sobre una base nueva. |
+| #99 | Hecho | Colección Postman actualizada: registro con nombre/apellido/teléfono (y zonas para proveedor, con un `AUTH-00` que las consulta), perfiles con `nombres`/`apellidos`, servicios con descripción y duraciones válidas, nueva carpeta **3b Disponibilidad (HU-11)** y carpeta **8** con HU-12 a HU-19 (crear solicitud, cita propia cruzada, estado vacío, nombre del especialista, bandeja con cliente, contrapropuesta que bloquea el horario, aceptar, agenda, completar futura → 409, cancelar). **73 peticiones, 0 fallos (incluye ajustar la propuesta)** sobre una base nueva. |
 | #101 | Parcial | Nuevo `database/seed.sql` (idempotente; contraseña `Demo1234` para todos) y nuevo `DisponibilidadControllerTests` (200 proveedor, 403 cliente, 401 sin token, 400 con mensaje). Las pruebas de Auth, PasswordReset y PerfilProveedor se agregaron en las ramas de Persona 1 y 2. **Falta:** Swagger/OpenAPI (requiere agregar `springdoc-openapi`, dependencia nueva que `AGENTS.md` pide acordar con el equipo) y pruebas de carga. |
 | #15 | Hecho | Una contrapropuesta `Sugerida` vigente reserva su horario: no aparece en los horarios libres, no se puede crear otra solicitud ni otra contrapropuesta encima (con el margen de 30 min). Si ya existían dos ofertas cruzadas (datos viejos), gana la primera que se acepte. |
 | #16 | Hecho | Solo se puede marcar `Completada` a partir de la hora de inicio de la cita. |
 | #17 | Hecho | Nueva columna `solicitudes_servicio.observaciones_cierre` (migración `009`): la nota del proveedor al completar va ahí y ya no pisa las `observaciones` del cliente. |
 | #18 | Hecho | Cancelar usa bloqueo (`SELECT … FOR UPDATE`) y no permite cancelar una cita `Aceptada` que ya inició o pasó. |
 | #19 | Ya estaba en `main` | El proveedor solo puede cancelar citas `Aceptada` (HU-17). Se quitaron los comentarios que quedaban en ese método. |
-| #36 | Parcial | **Falta la pantalla** para que el proveedor ajuste una propuesta `Sugerida` (hoy solo por API: `PATCH /api/solicitudes/{id}/contrapropuesta`). Backend: El proveedor puede **ajustar** su contrapropuesta mientras siga `Sugerida`. Una propuesta cuya hora ya pasó se considera expirada: no se puede aceptar (solo rechazar/cancelar) y deja de reservar el horario. |
+| #36 | Hecho | En "Solicitudes recibidas", una solicitud `Sugerida` muestra **"Ajustar el horario que propusiste"** con el mismo calendario de fechas y horarios libres; el cliente puede rechazar en cualquier momento. Backend: El proveedor puede **ajustar** su contrapropuesta mientras siga `Sugerida`. Una propuesta cuya hora ya pasó se considera expirada: no se puede aceptar (solo rechazar/cancelar) y deja de reservar el horario. |
 | #37 | Hecho | Se retiró el campo muerto `observaciones` de `AceptarSolicitudDTO` (nunca se guardaba). |
 | #38 | Hecho | `PATCH /rechazar` sobre una `Sugerida` hecha por el cliente aplica exactamente las mismas reglas que `/contrapropuesta/rechazar`: bloqueo y motivo opcional. |
 | #39 | Hecho | `GET /api/solicitudes?estado=` (vacío) ya no da 400. |
@@ -119,6 +119,46 @@ Después de `schema.sql` puedes ejecutar `database/seed.sql` (Workbench: *File �
 - **Filtros y paginación del proveedor (#92):** se hacen en el navegador; `GET /api/proveedor/solicitudes` sigue devolviendo la lista completa (la usa también el badge de pendientes).
 - **Teléfonos (#01 #02):** solo se comparten con cita `Aceptada` o `Completada`, igual que en la ficha pública (#04).
 
+## Verificación
+- Backend: 269 pruebas OK (nuevas: completar futura, cancelar pasada, rechazo unificado de `Sugerida`, controlador de disponibilidad).
+- Frontend: `npm run check` y `npm run build` sin errores.
+- Postman (`Tests/Api/AURA_API.postman_collection.json`) ejecutada completa sobre una base nueva con un ejecutor propio: **73/73 OK**.
+- `seed.sql`: se ejecuta dos veces sin errores; los 4 usuarios entran con `Demo1234`; catálogo con 3 servicios y foto; agenda y "Mis Solicitudes" con los nombres de la contraparte.
+
 ## Pendientes y coordinación
+1. **Push y PR:** nada se subió. Esta rama está encima de `persona5-solicitudes-slots`; el PR debe apuntar a esa rama.
+2. **#101 Swagger/OpenAPI:** requiere la dependencia `springdoc-openapi-starter-webmvc-ui`. `AGENTS.md` prohíbe agregar dependencias sin acordarlo: si el equipo lo aprueba, basta añadirla al `pom.xml` y permitir `/swagger-ui/**` y `/v3/api-docs/**` en `SecurityConfig`.
+3. **#101 pruebas de carga:** no se hicieron (existen pruebas de concurrencia en `RespuestaContrapropuestaIntegrationTests`).
+4. **Bases existentes:** correr `009_observaciones_cierre.sql`.
+5. **Ramas sin fusionar de otros:** `codex/hu15-proposal-schedule` y `fix/secure-request-transitions-dfdf840` tocan `SolicitudesRecibidasView` y `SecurityConfig`; revisar conflictos al fusionar.
 
 ## Pasos de prueba en el navegador
+
+### 0. Antes de empezar
+Prepara la base limpia, ejecuta también `database/seed.sql` y arranca como dice **"Cómo preparar y correr esta rama"**. Usuarios (contraseña `Demo1234`): proveedores `laura.gomez@demo.com`, `carlos.ruiz@demo.com`; clientes `ana.torres@demo.com`, `juan.perez@demo.com`.
+
+### 1. Mis Solicitudes del cliente (#02 #39 #93)
+1. Entra como **Ana** → **Mis Solicitudes**. ✅ Cada solicitud dice "con Laura Gómez" / "con Carlos Ruiz"; el filtro de estado ya no tiene "Contrapropuesta".
+2. Abre la solicitud **Pendiente**. ✅ Muestra especialista y "Teléfono: se muestra cuando la cita esté aceptada", la información complementaria ("Torre 2, apto 301") y tus observaciones.
+3. Abre la **Completada**. ✅ Muestra la fecha de completada y la "Nota de cierre del proveedor".
+4. Filtra por **Pendiente**, abre esa solicitud y **cancélala** con un motivo. ✅ Desaparece de la lista filtrada.
+
+### 2. Bandeja del proveedor (#01 #92 #35 #36)
+1. Entra como **Laura** → **Solicitudes** (verás un número en la pestaña si hay pendientes). Crea antes una solicitud nueva como Ana o Juan si no hay.
+2. ✅ Cada solicitud dice "Cliente: …". Usa el filtro **Estado** (muestra conteos) y, si hay más de 10, **Siguiente →**.
+3. Abre una **Pendiente**: ✅ "Teléfono del cliente: se muestra cuando aceptes la solicitud". En **Proponer otro horario** elige un día del calendario y un bloque → **Enviar propuesta**.
+4. Vuelve a abrirla (ahora **Sugerida**): ✅ aparece "Ajustar el horario que propusiste"; elige otro bloque y envía. ✅ Se actualiza la propuesta.
+5. Pulsa **Actualizar** con el detalle abierto: ✅ el panel derecho también se refresca.
+
+### 3. Respuesta del cliente (#15 #16 #36 #38)
+1. Como el cliente de esa solicitud, en **Solicitar Servicio** elige a Laura, el mismo servicio y el día propuesto. ✅ La hora propuesta no aparece libre para nadie más.
+2. En **Mis Solicitudes** acepta el horario propuesto. ✅ Queda **Aceptada** y ahora ves el teléfono de Laura.
+
+### 4. Agenda (#03 #94 #16 #18)
+1. Como Laura → **Agenda**. ✅ Arranca desde hoy; cada cita muestra 👤 cliente y 📞 teléfono, 🏢 torre/apto, 📝 observaciones y "Cobrar $…".
+2. Marca **Incluir citas pasadas**, usa **Hoy** y **Limpiar**. Pon "Desde" mayor que "Hasta" → **Filtrar**: ✅ mensaje de error y la tabla se limpia.
+3. En una cita futura: ✅ no aparece **Completar** ("disponible desde la hora de inicio"); sí aparece **Cancelar** → escribe un motivo → **Confirmar cancelación**.
+
+### 5. Postman (#99)
+1. Importa `Tests/Api/AURA_API.postman_collection.json` en Postman, sobre una base **limpia** (solo `schema.sql`, sin `seed.sql`).
+2. **Run collection** en orden. ✅ Todas las peticiones en verde.

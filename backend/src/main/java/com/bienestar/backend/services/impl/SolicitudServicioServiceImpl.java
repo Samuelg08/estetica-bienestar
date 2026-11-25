@@ -264,8 +264,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (!solicitud.getProveedorId().equals(proveedorId)) {
             throw new AccesoDenegadoException("No tienes permiso para consultar horarios de esta solicitud");
         }
-        if (!"Pendiente".equals(solicitud.getEstado())) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes");
+        if (!"Pendiente".equals(solicitud.getEstado()) && !esEstadoSugerido(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes o con una propuesta vigente");
         }
 
         return calcularSlotsContrapropuesta(solicitud, fecha);
@@ -303,8 +303,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (!solicitud.getProveedorId().equals(proveedorId)) {
             throw new AccesoDenegadoException("No tienes permiso para consultar horarios de esta solicitud");
         }
-        if (!"Pendiente".equals(solicitud.getEstado())) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes");
+        if (!"Pendiente".equals(solicitud.getEstado()) && !esEstadoSugerido(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes o con una propuesta vigente");
         }
 
         List<LocalDate> fechasDisponibles = new ArrayList<>();

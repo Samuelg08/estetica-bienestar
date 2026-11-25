@@ -128,6 +128,62 @@ npm --prefix frontend run check
 - **Eliminar servicios (#54):** no se agregó `DELETE`. Un servicio puede tener solicitudes asociadas (las FK lo impiden y se perdería el historial); la forma de retirarlo es **Desactivar**.
 - **Commits combinados:** las críticas de servicios en backend comparten DTO y servicio, así que van en un commit.
 
+## Verificación
+- Backend: 257 pruebas OK, con pruebas nuevas para términos médicos, nombre repetido, perfil incompleto, estados legados, servicio inactivo visible para el cliente con cita, insumos/URLs duplicados, límites, edición y orden.
+- Frontend: `npm run check` y `npm run build` sin errores.
+- API en vivo (base nueva): servicio ACTIVO sin perfil → 400 con lo que falta; "bótox" → 400; 45 min / $0,01 / descripción corta → 400 con cada campo; nombre de 35 caracteres → 201; nombre repetido con otras mayúsculas/espacios → 409; insumo con doble espacio → 409; URL `http://` → 400; URL repetida con `HTTPS://…?v=1` → 409; video `.mov` → 201; reordenar → 200.
+
 ## Pendientes y coordinación
+1. **Push y PR:** nada se subió. Esta rama está encima de `persona1-auth-sesion`; el PR debe apuntar a esa rama.
+2. **Persona 4:** `ExploracionServiceImpl` ahora recibe `SolicitudServicioRepository` (ficha histórica, #14) y ordena la multimedia por `orden` (#43). `ServiceDetailView` usa `lib/multimedia.ts`.
+3. **Persona 5/6:** `SolicitudServicioServiceImpl` bloquea aceptar o contraproponer si el servicio está inactivo (#14). `solicitudes_servicio.servicio_nombre` ahora admite 80 caracteres.
+4. **Postman / seed (Persona 6):** los servicios de prueba deben tener descripción de 20+ caracteres, duración múltiplo de 30, precio entero entre 10.000 y 5.000.000, y para publicarlos `ACTIVO` el proveedor necesita título, zona y horario.
+5. **Sin DELETE de servicio** (decisión, ver arriba).
 
 ## Pasos de prueba en el navegador
+
+### 0. Antes de empezar
+Prepara la base limpia y arranca backend y frontend como dice **"Cómo preparar y correr esta rama"** (arriba). Abre **http://localhost:5173**.
+
+### 1. Crear el proveedor
+1. **Registrarse** → "Quiero registrarme como" = **Proveedor**. Nombre `Luis`, Apellido `Prov`, Correo `luis@test.com`, Contraseña `ClaveSegura1`, Teléfono `3001112233`, una zona → **Crear cuenta** → **Ir a iniciar sesión** → entra.
+
+### 2. No publicar sin perfil completo (#11)
+1. Pestaña **Mis Servicios**. Nombre `Masaje relajante`, Categoría `Masajes Corporales`, Estado **Activo**, Descripción `Masaje de relajación con aceites tibios`, Duración `60`, Tarifa `80000` → **Publicar Servicio en AURA**.
+2. ✅ Mensaje junto al botón: "Para publicar un servicio activo completa primero: título profesional, al menos un horario…".
+3. Cambia Estado a **Inactivo** y publica. ✅ Se guarda y se abre abajo su panel de **insumos y medios**.
+
+### 3. Validaciones del formulario (#06 #08 #09 #28 #46 #47 #55)
+1. Nombre `.`, borra la Descripción, Duración `45`, Tarifa vacía → **Publicar**. ✅ Lista de errores: nombre corto, descripción obligatoria, duración en múltiplos de 30, "La tarifa es obligatoria" (no "entero positivo").
+2. Nombre `Aplicación de bótox`, Descripción `Inyección para arrugas de expresión`, Duración `60`, Tarifa `80000` → **Publicar**. ✅ Rechazado: procedimiento médico.
+3. Nombre `Limpieza facial profunda hidratante` (35 letras). ✅ El contador muestra `35/80` y se publica.
+4. Tarifa `5000`. ✅ "entre $10.000 y $5.000.000".
+
+### 4. Nombre repetido (#41)
+1. Crea otro servicio llamado `limpieza  FACIAL profunda hidratante`. ✅ "Ya tienes un servicio llamado…".
+
+### 5. Lista "Mis Servicios" (#54 #45 #55)
+1. Escribe en **Buscar** `limpieza` y cambia **Estado** a Inactivos/Activos. ✅ La lista se filtra y arriba dice "n servicios · n activos · mostrando n".
+2. Pulsa **Editar** en un servicio. ✅ La página sube al formulario. Si tenías abierto "Gestionar insumos y medios" de otro servicio, se cierra.
+3. En un servicio **activo** pulsa **Desactivar**. ✅ Pide confirmación en la tarjeta; **Cancelar** no hace nada; **Sí, desactivar** lo desactiva y el mensaje aparece **en la misma tarjeta**.
+
+### 6. Insumos (#44 #45 #49)
+1. En **Gestionar insumos y medios** agrega `Aceite esencial`. Luego `Aceite  esencial` (dos espacios). ✅ "Este insumo ya está agregado".
+2. Agrega `1` o `Toxina botulínica`. ✅ Rechazados.
+3. **Editar** un insumo → cambia el texto → **Guardar**. ✅ Se actualiza.
+4. **Eliminar** → ✅ pregunta "¿Eliminar este insumo?" → **No** no borra; **Sí, eliminar** borra.
+
+### 7. Fotos y videos (#43 #44 #45 #50 #53)
+1. Nombre `Foto local`, Foto, URL `http://cdn.x.com/a.jpg` → **Agregar enlace**. ✅ "debe comenzar con https://".
+2. URL `https://picsum.photos/id/10/400/300.jpg` (o cualquier imagen https real). ✅ Aparece la **Vista previa**.
+3. Pega `https://google.com/noexiste.jpg`. ✅ La vista previa avisa en magenta que no se pudo cargar.
+4. Agrega la misma foto escribiendo el dominio en MAYÚSCULAS o con `?v=1` al final. ✅ "Esta URL ya está agregada".
+5. Agrega un video `https://…/video.mov`. ✅ Se acepta (antes solo mp4/webm).
+6. Con 2 o más recursos usa **↑ / ↓**. ✅ Cambia el orden, el primero dice **Portada** y al recargar (F5) el orden se mantiene.
+7. **Editar** un recurso (cambia el nombre) → **Guardar**; **Eliminar** pide confirmación.
+
+### 8. Servicio inactivo con solicitudes (#14) — requiere un cliente
+1. Completa el perfil del proveedor (título, zona) y crea un horario en **Disponibilidad**; activa un servicio.
+2. Con un cliente, solicita ese servicio (**Solicitar Servicio**).
+3. Como proveedor, **Desactiva** el servicio e intenta **Aceptar** la solicitud en **Solicitudes**. ✅ Mensaje: el servicio está inactivo, puedes rechazarla.
+4. Como cliente, abre la ficha del servicio desde **Mis Solicitudes**. ✅ Se sigue viendo (antes daba 404).

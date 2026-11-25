@@ -22,6 +22,7 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 | #79 | Hecho | El desplegable de zonas se cierra al salir del campo (clic o Tab fuera), en Registro y en Perfil del proveedor. |
 | #81 | Hecho | El saludo muestra "Hola, {nombre}" (si no hay nombre, el correo). Login y `/api/auth/me` devuelven `nombre` y `apellido`. `JwtConfig` rechaza tokens sin `sub`. Eliminados `IUsuarioRepository` y `Rol.java` (sin uso) y el `PUT /api/providers/profile/{id}` duplicado (el frontend usa `PUT /api/providers/profile`). |
 | #77 | Hecho | Correo con dominio y punto (`prueba@localhost` se rechaza) en registro, login y recuperación, con la misma regla en el frontend. "Recuperar contraseña" valida el formato y bloquea el reenvío durante 60 segundos. |
+| #96 | Hecho | Cada pestaña tiene su ruta: proveedor `#/panel/perfil`, `#/panel/servicios`, `#/panel/disponibilidad`, `#/panel/solicitudes`, `#/panel/agenda`; cliente `#/cliente/perfil`, `#/cliente/solicitar`, `#/cliente/solicitudes` (el catálogo sigue en `#/catalog…`). F5 mantiene la vista. Sin sesión, estas rutas muestran un aviso de acceso restringido propio para proveedor o cliente (ya no el del catálogo). |
 
 ## Decisiones tomadas
 - **Contraseña (#76):** además de prohibir espacios, se exige mayúscula + minúscula + número para que `1234567a` deje de ser válida. Las cuentas existentes siguen entrando: la política solo se aplica al crear o cambiar contraseña.
@@ -36,6 +37,8 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 - **Cambio de contraseña (#60):** al cambiarla se invalidan las otras sesiones abiertas (otros navegadores), pero la actual continúa con el token nuevo que devuelve el endpoint.
 
 - **Logout fallido (#75):** se prefirió mantener la sesión abierta para no dejar un JWT vivo en el servidor mientras el usuario cree que salió (HU-002 CA-7).
+
+- **Rutas (#96):** el panel del proveedor usa el prefijo `/panel/` para no confundirse con las rutas públicas del catálogo (`/providers/...`).
 
 ## Pendientes
 (se actualiza al avanzar)

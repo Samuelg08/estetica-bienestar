@@ -106,9 +106,59 @@
     );
   }
 
+  type VistaProveedor = 'perfil' | 'catalogo' | 'disponibilidad' | 'solicitudes' | 'agenda';
+  type VistaClienteFija = 'perfil' | 'solicitar' | 'solicitudes';
+
+  const RUTAS_PROVEEDOR: Record<VistaProveedor, string> = {
+    perfil: '/panel/perfil',
+    catalogo: '/panel/servicios',
+    disponibilidad: '/panel/disponibilidad',
+    solicitudes: '/panel/solicitudes',
+    agenda: '/panel/agenda'
+  };
+
+  const RUTAS_CLIENTE: Record<VistaClienteFija, string> = {
+    perfil: '/cliente/perfil',
+    solicitar: '/cliente/solicitar',
+    solicitudes: '/cliente/solicitudes'
+  };
+
+  function vistaProveedorDesdeRuta(valor: string): VistaProveedor | null {
+    const limpio = valor.replace(/\/+$/, '');
+    const entrada = (Object.entries(RUTAS_PROVEEDOR) as [VistaProveedor, string][]).find(([, rutaVista]) => rutaVista === limpio);
+    return entrada ? entrada[0] : null;
+  }
+
+  function vistaClienteDesdeRuta(valor: string): VistaClienteFija | null {
+    const limpio = valor.replace(/\/+$/, '');
+    const entrada = (Object.entries(RUTAS_CLIENTE) as [VistaClienteFija, string][]).find(([, rutaVista]) => rutaVista === limpio);
+    return entrada ? entrada[0] : null;
+  }
+
+  function irAVistaProveedor(destino: VistaProveedor): void {
+    vista = destino;
+    actualizarUrlHash(`#${RUTAS_PROVEEDOR[destino]}`);
+  }
+
+  function irAVistaCliente(destino: VistaClienteFija): void {
+    vistaCliente = destino;
+    origenDetalle = 'directo';
+    proveedorSeleccionadoId = null;
+    servicioSeleccionadoId = null;
+    actualizarUrlHash(`#${RUTAS_CLIENTE[destino]}`);
+  }
+
+  function esRutaPanelProveedor(valor: string): boolean {
+    return /^\/(?:panel|providers\/profile|providers\/availability)(?:\/|$)/i.test(valor.replace(/\/+$/, ''));
+  }
+
+  function esRutaPrivadaCliente(valor: string): boolean {
+    return /^\/cliente(?:\/|$)/i.test(valor.replace(/\/+$/, ''));
+  }
+
   function esRutaProtegidaCatalogo(valor: string): boolean {
     const limpio = valor.replace(/\/+$/, '');
-    if (/^\/providers\/profile\/zones$/i.test(limpio)) {
+    if (esRutaPanelProveedor(limpio)) {
       return false;
     }
     return /^\/(?:catalog|catalogo|providers|proveedores|provider|proveedor|services|servicios|service|servicio)(?:\/|$)/i.test(limpio);
@@ -122,7 +172,14 @@
     !sesion &&
     !enSolicitudRecuperacion &&
     !enRestablecerPassword &&
-    esRutaProtegidaCatalogo(ruta)
+    (esRutaProtegidaCatalogo(ruta) || esRutaPanelProveedor(ruta) || esRutaPrivadaCliente(ruta))
+  );
+  const avisoAccesoRestringido = $derived(
+    esRutaPanelProveedor(ruta)
+      ? 'Debes iniciar sesión como proveedor para entrar a esta sección de tu panel.'
+      : esRutaPrivadaCliente(ruta)
+        ? 'Debes iniciar sesión como cliente para ver tu perfil, solicitar un servicio o consultar tus solicitudes.'
+        : 'Debes iniciar sesión para consultar el perfil de un proveedor, su catálogo o el detalle de un servicio.'
   );
 
   function actualizarUrlHash(nuevoHash: string): void {
@@ -138,8 +195,7 @@
     event?.preventDefault();
     if (sesion) {
       if (sesion.usuario.rol === 'PROVEEDOR') {
-        vista = 'perfil';
-        actualizarUrlHash('#/');
+        irAVistaProveedor('perfil');
       } else {
         irACatalogoCliente();
       }
@@ -150,6 +206,14 @@
   }
 
   function aplicarRutaCliente(rutaDestino: string): boolean {
+    const vistaFija = vistaClienteDesdeRuta(rutaDestino);
+    if (vistaFija !== null) {
+      proveedorSeleccionadoId = null;
+      servicioSeleccionadoId = null;
+      origenDetalle = 'directo';
+      vistaCliente = vistaFija;
+      return true;
+    }
     const provId = extraerProveedorRuta(rutaDestino);
     if (provId !== null) {
       proveedorSeleccionadoId = provId;
@@ -243,7 +307,10 @@
           origenDetalle = 'directo';
           vistaCliente = 'catalogo';
         }
-      } else if (!sesion && esRutaProtegidaCatalogo(nueva)) {
+      } else if (sesion && sesion.usuario.rol === 'PROVEEDOR') {
+        const vistaPanel = vistaProveedorDesdeRuta(nueva);
+        if (vistaPanel !== null) vista = vistaPanel;
+      } else if (!sesion && (esRutaProtegidaCatalogo(nueva) || esRutaPanelProveedor(nueva) || esRutaPrivadaCliente(nueva))) {
         vista = 'login';
       }
     };
@@ -292,7 +359,7 @@
         const usuario = await consultarSesion(token);
         sesion = { accessToken: token, usuario };
         if (usuario.rol === 'PROVEEDOR') {
-          vista = 'perfil';
+          vista = vistaProveedorDesdeRuta(rutaInicial) ?? 'perfil';
         } else if (!aplicarRutaCliente(rutaInicial)) {
           vistaCliente = 'catalogo';
         }
@@ -316,8 +383,7 @@
       usuario: { id: auth.id, correo: auth.correo, nombre: auth.nombre ?? null, apellido: auth.apellido ?? null, rol: auth.rol }
     };
     if (auth.rol === 'PROVEEDOR') {
-      vista = 'perfil';
-      actualizarUrlHash('#/');
+      irAVistaProveedor(vistaProveedorDesdeRuta(rutaActual()) ?? 'perfil');
     } else {
       const destinoInicial = rutaActual();
       if (aplicarRutaCliente(destinoInicial)) {
@@ -392,7 +458,7 @@
           {#if sesion.usuario.rol === 'PROVEEDOR'}
             <button
               type="button"
-              onclick={() => { vista = 'perfil'; actualizarUrlHash('#/'); }}
+              onclick={() => irAVistaProveedor('perfil')}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'perfil'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -403,7 +469,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vista = 'catalogo'; actualizarUrlHash('#/'); }}
+              onclick={() => irAVistaProveedor('catalogo')}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'catalogo'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -414,7 +480,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vista = 'disponibilidad'; actualizarUrlHash('#/'); }}
+              onclick={() => irAVistaProveedor('disponibilidad')}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'disponibilidad'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -425,7 +491,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vista = 'solicitudes'; actualizarUrlHash('#/'); }}
+              onclick={() => irAVistaProveedor('solicitudes')}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'solicitudes'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -434,7 +500,7 @@
             >
               Solicitudes
             </button>
-            <button type="button" onclick={() => { vista = 'agenda'; actualizarUrlHash('#/'); }} class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${vista === 'agenda' ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]' : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'}`}>Agenda</button>
+            <button type="button" onclick={() => irAVistaProveedor('agenda')} class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${vista === 'agenda' ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]' : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'}`}>Agenda</button>
           {:else}
             <button
               type="button"
@@ -449,7 +515,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vistaCliente = 'solicitar'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
+              onclick={() => irAVistaCliente('solicitar')}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'solicitar'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -460,7 +526,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vistaCliente = 'solicitudes'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
+              onclick={() => irAVistaCliente('solicitudes')}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'solicitudes'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -471,7 +537,7 @@
             </button>
             <button
               type="button"
-              onclick={() => { vistaCliente = 'perfil'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
+              onclick={() => irAVistaCliente('perfil')}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'perfil'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
@@ -694,7 +760,7 @@
         {#if intentoAccesoSinSesion}
           <div class="max-w-xl mx-auto w-full px-6 mb-6" in:fade={transicionSuave()}>
             <div class="p-4 bg-[#1C1B26] border border-[#FF5597]/60 rounded-2xl text-sm text-[#F7F5FC]" role="alert">
-              <strong class="text-[#FF5597]">Acceso restringido:</strong> Debes iniciar sesión para consultar el perfil de un proveedor, su catálogo o el detalle de un servicio.
+              <strong class="text-[#FF5597]">Acceso restringido:</strong> {avisoAccesoRestringido}
             </div>
           </div>
         {/if}

@@ -47,11 +47,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
@@ -60,6 +62,9 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     private static final String ESTADO_CONTRAPROPUESTA_ANTERIOR = "Contrapropuesta";
     private static final Set<String> ESTADOS_SOLICITUD = Set.of("Pendiente", "Aceptada", "Rechazada", "Cancelada", "Completada", ESTADO_SUGERIDA, ESTADO_CONTRAPROPUESTA_ANTERIOR);
     private static final Set<String> ESTADOS_RESERVA_ACTIVA = Set.of("Pendiente", "Aceptada");
+    private static final int ANTICIPACION_MINIMA_MINUTOS = 60;
+    private static final int HORIZONTE_RESERVA_DIAS = 90;
+    private static final int MAX_SOLICITUDES_ABIERTAS_CLIENTE = 3;
     private static final Set<String> ESTADOS_RESERVA_CONFIRMADA = Set.of("Aceptada");
     private static final Set<String> ORDENES_PERMITIDOS = Set.of("fechaCreacion", "fechaHoraInicio");
     private static final int TAMANO_MAXIMO_PAGINA = 50;
@@ -123,9 +128,19 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (fechaHoraInicio == null || fechaHoraInicio.isBefore(ahora) || fechaHoraInicio.isEqual(ahora)) {
             throw new IllegalArgumentException("La fecha de la cita debe ser futura");
         }
+        if (fechaHoraInicio.isBefore(ahora.plusMinutes(ANTICIPACION_MINIMA_MINUTOS))) {
+            throw new IllegalArgumentException("Las citas deben solicitarse con al menos " + ANTICIPACION_MINIMA_MINUTOS + " minutos de anticipación");
+        }
+        if (fechaHoraInicio.toLocalDate().isAfter(ahora.toLocalDate().plusDays(HORIZONTE_RESERVA_DIAS))) {
+            throw new IllegalArgumentException("Solo se pueden solicitar citas dentro de los próximos " + HORIZONTE_RESERVA_DIAS + " días");
+        }
 
         Integer duracionMinutos = servicio.getDuracionMinutos();
         LocalDateTime fechaHoraFin = fechaHoraInicio.plusMinutes(duracionMinutos);
+
+        usuarioRepository.findByIdForUpdate(proveedor.getId())
+                .orElseThrow(() -> new EntityNotFoundException("El proveedor especificado no existe"));
+        validarAgendaCliente(usuarioAutenticadoId, fechaHoraInicio, fechaHoraFin, ahora);
 
         validarDisponibilidadProveedor(proveedor.getId(), fechaHoraInicio, fechaHoraFin);
 
@@ -156,37 +171,47 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Override
     @Transactional(readOnly = true)
     public List<ProveedorResumenDTO> listarProveedoresDisponibles() {
-        return proveedorRepository.findAll().stream().map(proveedor -> {
-            Usuario usuario = proveedor.getUsuario();
-            String nombreCompleto = usuario != null ? usuario.getNombre() + " " + usuario.getApellido() : "Proveedor";
-            List<ServicioResponseDTO> serviciosActivos = servicioRepository.findByProveedorId(proveedor.getId()).stream()
-                    .filter(s -> "A".equalsIgnoreCase(s.getEstado()) || "ACTIVO".equalsIgnoreCase(s.getEstado()))
-                    .map(s -> new ServicioResponseDTO(
-                            s.getId(),
-                            s.getNombre(),
-                            s.getCategoria(),
-                            s.getDescripcion(),
-                            s.getDuracionMinutos(),
-                            s.getPrecio(),
-                            s.getEstado(),
-                            s.getProveedorId()
-                    ))
-                    .toList();
-
-            List<String> zonas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
-            String zonaTexto = !zonas.isEmpty() ? String.join(", ", zonas) : null;
-
-            return ProveedorResumenDTO.builder()
-                    .id(proveedor.getId())
-                    .nombreCompleto(nombreCompleto)
-                    .zonaAtencion(zonaTexto)
-                    .zonasAtencion(zonas)
-                    .descripcionPerfil(obtenerDescripcionProveedor(proveedor.getId()))
-                    .servicios(serviciosActivos)
-                    .build();
-        }).filter(resumen -> !resumen.getServicios().isEmpty()
-                && resumen.getZonasAtencion() != null && !resumen.getZonasAtencion().isEmpty()
-                && disponibilidadRepository.existsByProveedorIdAndTipo(resumen.getId(), "D"))
+        Map<String, List<ServicioResponseDTO>> serviciosPorProveedor = servicioRepository.buscarActivos(null, null).stream()
+                .map(s -> new ServicioResponseDTO(
+                        s.getId(),
+                        s.getNombre(),
+                        s.getCategoria(),
+                        s.getDescripcion(),
+                        s.getDuracionMinutos(),
+                        s.getPrecio(),
+                        s.getEstado(),
+                        s.getProveedorId()
+                ))
+                .collect(Collectors.groupingBy(ServicioResponseDTO::getProveedorId, LinkedHashMap::new, Collectors.toList()));
+        if (serviciosPorProveedor.isEmpty()) {
+            return List.of();
+        }
+        Set<String> conHorario = new HashSet<>(disponibilidadRepository.proveedoresConHorario(serviciosPorProveedor.keySet()));
+        Map<String, PerfilProveedor> perfiles = perfilProveedorRepository == null ? Map.of()
+                : perfilProveedorRepository.findAllById(serviciosPorProveedor.keySet()).stream()
+                .collect(Collectors.toMap(PerfilProveedor::getProveedorId, perfil -> perfil));
+        return proveedorRepository.findAllById(serviciosPorProveedor.keySet()).stream()
+                .filter(proveedor -> conHorario.contains(proveedor.getId()))
+                .map(proveedor -> {
+                    PerfilProveedor perfil = perfiles.get(proveedor.getId());
+                    List<String> zonas = perfil == null || perfil.getZonasAtencion() == null ? List.of()
+                            : perfil.getZonasAtencion().stream()
+                            .map(ZonaAtencion::getNombre)
+                            .sorted(String.CASE_INSENSITIVE_ORDER)
+                            .toList();
+                    String descripcion = perfil != null && perfil.getDescripcionProfesional() != null
+                            && !perfil.getDescripcionProfesional().isBlank() ? perfil.getDescripcionProfesional() : null;
+                    return ProveedorResumenDTO.builder()
+                            .id(proveedor.getId())
+                            .nombreCompleto(proveedor.getNombreCompleto())
+                            .zonaAtencion(zonas.isEmpty() ? null : String.join(", ", zonas))
+                            .zonasAtencion(zonas)
+                            .descripcionPerfil(descripcion)
+                            .servicios(serviciosPorProveedor.get(proveedor.getId()))
+                            .build();
+                })
+                .filter(resumen -> !resumen.getZonasAtencion().isEmpty())
+                .sorted(Comparator.comparing(ProveedorResumenDTO::getNombreCompleto, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
@@ -219,6 +244,10 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
         if (!servicio.getProveedorId().equals(proveedor.getId())) {
             throw new IllegalArgumentException("El servicio seleccionado no pertenece al proveedor especificado");
+        }
+
+        if (!"A".equalsIgnoreCase(servicio.getEstado()) && !"ACTIVO".equalsIgnoreCase(servicio.getEstado())) {
+            throw new IllegalArgumentException("El servicio seleccionado no se encuentra activo");
         }
 
         return calcularSlotsDisponibles(proveedorId, servicio.getDuracionMinutos(), fecha, null, ESTADOS_RESERVA_ACTIVA);
@@ -297,7 +326,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     ) {
 
         LocalDate hoy = LocalDate.now();
-        if (fecha.isBefore(hoy)) {
+        if (fecha.isBefore(hoy) || fecha.isAfter(hoy.plusDays(HORIZONTE_RESERVA_DIAS))) {
             return List.of();
         }
 
@@ -319,7 +348,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
                         proveedorId,
                         estadosReserva,
-                        fecha.atStartOfDay(),
+                        fecha.atStartOfDay().minusHours(24),
                         fecha.atTime(23, 59, 59)
                 );
         if (reservasActivas == null) {
@@ -349,7 +378,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
             while (!cursor.plusMinutes(duracionMinutos).isAfter(franjaFin)) {
                 LocalDateTime finPropuesto = cursor.plusMinutes(duracionMinutos);
-                if (finPropuesto.toLocalDate().equals(fecha) && cursor.isAfter(ahora)) {
+                if (finPropuesto.toLocalDate().equals(fecha) && !cursor.isBefore(ahora.plusMinutes(ANTICIPACION_MINIMA_MINUTOS))) {
                     LocalDateTime inicioConMargen = cursor.minusMinutes(MARGEN_TRANSICION_MINUTOS);
                     LocalDateTime finConMargen = finPropuesto.plusMinutes(MARGEN_TRANSICION_MINUTOS);
 
@@ -869,6 +898,27 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         };
     }
 
+    private void validarAgendaCliente(String clienteId, LocalDateTime inicio, LocalDateTime fin, LocalDateTime ahora) {
+        List<SolicitudServicio> propias = solicitudServicioRepository.findByClienteId(clienteId);
+        if (propias == null) {
+            return;
+        }
+        boolean solapada = propias.stream()
+                .filter(propia -> ESTADOS_RESERVA_ACTIVA.contains(propia.getEstado()) || esEstadoSugerido(propia.getEstado()))
+                .anyMatch(propia -> propia.getFechaHoraInicio().isBefore(fin) && propia.getFechaHoraFin().isAfter(inicio));
+        if (solapada) {
+            throw new IllegalArgumentException("Ya tienes otra cita o solicitud activa que se cruza con ese horario");
+        }
+        long abiertas = propias.stream()
+                .filter(propia -> "Pendiente".equals(propia.getEstado()) || esEstadoSugerido(propia.getEstado()))
+                .filter(propia -> propia.getFechaHoraInicio().isAfter(ahora))
+                .count();
+        if (abiertas >= MAX_SOLICITUDES_ABIERTAS_CLIENTE) {
+            throw new IllegalArgumentException("Puedes tener máximo " + MAX_SOLICITUDES_ABIERTAS_CLIENTE
+                    + " solicitudes pendientes de respuesta a la vez. Espera la respuesta o cancela alguna.");
+        }
+    }
+
     private void validarServicioSigueActivo(SolicitudServicio solicitud) {
         servicioRepository.findById(solicitud.getServicioId())
                 .filter(servicio -> !"ACTIVO".equalsIgnoreCase(servicio.getEstado()) && !"A".equalsIgnoreCase(servicio.getEstado()))
@@ -894,15 +944,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         return List.of();
     }
 
-    private String obtenerDescripcionProveedor(String proveedorId) {
-        if (perfilProveedorRepository == null) {
-            return null;
-        }
-        return perfilProveedorRepository.findById(proveedorId)
-                .map(PerfilProveedor::getDescripcionProfesional)
-                .filter(descripcion -> !descripcion.isBlank())
-                .orElse(null);
-    }
 
     private SolicitudServicioResponseDTO mapearAResponseDTO(SolicitudServicio s) {
         List<String> zonas = obtenerZonasOrientativasProveedor(s.getProveedorId(), null);

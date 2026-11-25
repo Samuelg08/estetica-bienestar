@@ -134,43 +134,46 @@ html.dark .ring-\[\#8060FF\]\/30 {
 }
 
 html.dark .text-\[\#35D6D0\] {
-  color: #AAB4FF !important;
+  color: #35D6D0 !important;
 }
 
 html.dark .bg-\[\#35D6D0\] {
-  background-color: #30366F !important;
-  color: #F3F3F8 !important;
+  background-color: #35D6D0 !important;
+  color: #101017 !important;
 }
 
+html.dark .bg-\[\#35D6D0\]\/10,
 html.dark .bg-\[\#35D6D0\]\/15 {
-  background-color: rgba(74, 85, 155, 0.15) !important;
+  background-color: rgba(53, 214, 208, 0.12) !important;
 }
 
 html.dark .border-\[\#35D6D0\],
 html.dark .border-\[\#35D6D0\]\/40,
 html.dark .border-\[\#35D6D0\]\/50,
 html.dark .border-\[\#35D6D0\]\/60 {
-  border-color: #4A559B !important;
+  border-color: rgba(53, 214, 208, 0.55) !important;
 }
 
 html.dark .text-\[\#FF5597\] {
-  color: #AAB4FF !important;
+  color: #FF5597 !important;
 }
 
 html.dark .bg-\[\#FF5597\] {
-  background-color: #30366F !important;
-  color: #F3F3F8 !important;
+  background-color: #FF5597 !important;
+  color: #101017 !important;
 }
 
+html.dark .bg-\[\#FF5597\]\/10,
 html.dark .bg-\[\#FF5597\]\/15,
 html.dark .bg-\[\#FF5597\]\/20 {
-  background-color: rgba(74, 85, 155, 0.15) !important;
+  background-color: rgba(255, 85, 151, 0.12) !important;
 }
 
 html.dark .border-\[\#FF5597\],
 html.dark .border-\[\#FF5597\]\/40,
+html.dark .border-\[\#FF5597\]\/50,
 html.dark .border-\[\#FF5597\]\/60 {
-  border-color: #4A559B !important;
+  border-color: rgba(255, 85, 151, 0.55) !important;
 }
 
 html.dark .motion-skeleton {
@@ -301,6 +304,7 @@ html.light .bg-\[\#35D6D0\] {
   color: #FAF8F5 !important;
 }
 
+html.light .bg-\[\#35D6D0\]\/10,
 html.light .bg-\[\#35D6D0\]\/15 {
   background-color: rgba(184, 120, 94, 0.12) !important;
 }
@@ -321,6 +325,7 @@ html.light .bg-\[\#FF5597\] {
   color: #FAF8F5 !important;
 }
 
+html.light .bg-\[\#FF5597\]\/10,
 html.light .bg-\[\#FF5597\]\/15,
 html.light .bg-\[\#FF5597\]\/20 {
   background-color: rgba(156, 65, 70, 0.12) !important;

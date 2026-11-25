@@ -17,6 +17,8 @@
   import SolicitudServicioForm from './views/SolicitudServicioForm.svelte';
   import MisSolicitudesView from './views/MisSolicitudesView.svelte';
   import { cerrarSesion, consultarSesion } from './services/auth';
+  import { obtenerMisSolicitudes } from './services/solicitud';
+  import { obtenerSolicitudesRecibidas } from './services/solicitud-proveedor';
   import type { AuthResponse, SesionActiva } from './types/auth';
   import { transicionEntradaVista, transicionSuave } from './lib/motion';
   import { theme } from './lib/theme.svelte';
@@ -141,6 +143,29 @@
   }
 
   let reservaInicial = $state<{ proveedorId: string; servicioId: string } | null>(null);
+  let pendientesProveedor = $state(0);
+  let sugeridasCliente = $state(0);
+
+  async function actualizarAvisos(token: string, rol: string): Promise<void> {
+    try {
+      if (rol === 'PROVEEDOR') {
+        const recibidas = await obtenerSolicitudesRecibidas(token);
+        pendientesProveedor = recibidas.filter((solicitud) => solicitud.estado === 'Pendiente').length;
+      } else {
+        const pagina = await obtenerMisSolicitudes(token, { estado: 'Sugerida', tamano: 1 });
+        sugeridasCliente = pagina.totalElementos;
+      }
+    } catch {
+      return;
+    }
+  }
+
+  $effect(() => {
+    const actual = sesion;
+    void vista;
+    void vistaCliente;
+    if (actual) void actualizarAvisos(actual.accessToken, actual.usuario.rol);
+  });
 
   function irASolicitarServicio(proveedorId: string, servicioId: string): void {
     irAVistaCliente('solicitar');
@@ -447,7 +472,7 @@
     <div class="max-w-7xl mx-auto flex items-center justify-center sm:justify-start gap-2">
       <span class="inline-block w-2 h-2 rounded-full bg-[#35D6D0] animate-pulse"></span>
       <span class="text-[11px] sm:text-xs tracking-wide">
-        Cobertura activa en <strong class="text-[#F7F5FC]">Santiago de Cali</strong>: Zonas Sur, Norte, Oeste y Tequendama
+        Cobertura orientativa en <strong class="text-[#F7F5FC]">Santiago de Cali</strong>: 22 comunas y 15 corregimientos
       </span>
     </div>
   </div>
@@ -467,7 +492,7 @@
       </a>
 
       {#if sesion}
-        <div class="flex flex-wrap items-center justify-center gap-2">
+        <nav class="flex flex-wrap items-center justify-center gap-2" aria-label="Navegación principal">
           <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 bg-[#20202B] text-[#35D6D0] border border-[#35D6D0]/40 rounded-full">
             {sesion.usuario.rol === 'CLIENTE' ? 'Cliente' : 'Proveedor'}
           </span>
@@ -515,6 +540,9 @@
               }`}
             >
               Solicitudes
+              {#if pendientesProveedor > 0}
+                <span class="ml-1.5 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[#FF5597] text-[#101017] text-[10px] font-extrabold" aria-label={`${pendientesProveedor} solicitudes pendientes`}>{pendientesProveedor}</span>
+              {/if}
             </button>
             <button type="button" onclick={() => irAVistaProveedor('agenda')} class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${vista === 'agenda' ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]' : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'}`}>Agenda</button>
           {:else}
@@ -550,6 +578,9 @@
               }`}
             >
               Mis Solicitudes
+              {#if sugeridasCliente > 0}
+                <span class="ml-1.5 inline-flex min-w-5 h-5 px-1.5 items-center justify-center rounded-full bg-[#FF5597] text-[#101017] text-[10px] font-extrabold" aria-label={`${sugeridasCliente} contrapropuestas por responder`}>{sugeridasCliente}</span>
+              {/if}
             </button>
             <button
               type="button"
@@ -592,7 +623,7 @@
           >
             {cerrandoSesion ? 'Cerrando…' : 'Cerrar sesión'}
           </button>
-        </div>
+        </nav>
       {:else}
         <nav class="flex flex-wrap items-center gap-2" aria-label="Acceso a la cuenta">
           <button

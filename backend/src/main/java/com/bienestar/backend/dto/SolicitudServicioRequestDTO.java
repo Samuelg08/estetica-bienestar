@@ -3,6 +3,7 @@ package com.bienestar.backend.dto;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -31,10 +32,12 @@ public class SolicitudServicioRequestDTO {
 
     @NotBlank(message = "La dirección de atención es obligatoria")
     @Size(max = 100, message = "La dirección no puede exceder 100 caracteres")
+    @Pattern(regexp = ValidationPatterns.TEXTO_CON_LETRAS, message = "La dirección debe contener letras (por ejemplo, Calle 5 # 10-20)")
     private String direccion;
 
     @NotBlank(message = "El barrio o sector es obligatorio")
     @Size(max = 50, message = "El barrio no puede exceder 50 caracteres")
+    @Pattern(regexp = ValidationPatterns.TEXTO_CON_LETRAS, message = "El barrio debe contener letras")
     private String barrio;
 
     @Size(max = 255, message = "La información complementaria no puede exceder 255 caracteres")

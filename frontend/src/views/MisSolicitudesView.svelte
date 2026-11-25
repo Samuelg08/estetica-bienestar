@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatearFechaHora } from '../lib/fecha';
     import { onMount } from 'svelte';
     import { fade, fly } from 'svelte/transition';
     import {
@@ -230,14 +231,7 @@
     }
 
     function formatearFecha(valor: string | null | undefined): string {
-        if (!valor) {
-            return '';
-        }
-        const fecha = new Date(valor);
-        if (Number.isNaN(fecha.getTime())) {
-            return valor;
-        }
-        return fecha.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+        return formatearFechaHora(valor);
     }
 
     function formatearPrecio(valor: number): string {
@@ -251,7 +245,7 @@
 
 <section class="max-w-6xl mx-auto" aria-labelledby="titulo-mis-solicitudes">
     <header class="mb-4">
-        <h2 id="titulo-mis-solicitudes" class="text-xl font-bold text-[#F7F5FC]">Mis Solicitudes</h2>
+        <h1 id="titulo-mis-solicitudes" class="text-xl font-bold text-[#F7F5FC]">Mis Solicitudes</h1>
         <p class="text-sm text-[#A5A1B3]">Consulta el estado actual y las fechas principales de tus solicitudes y reservas.</p>
     </header>
 

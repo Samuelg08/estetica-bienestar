@@ -13,6 +13,9 @@ public interface DisponibilidadRepository extends JpaRepository<Disponibilidad, 
     List<Disponibilidad> findByProveedorIdAndTipo(String proveedorId, String tipo);
 
     boolean existsByProveedorIdAndTipo(String proveedorId, String tipo);
+
+    @org.springframework.data.jpa.repository.Query("SELECT DISTINCT disponibilidad.proveedorId FROM Disponibilidad disponibilidad WHERE disponibilidad.tipo = 'D' AND disponibilidad.proveedorId IN :proveedorIds")
+    List<String> proveedoresConHorario(@org.springframework.data.repository.query.Param("proveedorIds") java.util.Collection<String> proveedorIds);
     List<Disponibilidad> findByProveedorIdAndTipoAndDiaSemana(String proveedorId, String tipo, String diaSemana);
     boolean existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
             String proveedorId, String tipo, LocalDate fechaFin, LocalDate fechaInicio);

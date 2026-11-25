@@ -71,6 +71,7 @@ class SolicitudServicioServiceTests {
         proveedorRepository = mock(ProveedorRepository.class);
         servicioRepository = mock(ServicioRepository.class);
         usuarioRepository = mock(UsuarioRepository.class);
+        when(usuarioRepository.findByIdForUpdate(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.of(new Usuario()));
         perfilProveedorRepository = mock(PerfilProveedorRepository.class);
 
         service = new SolicitudServicioServiceImpl(
@@ -655,10 +656,10 @@ class SolicitudServicioServiceTests {
                 ))
                 .build();
 
-        when(proveedorRepository.findAll()).thenReturn(List.of(proveedor));
-        when(servicioRepository.findByProveedorId(proveedorId)).thenReturn(List.of(servicio));
-        when(perfilProveedorRepository.findById(proveedorId)).thenReturn(Optional.of(perfil));
-        when(disponibilidadRepository.existsByProveedorIdAndTipo(proveedorId, "D")).thenReturn(true);
+        when(servicioRepository.buscarActivos(null, null)).thenReturn(List.of(servicio));
+        when(proveedorRepository.findAllById(any())).thenReturn(List.of(proveedor));
+        when(perfilProveedorRepository.findAllById(any())).thenReturn(List.of(perfil));
+        when(disponibilidadRepository.proveedoresConHorario(any())).thenReturn(List.of(proveedorId));
 
         List<ProveedorResumenDTO> lista = service.listarProveedoresDisponibles();
 
@@ -883,7 +884,7 @@ class SolicitudServicioServiceTests {
                 .estado("Aceptada")
                 .build();
         when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
-                eq(proveedorId), any(), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59))))
+                eq(proveedorId), any(), eq(fecha.atStartOfDay().minusHours(24)), eq(fecha.atTime(23, 59, 59))))
                 .thenReturn(List.of(citaDiezAM));
 
         var slots = service.consultarSlotsDisponibles(proveedorId, servicioId, fecha);
@@ -926,7 +927,7 @@ class SolicitudServicioServiceTests {
                         .tipo("D")
                         .build()));
         when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
-                eq(proveedorId), eq(Set.of("Aceptada")), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59))))
+                eq(proveedorId), eq(Set.of("Aceptada")), eq(fecha.atStartOfDay().minusHours(24)), eq(fecha.atTime(23, 59, 59))))
                 .thenReturn(List.of(solicitud));
 
         List<com.bienestar.backend.dto.SlotHorarioDTO> slots =
@@ -936,7 +937,7 @@ class SolicitudServicioServiceTests {
         assertTrue(slots.stream().noneMatch(slot -> slot.getHoraInicio().equals("09:00")));
         assertTrue(slots.stream().allMatch(slot -> slot.getHoraInicio().endsWith(":00") || slot.getHoraInicio().endsWith(":30")));
         verify(solicitudServicioRepository).findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
-                eq(proveedorId), eq(Set.of("Aceptada")), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59)));
+                eq(proveedorId), eq(Set.of("Aceptada")), eq(fecha.atStartOfDay().minusHours(24)), eq(fecha.atTime(23, 59, 59)));
 
         LocalDate otraFecha = fecha.plusDays(1);
         when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(
@@ -1029,5 +1030,49 @@ class SolicitudServicioServiceTests {
                         desde,
                         desde.plusDays(31)
                 ));
+    }
+
+    private SolicitudServicioRequestDTO prepararReglasDeAgenda(LocalDateTime fechaHora) {
+        Usuario cliente = Usuario.builder().id("cliente-reglas").rol(RolUsuario.CLIENTE).nombre("Ana").apellido("Prueba").build();
+        when(usuarioRepository.findById("cliente-reglas")).thenReturn(Optional.of(cliente));
+        when(proveedorRepository.findById("prov-reglas")).thenReturn(Optional.of(Proveedor.builder().id("prov-reglas").build()));
+        when(servicioRepository.findById("serv-reglas")).thenReturn(Optional.of(
+                Servicio.builder().id("serv-reglas").proveedorId("prov-reglas").nombre("Masaje").duracionMinutos(60)
+                        .precio(new BigDecimal("80000")).estado("ACTIVO").build()));
+        return SolicitudServicioRequestDTO.builder()
+                .proveedorId("prov-reglas").servicioId("serv-reglas").fechaHora(fechaHora)
+                .direccion("Calle 5 # 10-20").barrio("San Fernando").build();
+    }
+
+    @Test
+    void exigeAnticipacionMinimaYHorizonteMaximoDeReserva() {
+        IllegalArgumentException pronto = assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(
+                prepararReglasDeAgenda(LocalDateTime.now().plusMinutes(30)), "cliente-reglas"));
+        assertTrue(pronto.getMessage().contains("anticipación"));
+
+        IllegalArgumentException lejana = assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(
+                prepararReglasDeAgenda(LocalDate.now().plusDays(120).atTime(10, 0)), "cliente-reglas"));
+        assertTrue(lejana.getMessage().contains("90 días"));
+    }
+
+    @Test
+    void impideCitasPropiasSolapadasYAcaparamientoDePendientes() {
+        LocalDateTime inicio = LocalDate.now().plusDays(3).atTime(10, 0);
+        SolicitudServicio propia = SolicitudServicio.builder().id("propia").clienteId("cliente-reglas").estado("Aceptada")
+                .fechaHoraInicio(inicio.plusMinutes(30)).fechaHoraFin(inicio.plusMinutes(90)).build();
+        when(solicitudServicioRepository.findByClienteId("cliente-reglas")).thenReturn(List.of(propia));
+        IllegalArgumentException solapada = assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(
+                prepararReglasDeAgenda(inicio), "cliente-reglas"));
+        assertTrue(solapada.getMessage().contains("se cruza"));
+
+        List<SolicitudServicio> pendientes = java.util.stream.IntStream.range(0, 3)
+                .mapToObj(i -> SolicitudServicio.builder().id("p" + i).clienteId("cliente-reglas").estado("Pendiente")
+                        .fechaHoraInicio(inicio.plusDays(i + 1)).fechaHoraFin(inicio.plusDays(i + 1).plusHours(1)).build())
+                .toList();
+        when(solicitudServicioRepository.findByClienteId("cliente-reglas")).thenReturn(pendientes);
+        IllegalArgumentException acaparamiento = assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(
+                prepararReglasDeAgenda(inicio), "cliente-reglas"));
+        assertTrue(acaparamiento.getMessage().contains("máximo 3"));
+        verify(usuarioRepository, org.mockito.Mockito.atLeastOnce()).findByIdForUpdate("prov-reglas");
     }
 }

@@ -1,3 +1,4 @@
+import { fetchConAuth } from '../lib/http';
 import type { PaginaAgendaProveedor, SlotHorario, SolicitudProveedorResponse, SolicitudServicioResponse } from '../types/solicitud';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
@@ -26,7 +27,7 @@ async function leerRespuesta<T>(response: Response, mensajePorDefecto: string): 
 }
 
 export async function obtenerSolicitudesRecibidas(token: string): Promise<SolicitudProveedorResponse[]> {
-  const response = await fetch(SOLICITUDES_PROVEEDOR_URL, {
+  const response = await fetchConAuth(SOLICITUDES_PROVEEDOR_URL, {
     headers: { Authorization: `Bearer ${token}` }
   });
   const solicitudes = await leerRespuesta<SolicitudProveedorResponse[] | null>(
@@ -37,7 +38,7 @@ export async function obtenerSolicitudesRecibidas(token: string): Promise<Solici
 }
 
 export async function obtenerSolicitudRecibida(id: string, token: string): Promise<SolicitudProveedorResponse> {
-  const response = await fetch(`${SOLICITUDES_PROVEEDOR_URL}/${encodeURIComponent(id)}`, {
+  const response = await fetchConAuth(`${SOLICITUDES_PROVEEDOR_URL}/${encodeURIComponent(id)}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
   return leerRespuesta<SolicitudProveedorResponse>(response, 'Error al consultar la solicitud');
@@ -49,7 +50,7 @@ export async function obtenerSlotsContrapropuesta(
   token: string
 ): Promise<SlotHorario[]> {
   const params = new URLSearchParams({ fecha });
-  const response = await fetch(
+  const response = await fetchConAuth(
     `${API_BASE}/solicitudes/${encodeURIComponent(solicitudId)}/slots-contrapropuesta?${params.toString()}`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
@@ -63,7 +64,7 @@ export async function obtenerFechasDisponiblesContrapropuesta(
   token: string
 ): Promise<string[]> {
   const params = new URLSearchParams({ desde, hasta });
-  const response = await fetch(
+  const response = await fetchConAuth(
     `${API_BASE}/solicitudes/${encodeURIComponent(solicitudId)}/fechas-disponibles-contrapropuesta?${params.toString()}`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
@@ -83,7 +84,7 @@ export async function obtenerAgendaProveedor(
   const parametros = new URLSearchParams({ pagina: String(pagina), tamano: '20' });
   if (desde) parametros.set('desde', desde);
   if (hasta) parametros.set('hasta', hasta);
-  const response = await fetch(`${SOLICITUDES_PROVEEDOR_URL}/agenda?${parametros.toString()}`, {
+  const response = await fetchConAuth(`${SOLICITUDES_PROVEEDOR_URL}/agenda?${parametros.toString()}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
   return leerRespuesta<PaginaAgendaProveedor>(response, 'Error al consultar la agenda');
@@ -96,7 +97,7 @@ async function enviarRespuesta(
   cuerpo?: { motivoRechazo: string } | { nuevaFechaHora: string; nota?: string }
 ): Promise<void> {
   const accionApi = accion === 'proponer' ? 'contrapropuesta' : accion;
-  const response = await fetch(`${API_BASE}/solicitudes/${encodeURIComponent(id)}/${accionApi}`, {
+  const response = await fetchConAuth(`${API_BASE}/solicitudes/${encodeURIComponent(id)}/${accionApi}`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -128,7 +129,7 @@ export async function completarSolicitud(
   id: string,
   token: string
 ): Promise<SolicitudServicioResponse> {
-  const response = await fetch(`${API_BASE}/solicitudes/${encodeURIComponent(id)}/completar`, {
+  const response = await fetchConAuth(`${API_BASE}/solicitudes/${encodeURIComponent(id)}/completar`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${token}`

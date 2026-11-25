@@ -1,5 +1,7 @@
 package com.bienestar.backend.services;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -11,6 +13,8 @@ import jakarta.mail.internet.MimeMessage;
 
 @Service 
 public class EmailService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(EmailService.class);
 
     @Autowired 
     private JavaMailSender mailSender; 
@@ -47,10 +51,10 @@ public class EmailService {
             helper.setText(contenidoHtml, true);
 
             mailSender.send(message);
-            System.out.println(" Correo HTML enviado con éxito");
+            LOGGER.info("Correo de recuperación enviado");
 
         } catch (MessagingException e) {
-            System.err.println(" Error al enviar el correo HTML: " + e.getMessage());
+            LOGGER.error("No se pudo construir el correo de recuperación", e);
         }
     }
 

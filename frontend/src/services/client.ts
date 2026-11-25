@@ -1,3 +1,4 @@
+import { fetchConAuth } from '../lib/http';
 import { mensajeDeErrorApi } from '../lib/api-error';
 import type { ClientProfileRequest, ClientProfileResponse } from '../types/client';
 
@@ -28,7 +29,7 @@ function aPerfil(payload: unknown): ClientProfileResponse {
 }
 
 export async function consultarPerfil(accessToken: string): Promise<ClientProfileResponse> {
-    const response = await fetch(PERFIL_URL, {
+    const response = await fetchConAuth(PERFIL_URL, {
         headers: { Authorization: `Bearer ${accessToken}` }
     });
     const payload: unknown = await response.json().catch(() => null);
@@ -38,7 +39,7 @@ export async function consultarPerfil(accessToken: string): Promise<ClientProfil
 }
 
 export async function actualizarPerfil(perfil: ClientProfileRequest, accessToken: string): Promise<ClientProfileResponse> {
-    const response = await fetch(PERFIL_URL, {
+    const response = await fetchConAuth(PERFIL_URL, {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',

@@ -34,7 +34,7 @@ public class JwtPasswordResetUtil {
         signingKey = Keys.hmacShaKeyFor(secretBytes);
     }
 
-    public String generarToken(String usuarioId, String email, String passwordHashActual) {
+    public String generarToken(String usuarioId, String email, String passwordHashActual, String nonce) {
         Date ahora = new Date();
         Date fechaExpiracion = new Date(ahora.getTime() + TIEMPO_EXPIRACION_MS);
 
@@ -43,6 +43,7 @@ public class JwtPasswordResetUtil {
             .claim("email", email)
             .claim("purpose", "PASSWORD_RESET")
             .claim("credentialVersion", calcularHuella(passwordHashActual))
+            .claim("nonce", nonce)
             .setIssuedAt(ahora)
             .setExpiration(fechaExpiracion)
             .signWith(signingKey)
@@ -62,6 +63,14 @@ public class JwtPasswordResetUtil {
         return versionToken != null && MessageDigest.isEqual(
                 versionToken.getBytes(StandardCharsets.US_ASCII),
                 calcularHuella(passwordHashActual).getBytes(StandardCharsets.US_ASCII)
+        );
+    }
+
+    public boolean correspondeANonce(Claims claims, String nonceActual) {
+        String nonceToken = claims.get("nonce", String.class);
+        return nonceToken != null && nonceActual != null && MessageDigest.isEqual(
+                nonceToken.getBytes(StandardCharsets.UTF_8),
+                nonceActual.getBytes(StandardCharsets.UTF_8)
         );
     }
 

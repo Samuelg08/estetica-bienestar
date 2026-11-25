@@ -4,6 +4,11 @@
     import { actualizarPerfil, consultarPerfil } from '../services/client';
     import type { ClientProfileRequest, ClientProfileResponse } from '../types/client';
     import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+    import CambiarContrasena from '../components/CambiarContrasena.svelte';
+    import {
+        MENSAJE_CON_LETRAS, MENSAJE_NOMBRE, MENSAJE_TELEFONO,
+        PATRON_CON_LETRAS, PATRON_NOMBRE, PATRON_TELEFONO
+    } from '../lib/validacion';
 
     let { accessToken } = $props<{ accessToken: string }>();
 
@@ -19,6 +24,23 @@
     let guardando = $state(false);
     let mensajeExito = $state<string | null>(null);
     let mensajeError = $state<string | null>(null);
+    let errores = $state<Record<string, string>>({});
+
+    function validarCampos(): boolean {
+        const nuevos: Record<string, string> = {};
+        if (!formData.nombres.trim()) nuevos.nombres = 'Ingresa tus nombres.';
+        else if (!PATRON_NOMBRE.test(formData.nombres)) nuevos.nombres = MENSAJE_NOMBRE;
+        if (!formData.apellidos.trim()) nuevos.apellidos = 'Ingresa tus apellidos.';
+        else if (!PATRON_NOMBRE.test(formData.apellidos)) nuevos.apellidos = MENSAJE_NOMBRE;
+        if (!formData.telefono.trim()) nuevos.telefono = 'Ingresa tu teléfono.';
+        else if (!PATRON_TELEFONO.test(formData.telefono)) nuevos.telefono = MENSAJE_TELEFONO;
+        if (!formData.direccionAtencion.trim()) nuevos.direccionAtencion = 'Ingresa la dirección de atención.';
+        else if (!PATRON_CON_LETRAS.test(formData.direccionAtencion)) nuevos.direccionAtencion = MENSAJE_CON_LETRAS;
+        if (!formData.barrioComuna.trim()) nuevos.barrioComuna = 'Ingresa tu barrio o comuna.';
+        else if (!PATRON_CON_LETRAS.test(formData.barrioComuna)) nuevos.barrioComuna = MENSAJE_CON_LETRAS;
+        errores = nuevos;
+        return Object.keys(nuevos).length === 0;
+    }
 
     onMount(() => {
         void cargarPerfil();
@@ -52,9 +74,8 @@
         mensajeExito = null;
         mensajeError = null;
 
-        if (!formData.nombres.trim() || !formData.apellidos.trim() || !formData.telefono.trim()
-            || !formData.direccionAtencion.trim() || !formData.barrioComuna.trim()) {
-            mensajeError = 'Por favor completa todos los campos requeridos (*).';
+        if (!validarCampos()) {
+            mensajeError = 'Revisa los campos marcados en rojo.';
             return;
         }
 
@@ -113,6 +134,8 @@
                         </label>
                         <input
                             id="nombres"
+                            aria-invalid={!!errores.nombres}
+                            aria-describedby={errores.nombres ? 'error-nombres' : undefined}
                             type="text"
                             bind:value={formData.nombres}
                             maxlength="50"
@@ -120,6 +143,7 @@
                             required
                             class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                         />
+                        {#if errores.nombres}<span id="error-nombres" class="text-xs text-[#FF5597] mt-1 block">{errores.nombres}</span>{/if}
                     </div>
                     <div>
                         <label for="apellidos" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
@@ -127,6 +151,8 @@
                         </label>
                         <input
                             id="apellidos"
+                            aria-invalid={!!errores.apellidos}
+                            aria-describedby={errores.apellidos ? 'error-apellidos' : undefined}
                             type="text"
                             bind:value={formData.apellidos}
                             maxlength="50"
@@ -134,6 +160,7 @@
                             required
                             class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                         />
+                        {#if errores.apellidos}<span id="error-apellidos" class="text-xs text-[#FF5597] mt-1 block">{errores.apellidos}</span>{/if}
                     </div>
                 </div>
 
@@ -143,6 +170,8 @@
                     </label>
                     <input
                         id="telefono"
+                        aria-invalid={!!errores.telefono}
+                        aria-describedby={errores.telefono ? 'error-telefono' : undefined}
                         type="tel"
                         bind:value={formData.telefono}
                         maxlength="20"
@@ -151,8 +180,9 @@
                         required
                         class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                     />
+                    {#if errores.telefono}<span id="error-telefono" class="text-xs text-[#FF5597] mt-1 block">{errores.telefono}</span>{/if}
                     <span class="text-[10px] text-[#A5A1B3] mt-1 block">
-                        Entre 7 y 20 caracteres: números, +, espacios, paréntesis y guiones.
+                        Entre 7 y 15 dígitos; puede incluir +, espacios, paréntesis y guiones.
                     </span>
                 </div>
 
@@ -162,6 +192,8 @@
                     </label>
                     <input
                         id="direccionAtencion"
+                        aria-invalid={!!errores.direccionAtencion}
+                        aria-describedby={errores.direccionAtencion ? 'error-direccionAtencion' : undefined}
                         type="text"
                         bind:value={formData.direccionAtencion}
                         maxlength="100"
@@ -170,6 +202,7 @@
                         required
                         class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                     />
+                    {#if errores.direccionAtencion}<span id="error-direccionAtencion" class="text-xs text-[#FF5597] mt-1 block">{errores.direccionAtencion}</span>{/if}
                 </div>
 
                 <div>
@@ -178,6 +211,8 @@
                     </label>
                     <input
                         id="barrioComuna"
+                        aria-invalid={!!errores.barrioComuna}
+                        aria-describedby={errores.barrioComuna ? 'error-barrioComuna' : undefined}
                         type="text"
                         bind:value={formData.barrioComuna}
                         maxlength="50"
@@ -185,6 +220,7 @@
                         required
                         class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                     />
+                    {#if errores.barrioComuna}<span id="error-barrioComuna" class="text-xs text-[#FF5597] mt-1 block">{errores.barrioComuna}</span>{/if}
                 </div>
 
                 {#if mensajeExito}
@@ -214,6 +250,14 @@
                     </button>
                 </div>
             </form>
+
+            <CambiarContrasena {accessToken} />
         {/if}
     </div>
 </div>
+
+<style>
+    input[aria-invalid='true'] {
+        border-color: #ff5597;
+    }
+</style>

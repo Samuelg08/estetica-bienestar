@@ -8,6 +8,8 @@ public record AuthResponseDTO(
         long expiresIn,
         String id,
         String correo,
+        String nombre,
+        String apellido,
         RolUsuario rol
 ) {
 }

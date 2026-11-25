@@ -17,7 +17,7 @@ import java.util.List;
 public class RegistroUsuarioRequestDTO {
 
     @NotBlank(message = "El correo electrónico es obligatorio")
-    @Email(message = "El formato del correo electrónico no es válido")
+    @Email(regexp = ValidationPatterns.CORREO, message = ValidationPatterns.CORREO_MESSAGE)
     @Size(max = 50, message = "El correo no puede exceder 50 caracteres")
     private String correo;
 
@@ -30,17 +30,21 @@ public class RegistroUsuarioRequestDTO {
     private RolUsuario rol;
 
     @NotBlank(message = "El nombre es obligatorio")
-    @Size(max = 30, message = "El nombre no puede exceder 30 caracteres")
+    @Size(max = 50, message = "El nombre no puede exceder 50 caracteres")
+    @Pattern(regexp = ValidationPatterns.NOMBRE, message = ValidationPatterns.NOMBRE_MESSAGE)
     private String nombre;
 
     @NotBlank(message = "El apellido es obligatorio")
-    @Size(max = 30, message = "El apellido no puede exceder 30 caracteres")
+    @Size(max = 50, message = "El apellido no puede exceder 50 caracteres")
+    @Pattern(regexp = ValidationPatterns.NOMBRE, message = ValidationPatterns.NOMBRE_MESSAGE)
     private String apellido;
 
-    @Size(max = 15, message = "El teléfono no puede exceder 15 caracteres")
+    @NotBlank(message = "El teléfono es obligatorio")
+    @Pattern(regexp = ValidationPatterns.TELEFONO, message = ValidationPatterns.TELEFONO_MESSAGE)
     private String telefono;
 
-    @Size(max = 60, message = "La dirección principal no puede exceder 60 caracteres")
+    @Size(max = 100, message = "La dirección principal no puede exceder 100 caracteres")
+    @Pattern(regexp = ValidationPatterns.TEXTO_CON_LETRAS, message = ValidationPatterns.TEXTO_CON_LETRAS_MESSAGE)
     private String direccionPrincipal;
 
     private List<String> zonasAtencionIds;

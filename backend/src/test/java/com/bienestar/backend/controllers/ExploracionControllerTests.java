@@ -228,6 +228,16 @@ class ExploracionControllerTests {
     }
 
     @Test
+    void proveedorNoPuedeConsultarElCatalogoExclusivoDeClientes() throws Exception {
+        String tokenProveedor = generarToken("proveedor-catalogo@test.com", RolUsuario.PROVEEDOR);
+
+        for (String ruta : java.util.List.of("/api/providers", "/api/services", "/api/catalog/providers", "/api/catalog/services/serv-1")) {
+            mockMvc.perform(get(ruta).header("Authorization", "Bearer " + tokenProveedor))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void clienteNoPuedeAccederAPerfilPropioODisponibilidadDeProveedor() throws Exception {
         String tokenCliente = generarToken("cliente@test.com", RolUsuario.CLIENTE);
 

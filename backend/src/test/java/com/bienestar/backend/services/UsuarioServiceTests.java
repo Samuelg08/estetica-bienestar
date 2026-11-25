@@ -277,9 +277,24 @@ class UsuarioServiceTests {
         return request;
     }
 
+    @Test
+    void exigeTelefonoTambienCuandoElRolEsCliente() {
+        RegistroUsuarioRequestDTO request = requestCliente();
+        request.setTelefono(" ");
+
+        DatosRegistroInvalidosException exception = assertThrows(
+                DatosRegistroInvalidosException.class,
+                () -> usuarioService.registrar(request)
+        );
+
+        assertTrue(exception.getErrores().containsKey("telefono"));
+        verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));
+    }
+
     private RegistroUsuarioRequestDTO requestCliente() {
         RegistroUsuarioRequestDTO request = request(RolUsuario.CLIENTE);
         request.setDireccionPrincipal("Calle 10 # 5-20");
+        request.setTelefono("3001234567");
         return request;
     }
 }

@@ -3,6 +3,8 @@
     import { iniciarSesion } from '../services/auth';
     import type { AuthResponse } from '../types/auth';
     import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+    import InputContrasena from '../components/InputContrasena.svelte';
+    import { MENSAJE_CORREO, PATRON_CORREO } from '../lib/validacion';
 
     let { onSuccess } = $props<{ onSuccess: (session: AuthResponse) => void }>();
 
@@ -19,10 +21,8 @@
 
         const correoLimpio = correo.trim();
         if (!correoLimpio) errores.correo = 'Ingresa tu correo electrónico.';
-        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)) {
-            errores.correo = 'Ingresa un correo electrónico válido.';
-        }
-        if (!contrasena) errores.contrasena = 'Ingresa tu contraseña.';
+        else if (!PATRON_CORREO.test(correoLimpio)) errores.correo = MENSAJE_CORREO;
+        if (!contrasena.trim()) errores.contrasena = 'Ingresa tu contraseña.';
         if (Object.keys(errores).length > 0) return;
 
         cargando = true;
@@ -64,7 +64,7 @@
                 <label for="login-correo" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
                     Correo electrónico <span class="text-[#FF5597]">*</span>
                 </label>
-                <input id="login-correo" type="email" bind:value={correo} maxlength="100" autocomplete="username" required aria-invalid={!!errores.correo} aria-describedby={errores.correo ? 'login-error-correo' : undefined} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" placeholder="nombre@correo.com" />
+                <input id="login-correo" type="email" bind:value={correo} maxlength="50" autocomplete="username" required aria-invalid={!!errores.correo} aria-describedby={errores.correo ? 'login-error-correo' : undefined} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" placeholder="nombre@correo.com" />
                 {#if errores.correo}<span id="login-error-correo" class="text-xs text-[#FF5597] mt-1 block">{errores.correo}</span>{/if}
             </div>
 
@@ -72,7 +72,7 @@
                 <label for="login-contrasena" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
                     Contraseña <span class="text-[#FF5597]">*</span>
                 </label>
-                <input id="login-contrasena" type="password" bind:value={contrasena} autocomplete="current-password" required aria-invalid={!!errores.contrasena} aria-describedby={errores.contrasena ? 'login-error-contrasena' : undefined} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+                <InputContrasena id="login-contrasena" bind:value={contrasena} autocomplete="current-password" invalido={!!errores.contrasena} describedby={errores.contrasena ? 'login-error-contrasena' : undefined} clase="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
                 {#if errores.contrasena}<span id="login-error-contrasena" class="text-xs text-[#FF5597] mt-1 block">{errores.contrasena}</span>{/if}
             </div>
 

@@ -1,3 +1,4 @@
+import { fetchConAuth } from '../lib/http';
 import type { DetalleProveedorPublico, DetalleServicioPublico } from '../types/catalog';
 
 const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
@@ -42,7 +43,7 @@ export async function obtenerDetalleServicio(
     if (esIdentificadorInvalidoParaRuta(id)) {
         throw new RecursoNoEncontradoError('El servicio solicitado no fue encontrado.');
     }
-    const response = await fetch(`${API_URL}/catalog/services/${encodeURIComponent(id.trim())}`, {
+    const response = await fetchConAuth(`${API_URL}/catalog/services/${encodeURIComponent(id.trim())}`, {
         headers: { Authorization: `Bearer ${token}` },
         signal
     });
@@ -71,7 +72,7 @@ export async function obtenerPerfilProveedor(
     if (esIdentificadorInvalidoParaRuta(id)) {
         throw new RecursoNoEncontradoError('El proveedor solicitado no fue encontrado.');
     }
-    const response = await fetch(`${API_URL}/catalog/providers/${encodeURIComponent(id.trim())}`, {
+    const response = await fetchConAuth(`${API_URL}/catalog/providers/${encodeURIComponent(id.trim())}`, {
         headers: { Authorization: `Bearer ${token}` },
         signal
     });

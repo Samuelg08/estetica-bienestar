@@ -3,9 +3,10 @@
   import type { PerfilProveedor, PerfilProveedorRequest, ZonaAtencion } from '../types/provider-profile';
   import { actualizarPerfilProveedor, consultarPerfilProveedor, consultarZonasAtencion } from '../services/provider-profile';
   import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+  import CambiarContrasena from '../components/CambiarContrasena.svelte';
+  import { MENSAJE_CON_LETRAS, MENSAJE_NOMBRE, MENSAJE_TELEFONO, PATRON_CON_LETRAS, PATRON_NOMBRE, PATRON_TELEFONO } from '../lib/validacion';
 
   let { accessToken, providerId } = $props<{ accessToken: string; providerId: string }>();
-  const TELEFONO_VALIDO = /^[0-9+()\s-]{7,20}$/;
   const MAX_ANIOS_EXPERIENCIA = 50;
   let correo = $state('');
   let nombres = $state('');
@@ -75,10 +76,10 @@
   function validarFormulario(): string[] {
     const errores: string[] = [];
     if (!nombres.trim() || !apellidos.trim()) errores.push('Ingresa tus nombres y apellidos.');
-    if (!TELEFONO_VALIDO.test(telefono.trim())) {
-      errores.push('El teléfono debe tener entre 7 y 20 caracteres y solo puede incluir números, +, espacios, paréntesis y guiones.');
-    }
+    else if (!PATRON_NOMBRE.test(nombres) || !PATRON_NOMBRE.test(apellidos)) errores.push(`Nombres y apellidos: ${MENSAJE_NOMBRE}`);
+    if (!PATRON_TELEFONO.test(telefono)) errores.push(MENSAJE_TELEFONO);
     if (!tituloProfesional.trim()) errores.push('El título profesional es obligatorio.');
+    else if (!PATRON_CON_LETRAS.test(tituloProfesional)) errores.push(`Título profesional: ${MENSAJE_CON_LETRAS}`);
     if (aniosExperiencia === null || !Number.isInteger(aniosExperiencia)
       || aniosExperiencia < 0 || aniosExperiencia > MAX_ANIOS_EXPERIENCIA) {
       errores.push(`Los años de experiencia deben ser un número entero entre 0 y ${MAX_ANIOS_EXPERIENCIA}.`);
@@ -187,7 +188,7 @@
         </div>
         <div>
           <label for="zonas" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Zonas de atención</label>
-          <div class="relative rounded-xl border border-[#34313F] bg-[#20202B] p-3 focus-within:border-[#8060FF] focus-within:ring-2 focus-within:ring-[#8060FF]/30 transition-colors">
+          <div class="relative rounded-xl border border-[#34313F] bg-[#20202B] p-3 focus-within:border-[#8060FF] focus-within:ring-2 focus-within:ring-[#8060FF]/30 transition-colors" onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) mostrarOpciones = false; }}>
             <div class="flex flex-wrap gap-2 mb-2" aria-label="Zonas seleccionadas">
               {#each zonasSeleccionadas as zona (zona.id)}
                 <span class="inline-flex items-center gap-2 rounded-full border border-[#8060FF]/50 bg-[#1C1B26] px-3 py-1 text-xs font-semibold text-[#F7F5FC]" in:fade={transicionSuave(120)}>
@@ -240,6 +241,8 @@
           {guardando ? 'Guardando…' : 'Guardar perfil'}
         </button>
       </form>
+
+      <CambiarContrasena {accessToken} />
     {/if}
   </div>
 </section>

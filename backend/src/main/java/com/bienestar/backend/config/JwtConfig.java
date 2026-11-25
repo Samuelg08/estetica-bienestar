@@ -51,7 +51,11 @@ public class JwtConfig {
                 return invalidToken();
             }
 
-            Usuario usuario = usuarioRepository.findById(jwt.getSubject()).orElse(null);
+            String subject = jwt.getSubject();
+            if (subject == null || subject.isBlank()) {
+                return invalidToken();
+            }
+            Usuario usuario = usuarioRepository.findById(subject).orElse(null);
             if (usuario == null || usuario.getVersionSesion() != version.longValue()) {
                 return invalidToken();
             }

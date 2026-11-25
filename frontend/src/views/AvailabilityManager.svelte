@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import {
     actualizarDisponibilidad,
@@ -36,7 +37,16 @@
   let error = $state<string | null>(null);
   let exito = $state<string | null>(null);
 
-  const horarios = $derived(registros.filter((registro) => registro.tipo === 'DISPONIBLE'));
+  const ORDEN_DIAS: DiaSemana[] = diasSemana.map((dia) => dia.value);
+  const OPCIONES_HORA: string[] = Array.from({ length: 48 }, (_, indice) =>
+    `${String(Math.floor(indice / 2)).padStart(2, '0')}:${indice % 2 === 0 ? '00' : '30'}`);
+  const hoyIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const limiteIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + 365 * 86400000).toISOString().slice(0, 10);
+  let eliminandoId = $state<string | null>(null);
+  const horarios = $derived(registros
+    .filter((registro) => registro.tipo === 'DISPONIBLE')
+    .sort((a, b) => ORDEN_DIAS.indexOf(a.diaSemana ?? 'LUNES') - ORDEN_DIAS.indexOf(b.diaSemana ?? 'LUNES')
+      || (a.horaInicio ?? '').localeCompare(b.horaInicio ?? '')));
   const periodosNoDisponibles = $derived(registros.filter((registro) => registro.tipo === 'NO_DISPONIBLE'));
   const esqueletosDisponibilidad = [0, 1, 2];
 
@@ -73,6 +83,11 @@
     fechaFin = registro.fechaFin ?? '';
     error = null;
     exito = null;
+    void tick().then(() => {
+      const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById('form-disponibilidad')?.scrollIntoView({ behavior: reducirMovimiento ? 'auto' : 'smooth', block: 'start' });
+      document.getElementById(registro.tipo === 'DISPONIBLE' ? 'diaSemana' : 'fechaInicio')?.focus({ preventScroll: true });
+    });
   }
 
   function limpiarFormulario(): void {
@@ -139,8 +154,10 @@
   }
 
   async function confirmarEliminacion(id: string): Promise<void> {
+    if (eliminandoId !== null) return;
     error = null;
     exito = null;
+    eliminandoId = id;
     try {
       await eliminarDisponibilidad(accessToken, id);
       registros = registros.filter((registro) => registro.id !== id);
@@ -149,6 +166,8 @@
       exito = 'Registro eliminado correctamente.';
     } catch (err) {
       error = err instanceof Error ? err.message : 'No se pudo eliminar el registro.';
+    } finally {
+      eliminandoId = null;
     }
   }
 
@@ -178,7 +197,7 @@
       </p>
     {/if}
 
-    <form onsubmit={guardar} class="space-y-5 rounded-2xl bg-[#20202B] border border-[#34313F] p-5 sm:p-6">
+    <form id="form-disponibilidad" onsubmit={guardar} class="scroll-mt-24 space-y-5 rounded-2xl bg-[#20202B] border border-[#34313F] p-5 sm:p-6">
       <div>
         <label for="tipoDisponibilidad" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Tipo de registro</label>
         <select id="tipoDisponibilidad" value={tipo} onchange={(event) => cambiarTipo(event.currentTarget.value as TipoDisponibilidad)} class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors cursor-pointer">
@@ -198,11 +217,19 @@
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label for="horaInicio" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Hora inicial</label>
-              <input id="horaInicio" type="time" bind:value={horaInicio} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+              <select id="horaInicio" bind:value={horaInicio} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors">
+                {#each OPCIONES_HORA as opcion (opcion)}
+                  <option value={opcion}>{opcion}</option>
+                {/each}
+              </select>
             </div>
             <div>
               <label for="horaFin" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Hora final</label>
-              <input id="horaFin" type="time" bind:value={horaFin} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+              <select id="horaFin" bind:value={horaFin} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors">
+                {#each OPCIONES_HORA as opcion (opcion)}
+                  <option value={opcion}>{opcion}</option>
+                {/each}
+              </select>
             </div>
           </div>
         </div>
@@ -211,11 +238,11 @@
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label for="fechaInicio" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Desde</label>
-              <input id="fechaInicio" type="date" bind:value={fechaInicio} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+              <input id="fechaInicio" type="date" bind:value={fechaInicio} min={idEditando ? undefined : hoyIso} max={limiteIso} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
             </div>
             <div>
               <label for="fechaFin" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Hasta</label>
-              <input id="fechaFin" type="date" bind:value={fechaFin} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+              <input id="fechaFin" type="date" bind:value={fechaFin} min={hoyIso} max={limiteIso} required class="w-full px-4 py-3 bg-[#1C1B26] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
             </div>
           </div>
           <p class="text-xs text-[#A5A1B3]">Las dos fechas se incluyen en el periodo no disponible.</p>
@@ -270,7 +297,7 @@
                   <button type="button" onclick={() => editar(horario)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#F7F5FC] bg-[#1C1B26] border border-[#34313F] hover:border-[#8060FF] rounded-lg cursor-pointer">Editar</button>
                   {#if idConfirmarEliminacion === horario.id}
                     <span class="text-xs text-[#A5A1B3]">¿Eliminar?</span>
-                    <button type="button" onclick={() => confirmarEliminacion(horario.id)} class="motion-btn px-3 py-1.5 text-xs font-bold text-[#F7F5FC] bg-[#FF5597] rounded-lg cursor-pointer">Sí</button>
+                    <button type="button" onclick={() => confirmarEliminacion(horario.id)} disabled={eliminandoId === horario.id} class="motion-btn px-3 py-1.5 text-xs font-bold text-[#F7F5FC] bg-[#FF5597] rounded-lg cursor-pointer">Sí</button>
                     <button type="button" onclick={() => (idConfirmarEliminacion = null)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#F7F5FC] bg-[#1C1B26] border border-[#34313F] rounded-lg cursor-pointer">No</button>
                   {:else}
                     <button type="button" onclick={() => (idConfirmarEliminacion = horario.id)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#FF5597] bg-[#1C1B26] border border-[#FF5597]/40 hover:border-[#FF5597] rounded-lg cursor-pointer">Eliminar</button>
@@ -301,7 +328,7 @@
                   <button type="button" onclick={() => editar(periodo)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#F7F5FC] bg-[#1C1B26] border border-[#34313F] hover:border-[#8060FF] rounded-lg cursor-pointer">Editar</button>
                   {#if idConfirmarEliminacion === periodo.id}
                     <span class="text-xs text-[#A5A1B3]">¿Eliminar?</span>
-                    <button type="button" onclick={() => confirmarEliminacion(periodo.id)} class="motion-btn px-3 py-1.5 text-xs font-bold text-[#F7F5FC] bg-[#FF5597] rounded-lg cursor-pointer">Sí</button>
+                    <button type="button" onclick={() => confirmarEliminacion(periodo.id)} disabled={eliminandoId === periodo.id} class="motion-btn px-3 py-1.5 text-xs font-bold text-[#F7F5FC] bg-[#FF5597] rounded-lg cursor-pointer">Sí</button>
                     <button type="button" onclick={() => (idConfirmarEliminacion = null)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#F7F5FC] bg-[#1C1B26] border border-[#34313F] rounded-lg cursor-pointer">No</button>
                   {:else}
                     <button type="button" onclick={() => (idConfirmarEliminacion = periodo.id)} class="motion-btn px-3 py-1.5 text-xs font-semibold text-[#FF5597] bg-[#1C1B26] border border-[#FF5597]/40 hover:border-[#FF5597] rounded-lg cursor-pointer">Eliminar</button>

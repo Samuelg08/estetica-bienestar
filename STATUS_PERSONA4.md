@@ -104,11 +104,12 @@ npm --prefix frontend run check
 | #56 | Hecho | Catálogo: filtro por zona, precio máximo y paginación de 9 en 9. Ficha del servicio: botón **Solicitar este servicio** que abre "Solicitar Servicio" con el proveedor y el servicio ya elegidos. |
 | #58 | Parcial | La tarjeta ya no repite el nombre del proveedor: arriba muestra su título profesional y la duración; abajo "Ofrecido por …". |
 | #20 | Hecho | Eliminado el endpoint viejo `POST /api/solicitudes/disponibilidad` (y su método en `SolicitudServicioServiceImpl`); el frontend no lo usaba. La disponibilidad solo se crea por `/api/providers/availability`, que sí valida todo. |
-| #21 | Backend listo | Las franjas `DISPONIBLE` solo aceptan horas en punto o y media (`08:00`, `08:30`), sin segundos. |
-| #22 | Backend listo | Duración mínima de una franja: 30 minutos (`09:00–09:05` se rechaza). |
-| #23 | Backend listo | Al crear o editar una franja que toca a otra del mismo día (`08:00–10:00` + `10:00–12:00`) se fusionan en un solo registro (`08:00–12:00`), así el cálculo de horarios ya ve el bloque completo. |
-| #24 | Backend listo | No se puede editar ni eliminar una franja si deja fuera de horario una cita `Aceptada` o una solicitud `Pendiente`/`Sugerida` futura (se fusionan franjas contiguas al revisar la cobertura). |
-| #25 | Backend listo | `NO_DISPONIBLE`: no puede empezar en el pasado ni pasar de 1 año desde hoy; tampoco se puede crear si hay citas `Aceptada` **o solicitudes `Pendiente`/`Sugerida`** en esas fechas. |
+| #21 | Hecho | En el formulario las horas se eligen de una lista cada 30 minutos (00:00, 00:30…). Backend: Las franjas `DISPONIBLE` solo aceptan horas en punto o y media (`08:00`, `08:30`), sin segundos. |
+| #22 | Hecho | Duración mínima de una franja: 30 minutos (`09:00–09:05` se rechaza). |
+| #23 | Hecho | Al crear o editar una franja que toca a otra del mismo día (`08:00–10:00` + `10:00–12:00`) se fusionan en un solo registro (`08:00–12:00`), así el cálculo de horarios ya ve el bloque completo. |
+| #24 | Hecho | No se puede editar ni eliminar una franja si deja fuera de horario una cita `Aceptada` o una solicitud `Pendiente`/`Sugerida` futura (se fusionan franjas contiguas al revisar la cobertura). |
+| #25 | Hecho | El calendario del periodo no disponible solo deja elegir desde hoy hasta dentro de un año. Backend: `NO_DISPONIBLE`: no puede empezar en el pasado ni pasar de 1 año desde hoy; tampoco se puede crear si hay citas `Aceptada` **o solicitudes `Pendiente`/`Sugerida`** en esas fechas. |
+| #95 | Hecho | Horarios ordenados lunes→domingo y por hora. **Editar** sube al formulario y pone el foco en el primer campo. El botón **Sí** de eliminar se bloquea mientras se borra (no más 404 por doble clic). |
 | #26 | Hecho | `DisponibilidadServiceImpl` bloquea la fila de `usuarios` (`findByIdForUpdate`), igual que `SolicitudServicioServiceImpl`, para que aceptar una cita y crear un bloqueo no se crucen. |
 | #27 | Hecho | Un `PUT` no puede cambiar el tipo (horario semanal ↔ periodo no disponible); hay que eliminar y crear. |
 

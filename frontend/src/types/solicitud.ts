@@ -15,6 +15,9 @@ export interface SolicitudServicioResponse {
   id: string;
   clienteId: string;
   proveedorId: string;
+  proveedorNombre?: string | null;
+  proveedorTitulo?: string | null;
+  proveedorTelefono?: string | null;
   servicioId: string;
   servicioNombre: string;
   servicioPrecio: number;
@@ -38,6 +41,7 @@ export interface SolicitudServicioResponse {
   notaOrientativaZona?: string | null;
   fechaCreacion: string;
   fechaUltimaActualizacion: string;
+  observacionesCierre?: string | null;
 }
 
 export type EstadoSolicitud = 'Pendiente' | 'Aceptada' | 'Rechazada' | 'Cancelada' | 'Completada' | 'Sugerida' | 'Contrapropuesta';
@@ -90,6 +94,8 @@ export interface SlotHorario {
 export interface SolicitudProveedorResponse {
   id: string;
   proveedorId: string;
+  clienteNombre?: string | null;
+  clienteTelefono?: string | null;
   servicioId: string;
   servicioNombre: string;
   servicioPrecio: number;
@@ -111,6 +117,7 @@ export interface SolicitudProveedorResponse {
   fechaCompletada?: string | null;
   fechaCreacion: string;
   fechaUltimaActualizacion: string;
+  observacionesCierre?: string | null;
 }
 
 export interface PaginaAgendaProveedor {

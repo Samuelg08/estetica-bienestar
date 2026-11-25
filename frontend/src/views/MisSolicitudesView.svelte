@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { formatearFechaHora } from '../lib/fecha';
+    import { fechaDesdeBackend, formatearFechaHora } from '../lib/fecha';
     import { onMount } from 'svelte';
     import { fade, fly } from 'svelte/transition';
     import {
@@ -20,7 +20,7 @@
 
     let { accessToken } = $props<{ accessToken: string }>();
 
-    const ESTADOS: EstadoSolicitud[] = ['Pendiente', 'Sugerida', 'Contrapropuesta', 'Aceptada', 'Rechazada', 'Cancelada', 'Completada'];
+    const ESTADOS: EstadoSolicitud[] = ['Pendiente', 'Sugerida', 'Aceptada', 'Rechazada', 'Cancelada', 'Completada'];
     const TAMANO_PAGINA = 10;
 
     let pagina = $state<PaginaResponse<SolicitudServicioResponse> | null>(null);
@@ -105,6 +105,10 @@
         }
     }
 
+    let propuestaExpirada = $derived(
+        detalle?.fechaContrapropuestaInicio ? fechaDesdeBackend(detalle.fechaContrapropuestaInicio).getTime() <= Date.now() : false
+    );
+
     function cerrarDetalle(): void {
         detalle = null;
         errorDetalle = null;
@@ -188,6 +192,7 @@
         try {
             const actualizada = await cancelarSolicitud(detalle.id, { motivo: motivoNormalizado }, accessToken);
             detalle = { ...detalle, ...actualizada };
+            void cargarSolicitudes();
 
             if (pagina) {
                 pagina = {
@@ -327,6 +332,7 @@
                             >
                                 <span class="min-w-0">
                                     <span class="block text-sm font-bold text-[#F7F5FC] truncate">{solicitud.servicioNombre}</span>
+                                    {#if solicitud.proveedorNombre}<span class="block text-xs text-[#A5A1B3] truncate">con {solicitud.proveedorNombre}</span>{/if}
                                     <span class="block text-xs text-[#A5A1B3]">
                                         Servicio: {formatearFecha(solicitud.fechaHoraInicio)} · Creada: {formatearFecha(solicitud.fechaCreacion)}
                                     </span>
@@ -395,6 +401,10 @@
                     <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
                         <dt class="text-[#A5A1B3]">Servicio</dt>
                         <dd class="text-[#F7F5FC] font-semibold">{detalle.servicioNombre}</dd>
+                        <dt class="text-[#A5A1B3]">Especialista</dt>
+                        <dd class="text-[#F7F5FC]">{detalle.proveedorNombre ?? 'Proveedor'}{#if detalle.proveedorTitulo?.trim()} · <span class="text-[#A5A1B3]">{detalle.proveedorTitulo}</span>{/if}</dd>
+                        <dt class="text-[#A5A1B3]">Teléfono</dt>
+                        <dd class="text-[#F7F5FC]">{detalle.proveedorTelefono ?? 'Se muestra cuando la cita esté aceptada'}</dd>
                         <dt class="text-[#A5A1B3]">Estado</dt>
                         <dd>
                             <span class={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border ${claseEstado(detalle.estado)}`}>
@@ -439,6 +449,22 @@
                         <dd class="text-[#F7F5FC]">{detalle.direccionAtencion}</dd>
                         <dt class="text-[#A5A1B3]">Barrio</dt>
                         <dd class="text-[#F7F5FC]">{detalle.barrio}</dd>
+                        {#if detalle.informacionComplementaria}
+                            <dt class="text-[#A5A1B3]">Información complementaria</dt>
+                            <dd class="text-[#F7F5FC]">{detalle.informacionComplementaria}</dd>
+                        {/if}
+                        {#if detalle.observaciones}
+                            <dt class="text-[#A5A1B3]">Tus observaciones</dt>
+                            <dd class="text-[#F7F5FC]">{detalle.observaciones}</dd>
+                        {/if}
+                        {#if detalle.fechaCompletada}
+                            <dt class="text-[#A5A1B3]">Completada</dt>
+                            <dd class="text-[#F7F5FC]">{formatearFecha(detalle.fechaCompletada)}</dd>
+                        {/if}
+                        {#if detalle.observacionesCierre}
+                            <dt class="text-[#A5A1B3]">Nota de cierre del proveedor</dt>
+                            <dd class="text-[#F7F5FC]">{detalle.observacionesCierre}</dd>
+                        {/if}
                         {#if detalle.zonasAtencionProveedor && detalle.zonasAtencionProveedor.length > 0}
                             <dt class="text-[#A5A1B3]">Zonas del proveedor</dt>
                             <dd class="text-[#F7F5FC]">{detalle.zonasAtencionProveedor.join(', ')}</dd>
@@ -454,11 +480,14 @@
                             <button
                                 type="button"
                                 onclick={() => responderContrapropuesta('aceptar')}
-                                disabled={guardandoRespuesta}
+                                disabled={guardandoRespuesta || propuestaExpirada}
                                 class="motion-btn rounded-xl bg-[#8060FF] px-4 py-2.5 text-sm font-bold text-white hover:brightness-110 cursor-pointer disabled:cursor-wait disabled:opacity-60"
                             >
                                 Aceptar horario propuesto
                             </button>
+                            {#if propuestaExpirada}
+                                <p class="text-xs text-[#FF5597]" role="alert">Esta propuesta ya expiró (su hora pasó). Puedes rechazarla o cancelar la solicitud.</p>
+                            {/if}
                             <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
                                 Motivo (opcional)
                                 <textarea

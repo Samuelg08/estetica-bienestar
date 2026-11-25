@@ -94,7 +94,8 @@ npm --prefix frontend run check
 | # | Estado | Qué se hizo |
 |---|---|---|
 | #01 | Backend listo | Solicitudes recibidas y agenda traen `clienteNombre` siempre y `clienteTelefono` cuando la cita está `Aceptada` o `Completada`. |
-| #02 | Backend listo | "Mis solicitudes" trae `proveedorNombre` y `proveedorTitulo`; `proveedorTelefono` solo cuando la cita está `Aceptada` o `Completada`. |
+| #02 | Hecho | "Mis Solicitudes" muestra "con {especialista}" en la lista y, en el detalle, nombre, título y teléfono (este solo con cita aceptada). Backend: "Mis solicitudes" trae `proveedorNombre` y `proveedorTitulo`; `proveedorTelefono` solo cuando la cita está `Aceptada` o `Completada`. |
+| #93 | Hecho | Se quitó el filtro muerto "Contrapropuesta"; tras cancelar se recarga la lista (respeta el filtro activo); el botón "Aceptar horario propuesto" se desactiva si la propuesta expiró; el detalle muestra información complementaria, observaciones, fecha de completada y nota de cierre. |
 | #03 | Backend listo | La agenda incluye `informacionComplementaria` (torre/apto), `observaciones` del cliente y `servicioPrecio`. |
 | #15 | Hecho | Una contrapropuesta `Sugerida` vigente reserva su horario: no aparece en los horarios libres, no se puede crear otra solicitud ni otra contrapropuesta encima (con el margen de 30 min). Si ya existían dos ofertas cruzadas (datos viejos), gana la primera que se acepte. |
 | #16 | Hecho | Solo se puede marcar `Completada` a partir de la hora de inicio de la cita. |

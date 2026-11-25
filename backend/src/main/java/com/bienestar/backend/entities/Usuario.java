@@ -56,6 +56,9 @@ public class Usuario {
     @Column(name = "version_sesion", nullable = false)
     private long versionSesion;
 
+    @Column(name = "reset_nonce", length = 36)
+    private String resetNonce;
+
     @ColumnDefault("CURRENT_TIMESTAMP(6)")
     @Column(name = "fecha_creacion", insertable = false, updatable = false)
     private LocalDateTime fechaCreacion;

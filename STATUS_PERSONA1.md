@@ -8,6 +8,8 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 | # | Estado | Qué se hizo |
 |---|---|---|
 | #05 | Backend listo | Teléfono obligatorio también para clientes en el registro (DTO y servicio). |
+| #61 | Hecho | Si el correo no se puede enviar (SMTP sin credenciales o caído), el backend registra el error en el log y responde 200 igual que con un correo inexistente: ya no hay 500 ni se revela qué correos existen. `EmailService` usa logger en vez de `System.out`. |
+| #62 | Hecho | Nueva columna `usuarios.reset_nonce`. Cada solicitud genera un nonce nuevo que va dentro del token; al restablecer se compara y luego se borra. Pedir un segundo enlace invalida el primero. Migración `006_reset_nonce_usuarios.sql`. |
 | #64 | Backend listo | Patrón único de teléfono: 7–15 dígitos reales, admite `+`, espacios, paréntesis y guiones, máx. 20 caracteres. Igual en registro, perfil cliente y perfil proveedor. |
 | #65 | Backend listo | Nombres y apellidos deben empezar con letra y solo admiten letras, espacios, `.`, `'` y `-`. Título, dirección y barrio deben contener letras. El truncado silencioso de `setZonaAtencion` ya se eliminó en PR #68. |
 | #71 | Hecho en PR #68 | `HttpMessageNotReadableException` responde un mensaje genérico de formato inválido. |
@@ -19,8 +21,11 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 - **Contraseña (#76):** además de prohibir espacios, se exige mayúscula + minúscula + número para que `1234567a` deje de ser válida. Las cuentas existentes siguen entrando: la política solo se aplica al crear o cambiar contraseña.
 - **Nombres en registro:** el máximo pasa de 30 a 50 caracteres para igualar la columna `usuarios.nombres/apellidos (50)` y el perfil.
 - **Dirección en registro:** máximo 100 (antes 60), igual que perfil y solicitud.
-
 - **Zonas públicas (#74):** `GET /api/providers/profile/zones` sigue sin login porque el formulario de registro de proveedor necesita listar las zonas antes de tener cuenta.
+
+- **SMTP (#61):** no se agregó Mailtrap ni perfil `dev` (serían dependencias/configuración nueva). Se usan las credenciales reales en `.env`; el backend debe arrancarse cargando ese archivo (`set -a; source ../.env; set +a; ./mvnw spring-boot:run`).
+- **#61 y #62 en un solo commit:** ambos cambian el mismo método de `PasswordResetServiceImpl`.
+- **Bases existentes (#62):** ejecutar `database/migrations/006_reset_nonce_usuarios.sql` (Hibernate también la crea sola con `ddl-auto=update`).
 
 ## Pendientes
 (se actualiza al avanzar)

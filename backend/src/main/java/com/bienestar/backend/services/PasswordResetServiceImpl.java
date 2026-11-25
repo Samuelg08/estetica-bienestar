@@ -4,7 +4,10 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
@@ -38,14 +41,20 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(PasswordResetServiceImpl.class);
+
     @Override
+    @Transactional
     public void procesarSolicitudRecuperacion(SolicitudRecuperacionDTO dto) {
         String correo = dto.getCorreo().trim().toLowerCase(Locale.ROOT);
         Optional<Usuario> usuarioOpt = usuarioRepository.findByCorreo(correo);
 
         if (usuarioOpt.isPresent()) {
             Usuario usuario = usuarioOpt.get();
-            String token = jwtUtil.generarToken(usuario.getId(), usuario.getCorreo(), usuario.getPasswordHash());
+            String nonce = UUID.randomUUID().toString();
+            usuario.setResetNonce(nonce);
+            usuarioRepository.save(usuario);
+            String token = jwtUtil.generarToken(usuario.getId(), usuario.getCorreo(), usuario.getPasswordHash(), nonce);
             String urlEnlace = frontendUrl.replaceAll("/+$", "")
                     + "/#/restablecer-password?token="
                     + URLEncoder.encode(token, StandardCharsets.UTF_8);
@@ -53,7 +62,7 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
             try {
                 emailService.enviarCorreoRecuperacion(usuario.getCorreo(), urlEnlace);
             } catch (Exception e) {
-                throw new IllegalStateException("No se pudo enviar el correo de recuperación", e);
+                LOGGER.error("No se pudo enviar el correo de recuperación; revisa MAIL_USERNAME y MAIL_PASSWORD", e);
             }
         }
     }
@@ -86,7 +95,8 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
 
         String correoToken = claims.get("email", String.class);
         if (correoToken == null || !correoToken.equals(usuario.getCorreo())
-                || !jwtUtil.correspondeAHashActual(claims, usuario.getPasswordHash())) {
+                || !jwtUtil.correspondeAHashActual(claims, usuario.getPasswordHash())
+                || !jwtUtil.correspondeANonce(claims, usuario.getResetNonce())) {
             throw new IllegalArgumentException("El enlace de recuperación es inválido o ha expirado");
         }
 
@@ -97,6 +107,7 @@ public class PasswordResetServiceImpl implements IPasswordResetService {
         String nuevaPasswordHash = passwordEncoder.encode(dto.getNuevaContrasena());
         usuario.setPasswordHash(nuevaPasswordHash);
         usuario.setVersionSesion(usuario.getVersionSesion() + 1);
+        usuario.setResetNonce(null);
 
         usuarioRepository.save(usuario);
     }

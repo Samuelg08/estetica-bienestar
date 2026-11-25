@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     telefono VARCHAR(20) NULL,
     rol VARCHAR(20) NOT NULL,
     version_sesion BIGINT NOT NULL DEFAULT 0,
+    reset_nonce VARCHAR(36) NULL,
     fecha_creacion DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6),
     CONSTRAINT pk_usuarios PRIMARY KEY (id),
     CONSTRAINT uq_usuarios_correo UNIQUE (correo_electronico),

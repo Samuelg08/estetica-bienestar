@@ -145,6 +145,7 @@
         </div>
     {:else if detalle}
         {@const aniosExp = detalle.aniosExperiencia ?? 0}
+        {@const perfilCompleto = (detalle.proveedorTitulo ?? '').trim() !== ''}
         <article class="space-y-6" in:fade={transicionSuave(170)}>
             <header class="p-6 rounded-2xl bg-gradient-to-br from-[#8060FF]/20 via-[#20202B] to-[#1C1B26] border border-[#34313F] space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -265,17 +266,21 @@
             <section class="p-5 rounded-2xl bg-[#20202B] border border-[#34313F] space-y-4">
                 <div class="flex items-center justify-between gap-2">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-[#FF5597]">Especialista a cargo</span>
-                    <span class="px-2.5 py-0.5 rounded-full bg-[#1C1B26] border border-[#34313F] text-[11px] font-semibold text-[#A5A1B3]">
-                        {aniosExp} {aniosExp === 1 ? 'año exp.' : 'años exp.'}
-                    </span>
+                    {#if perfilCompleto}
+                        <span class="px-2.5 py-0.5 rounded-full bg-[#1C1B26] border border-[#34313F] text-[11px] font-semibold text-[#A5A1B3]">
+                            {aniosExp} {aniosExp === 1 ? 'año exp.' : 'años exp.'}
+                        </span>
+                    {/if}
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h3 class="text-lg font-bold text-[#F7F5FC]">{detalle.proveedorNombre}</h3>
-                        <p class="text-xs text-[#A5A1B3] font-medium mt-0.5">
-                            {detalle.proveedorTitulo || 'Especialista en estética y bienestar'}
-                        </p>
+                        {#if perfilCompleto}
+                            <p class="text-xs text-[#A5A1B3] font-medium mt-0.5">{detalle.proveedorTitulo}</p>
+                        {:else}
+                            <p class="text-xs italic text-[#A5A1B3]/80 font-medium mt-0.5">Perfil sin completar</p>
+                        {/if}
                     </div>
 
                     {#if onVerPerfilProveedor}

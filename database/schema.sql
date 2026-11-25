@@ -4,66 +4,125 @@ CREATE DATABASE IF NOT EXISTS bienestar_en_casa
 
 USE bienestar_en_casa;
 
-CREATE TABLE IF NOT EXISTS USUARIOS (
-                                        id VARCHAR(36) NOT NULL,
-                                        email VARCHAR(100) NOT NULL,
-                                        password_hash VARCHAR(255) NOT NULL,
-                                        rol ENUM('CLIENTE', 'PROVEEDOR') NOT NULL,
-                                        version_sesion BIGINT NOT NULL DEFAULT 0,
-                                        fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                                        CONSTRAINT pk_usuarios PRIMARY KEY (id),
-                                        CONSTRAINT uq_usuarios_email UNIQUE (email)
+CREATE TABLE IF NOT EXISTS usuarios (
+    id VARCHAR(36) NOT NULL,
+    correo_electronico VARCHAR(50) NOT NULL,
+    contrasena VARCHAR(255) NOT NULL,
+    nombres VARCHAR(50) NOT NULL,
+    apellidos VARCHAR(50) NOT NULL,
+    telefono VARCHAR(20) NULL,
+    rol VARCHAR(20) NOT NULL,
+    version_sesion BIGINT NOT NULL DEFAULT 0,
+    fecha_creacion DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT pk_usuarios PRIMARY KEY (id),
+    CONSTRAINT uq_usuarios_correo UNIQUE (correo_electronico),
+    CONSTRAINT chk_usuarios_rol CHECK (rol IN ('C', 'P'))
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS PROVEEDORES (
-                                           USUARIO_id VARCHAR(36) NOT NULL,
-                                           nombre_completo VARCHAR(100) NOT NULL,
-                                           titulo_profesional VARCHAR(120) NOT NULL,
-                                           anios_experiencia INT NOT NULL,
-                                           telefono VARCHAR(20) NOT NULL,
-                                           CONSTRAINT pk_proveedores PRIMARY KEY (USUARIO_id),
-                                           CONSTRAINT fk_proveedores_usuarios FOREIGN KEY (USUARIO_id)
-                                               REFERENCES USUARIOS (id)
-                                               ON DELETE CASCADE
-                                               ON UPDATE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE IF NOT EXISTS SERVICIOS (
-                                         id VARCHAR(36) NOT NULL,
-                                         nombre VARCHAR(30) NOT NULL,
-                                         categoria VARCHAR(50) NOT NULL,
-                                         descripcion VARCHAR(200) NULL,
-                                         duracion_minutos INT NOT NULL,
-                                         precio DECIMAL(10,2) NOT NULL,
-                                         estado VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
-                                         PROVEEDORES_USUARIO_id VARCHAR(36) NOT NULL,
-                                         CONSTRAINT pk_servicios PRIMARY KEY (id),
-                                         CONSTRAINT fk_servicios_proveedores FOREIGN KEY (PROVEEDORES_USUARIO_id)
-                                             REFERENCES PROVEEDORES (USUARIO_id)
-                                             ON DELETE RESTRICT
-                                             ON UPDATE CASCADE,
-                                         CONSTRAINT chk_servicio_duracion CHECK (duracion_minutos > 0),
-                                         CONSTRAINT chk_servicio_precio CHECK (precio > 0.00)
-) ENGINE=InnoDB;
-
-
-CREATE TABLE IF NOT EXISTS disponibilidad (
-    id CHAR(36) NOT NULL,
-    dia_semana ENUM('L','M','W','J','V','S','D') NULL,
-    hora_inicio TIME NULL,
-    hora_fin TIME NULL,
-    fecha_inicio DATE NULL,
-    fecha_fin DATE NULL,
-    tipo ENUM('D','N') NOT NULL,
-    PROVEEDORES_USUARIO_id CHAR(36) NOT NULL,
-    CONSTRAINT pk_disponibilidad PRIMARY KEY (id),
-    CONSTRAINT fk_disponibilidad_proveedores FOREIGN KEY (PROVEEDORES_USUARIO_id)
-        REFERENCES PROVEEDORES (USUARIO_id)
+CREATE TABLE IF NOT EXISTS clientes (
+    usuario_id VARCHAR(36) NOT NULL,
+    nombre_completo VARCHAR(100) NULL,
+    telefono VARCHAR(20) NULL,
+    direccion_atencion VARCHAR(100) NULL,
+    barrio_comuna VARCHAR(50) NULL,
+    CONSTRAINT pk_clientes PRIMARY KEY (usuario_id),
+    CONSTRAINT fk_clientes_usuarios FOREIGN KEY (usuario_id)
+        REFERENCES usuarios (id)
         ON DELETE CASCADE
         ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
+CREATE TABLE IF NOT EXISTS proveedores (
+    usuario_id VARCHAR(36) NOT NULL,
+    nombre_completo VARCHAR(100) NULL,
+    titulo_profesional VARCHAR(120) NULL,
+    anios_experiencia INT NULL,
+    telefono VARCHAR(20) NULL,
+    CONSTRAINT pk_proveedores PRIMARY KEY (usuario_id),
+    CONSTRAINT fk_proveedores_usuarios FOREIGN KEY (usuario_id)
+        REFERENCES usuarios (id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS perfiles_proveedor (
+    proveedor_id VARCHAR(36) NOT NULL,
+    descripcion_profesional VARCHAR(1000) NULL,
+    especialidades VARCHAR(500) NULL,
+    CONSTRAINT pk_perfiles_proveedor PRIMARY KEY (proveedor_id),
+    CONSTRAINT fk_perfiles_proveedor_proveedores FOREIGN KEY (proveedor_id)
+        REFERENCES proveedores (usuario_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS zonas_atencion (
+    id VARCHAR(36) NOT NULL,
+    nombre VARCHAR(120) NOT NULL,
+    CONSTRAINT pk_zonas_atencion PRIMARY KEY (id),
+    CONSTRAINT uq_zonas_atencion_nombre UNIQUE (nombre)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS proveedor_zonas_atencion (
+    proveedor_id VARCHAR(36) NOT NULL,
+    zona_id VARCHAR(36) NOT NULL,
+    CONSTRAINT pk_proveedor_zonas_atencion PRIMARY KEY (proveedor_id, zona_id),
+    INDEX idx_proveedor_zonas_zona (zona_id),
+    CONSTRAINT fk_proveedor_zonas_perfil FOREIGN KEY (proveedor_id)
+        REFERENCES perfiles_proveedor (proveedor_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_proveedor_zonas_catalogo FOREIGN KEY (zona_id)
+        REFERENCES zonas_atencion (id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS servicios (
+    id VARCHAR(36) NOT NULL,
+    nombre VARCHAR(30) NOT NULL,
+    categoria VARCHAR(50) NOT NULL,
+    descripcion VARCHAR(200) NULL,
+    duracion_minutos INT NOT NULL,
+    precio DECIMAL(10,2) NOT NULL,
+    estado VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
+    proveedores_usuario_id VARCHAR(36) NOT NULL,
+    CONSTRAINT pk_servicios PRIMARY KEY (id),
+    CONSTRAINT fk_servicios_proveedores FOREIGN KEY (proveedores_usuario_id)
+        REFERENCES proveedores (usuario_id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    CONSTRAINT chk_servicio_duracion CHECK (duracion_minutos > 0),
+    CONSTRAINT chk_servicio_precio CHECK (precio > 0.00),
+    CONSTRAINT chk_servicio_categoria CHECK (categoria IN (
+        'Masajes Corporales',
+        'Cuidado Facial',
+        'Manicura & Pedicura',
+        'Depilación',
+        'Terapias Holísticas'
+    ))
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS disponibilidad (
+    id VARCHAR(36) NOT NULL,
+    dia_semana VARCHAR(1) NULL,
+    hora_inicio TIME NULL,
+    hora_fin TIME NULL,
+    fecha_inicio DATE NULL,
+    fecha_fin DATE NULL,
+    tipo VARCHAR(1) NOT NULL,
+    proveedores_usuario_id VARCHAR(36) NOT NULL,
+    CONSTRAINT pk_disponibilidad PRIMARY KEY (id),
+    CONSTRAINT fk_disponibilidad_proveedores FOREIGN KEY (proveedores_usuario_id)
+        REFERENCES proveedores (usuario_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT chk_disponibilidad_dia CHECK (dia_semana IS NULL OR dia_semana IN ('L', 'M', 'W', 'J', 'V', 'S', 'D')),
+    CONSTRAINT chk_disponibilidad_tipo CHECK (tipo IN ('D', 'N')),
+    CONSTRAINT chk_disponibilidad_horas CHECK (hora_inicio IS NULL OR hora_fin IS NULL OR hora_inicio < hora_fin)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS solicitudes_servicio (
     id VARCHAR(36) NOT NULL,
     cliente_id VARCHAR(36) NOT NULL,
     proveedor_id VARCHAR(36) NOT NULL,
@@ -71,8 +130,8 @@ CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
     servicio_nombre VARCHAR(30) NOT NULL,
     servicio_precio DECIMAL(10,2) NOT NULL,
     servicio_duracion_minutos INT NOT NULL,
-    fecha_hora_inicio DATETIME NOT NULL,
-    fecha_hora_fin DATETIME NOT NULL,
+    fecha_hora_inicio DATETIME(6) NOT NULL,
+    fecha_hora_fin DATETIME(6) NOT NULL,
     direccion_atencion VARCHAR(100) NOT NULL,
     barrio VARCHAR(50) NOT NULL,
     informacion_complementaria VARCHAR(255) NULL,
@@ -81,56 +140,42 @@ CREATE TABLE IF NOT EXISTS SOLICITUDES_SERVICIO (
     motivo_cierre VARCHAR(255) NULL,
     motivo_rechazo VARCHAR(255) NULL,
     motivo_cancelacion VARCHAR(255) NULL,
-    fecha_respuesta DATETIME NULL,
-    fecha_contrapropuesta_inicio DATETIME NULL,
-    fecha_contrapropuesta_fin DATETIME NULL,
+    fecha_respuesta DATETIME(6) NULL,
+    fecha_contrapropuesta_inicio DATETIME(6) NULL,
+    fecha_contrapropuesta_fin DATETIME(6) NULL,
     nota_contrapropuesta VARCHAR(255) NULL,
     cancelado_por VARCHAR(20) NULL,
-    fecha_cancelacion DATETIME NULL,
-    fecha_completada DATETIME NULL,
-    fecha_creacion DATETIME NOT NULL,
-    fecha_ultima_actualizacion DATETIME NOT NULL,
+    fecha_cancelacion DATETIME(6) NULL,
+    fecha_completada DATETIME(6) NULL,
+    fecha_creacion DATETIME(6) NOT NULL,
+    fecha_ultima_actualizacion DATETIME(6) NOT NULL,
     version BIGINT NOT NULL DEFAULT 0,
     CONSTRAINT pk_solicitudes_servicio PRIMARY KEY (id),
     CONSTRAINT fk_solicitudes_cliente FOREIGN KEY (cliente_id)
-        REFERENCES USUARIOS (id)
+        REFERENCES clientes (usuario_id)
         ON DELETE RESTRICT
         ON UPDATE CASCADE,
     CONSTRAINT fk_solicitudes_proveedor FOREIGN KEY (proveedor_id)
-        REFERENCES PROVEEDORES (USUARIO_id)
+        REFERENCES proveedores (usuario_id)
         ON DELETE RESTRICT
         ON UPDATE CASCADE,
     CONSTRAINT fk_solicitudes_servicio FOREIGN KEY (servicio_id)
-        REFERENCES SERVICIOS (id)
+        REFERENCES servicios (id)
         ON DELETE RESTRICT
-        ON UPDATE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT chk_solicitud_estado CHECK (estado IN ('Pendiente', 'Aceptada', 'Rechazada', 'Cancelada', 'Completada', 'Sugerida')),
+    CONSTRAINT chk_solicitud_rango CHECK (fecha_hora_fin > fecha_hora_inicio)
 ) ENGINE=InnoDB;
 
-SET @motivo_cierre_existe := (
-    SELECT COUNT(*) FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE()
-      AND LOWER(TABLE_NAME) = 'solicitudes_servicio'
-      AND COLUMN_NAME = 'motivo_cierre'
-);
-SET @motivo_cierre_ddl := IF(
-    @motivo_cierre_existe = 0,
-    'ALTER TABLE SOLICITUDES_SERVICIO ADD COLUMN motivo_cierre VARCHAR(255) NULL AFTER estado',
-    'SELECT 1'
-);
-PREPARE motivo_cierre_stmt FROM @motivo_cierre_ddl;
-EXECUTE motivo_cierre_stmt;
-DEALLOCATE PREPARE motivo_cierre_stmt;
-
--- HU-08: insumos y contenido multimedia asociado a cada servicio.
 CREATE TABLE IF NOT EXISTS insumos (
     id VARCHAR(36) NOT NULL,
     nombre VARCHAR(30) NOT NULL,
-    SERVICIO_id VARCHAR(36) NOT NULL,
+    servicio_id VARCHAR(36) NOT NULL,
     CONSTRAINT pk_insumos PRIMARY KEY (id),
-    CONSTRAINT uk_insumos_servicio_nombre UNIQUE (SERVICIO_id, nombre),
-    KEY idx_insumos_servicio (SERVICIO_id),
-    CONSTRAINT fk_insumos_servicios FOREIGN KEY (SERVICIO_id)
-        REFERENCES SERVICIOS (id)
+    CONSTRAINT uk_insumos_servicio_nombre UNIQUE (servicio_id, nombre),
+    KEY idx_insumos_servicio (servicio_id),
+    CONSTRAINT fk_insumos_servicios FOREIGN KEY (servicio_id)
+        REFERENCES servicios (id)
         ON DELETE CASCADE
         ON UPDATE CASCADE
 ) ENGINE=InnoDB;
@@ -138,15 +183,16 @@ CREATE TABLE IF NOT EXISTS insumos (
 CREATE TABLE IF NOT EXISTS multimedia (
     id VARCHAR(36) NOT NULL,
     url VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-    tipo ENUM('F', 'V') NOT NULL,
+    tipo VARCHAR(1) NOT NULL,
     nombre VARCHAR(50) NOT NULL,
-    SERVICIO_id VARCHAR(36) NOT NULL,
+    servicio_id VARCHAR(36) NOT NULL,
     CONSTRAINT pk_multimedia PRIMARY KEY (id),
     CONSTRAINT chk_multimedia_url_length CHECK (CHAR_LENGTH(url) <= 500),
-    CONSTRAINT uk_multimedia_servicio_url UNIQUE (SERVICIO_id, url),
-    KEY idx_multimedia_servicio (SERVICIO_id),
-    CONSTRAINT fk_multimedia_servicios FOREIGN KEY (SERVICIO_id)
-        REFERENCES SERVICIOS (id)
+    CONSTRAINT chk_multimedia_tipo CHECK (tipo IN ('F', 'V')),
+    CONSTRAINT uk_multimedia_servicio_url UNIQUE (servicio_id, url),
+    KEY idx_multimedia_servicio (servicio_id),
+    CONSTRAINT fk_multimedia_servicios FOREIGN KEY (servicio_id)
+        REFERENCES servicios (id)
         ON DELETE CASCADE
         ON UPDATE CASCADE
 ) ENGINE=InnoDB;

@@ -1,5 +1,6 @@
 package com.bienestar.backend.controllers;
 
+import com.bienestar.backend.exceptions.GlobalExceptionHandler;
 import com.bienestar.backend.dto.AceptarSolicitudDTO;
 import com.bienestar.backend.dto.CancelarSolicitudDTO;
 import com.bienestar.backend.dto.CompletarSolicitudDTO;
@@ -46,7 +47,7 @@ class SolicitudServicioTransicionesControllerTests {
         SolicitudServicioController controller = new SolicitudServicioController(solicitudServicioService);
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setControllerAdvice(new RegistroExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
 

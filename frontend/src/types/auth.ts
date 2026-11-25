@@ -17,12 +17,6 @@ export interface SesionActiva {
     usuario: UsuarioAutenticado;
 }
 
-/**
- * Campos que exige el backend en el registro:
- * - Todos los roles: nombre y apellido.
- * - CLIENTE: direccionPrincipal.
- * - PROVEEDOR: telefono y zonaAtencion (descripcionPerfil es opcional).
- */
 export interface RegistroRequest {
     correo: string;
     contrasena: string;
@@ -31,7 +25,6 @@ export interface RegistroRequest {
     apellido: string;
     telefono?: string;
     direccionPrincipal?: string;
-    zonaAtencion?: string;
     zonasAtencionIds?: string[];
     descripcionPerfil?: string;
 }

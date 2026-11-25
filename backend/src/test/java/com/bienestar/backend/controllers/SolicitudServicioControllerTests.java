@@ -1,5 +1,6 @@
 package com.bienestar.backend.controllers;
 
+import com.bienestar.backend.exceptions.GlobalExceptionHandler;
 import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.SolicitudServicioRequestDTO;
@@ -50,7 +51,7 @@ class SolicitudServicioControllerTests {
         solicitudServicioService = mock(ISolicitudServicioService.class);
         controller = new SolicitudServicioController(solicitudServicioService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setControllerAdvice(new RegistroExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
         Jwt jwt = new Jwt("token-value", Instant.now(), Instant.now().plusSeconds(3600),
@@ -122,7 +123,7 @@ class SolicitudServicioControllerTests {
 
     @Test
     void manejadorExcepcionesRetorna400CuandoHorarioNoEstaDisponible() {
-        RegistroExceptionHandler handler = new RegistroExceptionHandler();
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
         HorarioNoDisponibleException ex = new HorarioNoDisponibleException("El horario solicitado no se encuentra disponible");
 
         var response = handler.manejarHorarioNoDisponible(ex);
@@ -134,7 +135,7 @@ class SolicitudServicioControllerTests {
 
     @Test
     void manejadorExcepcionesRetorna403CuandoAccesoEsDenegado() {
-        RegistroExceptionHandler handler = new RegistroExceptionHandler();
+        GlobalExceptionHandler handler = new GlobalExceptionHandler();
         com.bienestar.backend.exceptions.AccesoDenegadoException ex =
                 new com.bienestar.backend.exceptions.AccesoDenegadoException("No está autorizado para crear solicitudes en nombre de otro cliente");
 

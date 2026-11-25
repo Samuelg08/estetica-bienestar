@@ -5,8 +5,14 @@
   import { transicionEntradaVista, transicionSuave } from '../lib/motion';
 
   let { accessToken, providerId } = $props<{ accessToken: string; providerId: string }>();
+  const TELEFONO_VALIDO = /^[0-9+()\s-]{7,20}$/;
+  const MAX_ANIOS_EXPERIENCIA = 50;
+  let correo = $state('');
+  let nombres = $state('');
+  let apellidos = $state('');
+  let telefono = $state('');
   let tituloProfesional = $state('');
-  let aniosExperiencia = $state(0);
+  let aniosExperiencia = $state<number | null>(0);
   let descripcionProfesional = $state('');
   let especialidades = $state('');
   let zonasDisponibles = $state<ZonaAtencion[]>([]);
@@ -15,32 +21,41 @@
   let mostrarOpciones = $state(false);
   let cargando = $state(true);
   let guardando = $state(false);
-  let error = $state<string | null>(null);
+  let errorCarga = $state<string | null>(null);
+  let errorGuardado = $state<string | null>(null);
   let exito = $state<string | null>(null);
   let zonasFiltradas = $derived(zonasDisponibles.filter((zona) =>
     !zonasSeleccionadas.some((seleccionada) => seleccionada.id === zona.id)
       && zona.nombre.toLocaleLowerCase('es').includes(busquedaZona.trim().toLocaleLowerCase('es'))
   ));
 
+  function aplicarPerfil(perfil: PerfilProveedor): void {
+    if (perfil.proveedorId !== providerId) {
+      throw new Error('Acceso denegado. No tienes permisos para editar este perfil.');
+    }
+    correo = perfil.correo ?? '';
+    nombres = perfil.nombres ?? '';
+    apellidos = perfil.apellidos ?? '';
+    telefono = perfil.telefono ?? '';
+    tituloProfesional = perfil.tituloProfesional;
+    aniosExperiencia = perfil.aniosExperiencia;
+    descripcionProfesional = perfil.descripcionProfesional ?? '';
+    especialidades = perfil.especialidades ?? '';
+    zonasSeleccionadas = perfil.zonasAtencion;
+  }
+
   async function cargarPerfil(): Promise<void> {
     cargando = true;
-    error = null;
+    errorCarga = null;
     try {
       const [perfil, catalogo] = await Promise.all([
         consultarPerfilProveedor(accessToken),
         consultarZonasAtencion(accessToken)
       ]);
-      if (perfil.proveedorId !== providerId) {
-        throw new Error('Acceso denegado. No tienes permisos para editar este perfil.');
-      }
-      tituloProfesional = perfil.tituloProfesional;
-      aniosExperiencia = perfil.aniosExperiencia;
-      descripcionProfesional = perfil.descripcionProfesional ?? '';
-      especialidades = perfil.especialidades ?? '';
       zonasDisponibles = catalogo;
-      zonasSeleccionadas = perfil.zonasAtencion;
+      aplicarPerfil(perfil);
     } catch (err) {
-      error = err instanceof Error ? err.message : 'No se pudo conectar con el servidor.';
+      errorCarga = err instanceof Error ? err.message : 'No se pudo conectar con el servidor.';
     } finally {
       cargando = false;
     }
@@ -57,16 +72,36 @@
     zonasSeleccionadas = zonasSeleccionadas.filter((zona) => zona.id !== zonaId);
   }
 
+  function validarFormulario(): string[] {
+    const errores: string[] = [];
+    if (!nombres.trim() || !apellidos.trim()) errores.push('Ingresa tus nombres y apellidos.');
+    if (!TELEFONO_VALIDO.test(telefono.trim())) {
+      errores.push('El teléfono debe tener entre 7 y 20 caracteres y solo puede incluir números, +, espacios, paréntesis y guiones.');
+    }
+    if (!tituloProfesional.trim()) errores.push('El título profesional es obligatorio.');
+    if (aniosExperiencia === null || !Number.isInteger(aniosExperiencia)
+      || aniosExperiencia < 0 || aniosExperiencia > MAX_ANIOS_EXPERIENCIA) {
+      errores.push(`Los años de experiencia deben ser un número entero entre 0 y ${MAX_ANIOS_EXPERIENCIA}.`);
+    }
+    if (zonasSeleccionadas.length === 0) errores.push('Selecciona al menos una zona de atención.');
+    if (zonasSeleccionadas.length > 37) errores.push('Puedes seleccionar hasta 37 zonas de atención.');
+    return errores;
+  }
+
   async function guardarPerfil(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    error = null;
+    errorGuardado = null;
     exito = null;
-    if (zonasSeleccionadas.length > 37) {
-      error = 'Puedes seleccionar hasta 37 zonas de atención.';
+    const erroresValidacion = validarFormulario();
+    if (erroresValidacion.length > 0 || aniosExperiencia === null) {
+      errorGuardado = erroresValidacion.join('\n');
       return;
     }
     guardando = true;
     const request: PerfilProveedorRequest = {
+      nombres: nombres.trim(),
+      apellidos: apellidos.trim(),
+      telefono: telefono.trim(),
       tituloProfesional: tituloProfesional.trim(),
       aniosExperiencia,
       descripcionProfesional: descripcionProfesional.trim(),
@@ -74,18 +109,10 @@
       zonasAtencionIds: zonasSeleccionadas.map((zona) => zona.id)
     };
     try {
-      const perfil: PerfilProveedor = await actualizarPerfilProveedor(request, accessToken);
-      if (perfil.proveedorId !== providerId) {
-        throw new Error('Acceso denegado. No tienes permisos para editar este perfil.');
-      }
-      tituloProfesional = perfil.tituloProfesional;
-      aniosExperiencia = perfil.aniosExperiencia;
-      descripcionProfesional = perfil.descripcionProfesional ?? '';
-      especialidades = perfil.especialidades ?? '';
-      zonasSeleccionadas = perfil.zonasAtencion;
+      aplicarPerfil(await actualizarPerfilProveedor(request, accessToken));
       exito = 'Perfil actualizado correctamente';
     } catch (err) {
-      error = err instanceof Error ? err.message : 'No se pudo conectar con el servidor.';
+      errorGuardado = err instanceof Error ? err.message : 'No se pudo conectar con el servidor.';
     } finally {
       guardando = false;
     }
@@ -102,14 +129,9 @@
       <p class="text-[#A5A1B3] text-sm mt-1.5 leading-relaxed">Cuéntales a tus clientes sobre tu experiencia, especialidades y zonas generales de atención.</p>
     </header>
 
-    {#if error}
+    {#if errorCarga}
       <p role="alert" class="mb-5 p-4 rounded-xl border border-[#FF5597]/60 bg-[#20202B] text-[#FF5597] text-sm" in:fade={transicionSuave()}>
-        {error}
-      </p>
-    {/if}
-    {#if exito}
-      <p role="status" class="mb-5 p-4 rounded-xl border border-[#35D6D0]/60 bg-[#20202B] text-[#35D6D0] text-sm" in:fade={transicionSuave()}>
-        {exito}
+        {errorCarga}
       </p>
     {/if}
 
@@ -124,8 +146,26 @@
         <div class="h-11 w-full rounded-xl motion-skeleton"></div>
         <div class="h-20 w-full rounded-xl motion-skeleton"></div>
       </div>
-    {:else if !error}
-      <form onsubmit={guardarPerfil} class="space-y-5">
+    {:else if !errorCarga}
+      <form onsubmit={guardarPerfil} class="space-y-5" novalidate>
+        <div>
+          <span class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Correo de la cuenta</span>
+          <p class="w-full px-4 py-3 bg-[#20202B]/60 border border-[#34313F] rounded-xl text-sm text-[#A5A1B3]">{correo}</p>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label for="nombres" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Nombres</label>
+            <input id="nombres" bind:value={nombres} maxlength="50" autocomplete="given-name" required class="w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+          </div>
+          <div>
+            <label for="apellidos" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Apellidos</label>
+            <input id="apellidos" bind:value={apellidos} maxlength="50" autocomplete="family-name" required class="w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+          </div>
+        </div>
+        <div>
+          <label for="telefono" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Teléfono de contacto</label>
+          <input id="telefono" type="tel" bind:value={telefono} maxlength="20" autocomplete="tel" placeholder="Ej. 300 123 4567" required class="w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+        </div>
         <div>
           <label for="descripcionProfesional" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Descripción profesional</label>
           <textarea id="descripcionProfesional" bind:value={descripcionProfesional} maxlength="1000" rows="4" class="w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" placeholder="Presenta tu experiencia y forma de trabajar"></textarea>
@@ -138,7 +178,7 @@
           </div>
           <div>
             <label for="experiencia" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Años de experiencia</label>
-            <input id="experiencia" type="number" bind:value={aniosExperiencia} min="0" max="80" step="1" required class="w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+            <input id="experiencia" type="number" bind:value={aniosExperiencia} min="0" max="50" step="1" required class="w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
           </div>
         </div>
         <div>
@@ -186,6 +226,16 @@
           <p class="mt-2 text-xs text-[#A5A1B3]">ℹ️ Tenemos 37 zonas. Son informativas; es decir, no calculamos distancias ni validamos cobertura.</p>
           <p class="mt-1 text-xs font-semibold text-[#35D6D0]">{zonasSeleccionadas.length} {zonasSeleccionadas.length === 1 ? 'seleccionada' : 'seleccionadas'}</p>
         </div>
+        {#if errorGuardado}
+          <p role="alert" class="p-4 rounded-xl border border-[#FF5597]/60 bg-[#20202B] text-[#FF5597] text-sm whitespace-pre-line" in:fade={transicionSuave()}>
+            {errorGuardado}
+          </p>
+        {/if}
+        {#if exito}
+          <p role="status" class="p-4 rounded-xl border border-[#35D6D0]/60 bg-[#20202B] text-[#35D6D0] text-sm" in:fade={transicionSuave()}>
+            {exito}
+          </p>
+        {/if}
         <button type="submit" disabled={guardando || cargando} class="motion-btn w-full py-3.5 px-6 bg-[#8060FF] hover:bg-[#6f4ef2] text-[#F7F5FC] font-bold rounded-xl text-sm disabled:opacity-60 cursor-pointer">
           {guardando ? 'Guardando…' : 'Guardar perfil'}
         </button>

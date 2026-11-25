@@ -87,7 +87,7 @@ class UsuarioServiceTests {
         assertNotEquals("ClaveSegura1", guardado.getPasswordHash());
         assertTrue(new BCryptPasswordEncoder().matches("ClaveSegura1", guardado.getPasswordHash()));
         assertNotNull(guardado.getCliente());
-        assertEquals("Calle 10 # 5-20", guardado.getCliente().getDireccionPrincipal());
+        assertEquals("Calle 10 # 5-20", guardado.getCliente().getDireccionAtencion());
         verify(proveedorRepository, never()).saveAndFlush(any(Proveedor.class));
         verify(perfilProveedorRepository, never()).save(any(PerfilProveedor.class));
     }
@@ -103,7 +103,6 @@ class UsuarioServiceTests {
 
         RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
         request.setTelefono("3001234567");
-        request.setZonaAtencion("Comuna 1 - San Antonio");
         request.setZonasAtencionIds(List.of("zona-1"));
         request.setDescripcionPerfil("Esteticista con experiencia en tratamientos faciales");
 
@@ -113,7 +112,6 @@ class UsuarioServiceTests {
         verify(proveedorRepository).saveAndFlush(proveedorCaptor.capture());
         Proveedor proveedor = proveedorCaptor.getValue();
         assertEquals(response.id(), proveedor.getUsuario().getId());
-        assertEquals("Comuna 1 - San Antonio", proveedor.getZonaAtencion());
         assertEquals("3001234567", proveedor.getUsuario().getTelefono());
         assertEquals(RolUsuario.PROVEEDOR, response.rol());
 
@@ -124,52 +122,6 @@ class UsuarioServiceTests {
         assertEquals("Esteticista con experiencia en tratamientos faciales", perfil.getDescripcionProfesional());
         assertEquals(1, perfil.getZonasAtencion().size());
         assertTrue(perfil.getZonasAtencion().contains(zona));
-    }
-
-    @Test
-    void registraProveedorTruncandoZonaAtencionSiExcedeCienCaracteres() {
-        when(usuarioRepository.existsByCorreo("cliente@example.com")).thenReturn(false);
-        simularGuardadoDeUsuarioConId();
-        when(proveedorRepository.saveAndFlush(any(Proveedor.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        ZonaAtencion zona1 = new ZonaAtencion("zona-1", "Comuna 1 - San Antonio de Padua y los Cerros Orientales de Cali");
-        ZonaAtencion zona2 = new ZonaAtencion("zona-2", "Comuna 2 - Santa Rita y Santa Teresita del Valle de Santiago de Cali");
-        when(zonaAtencionRepository.findAllById(Set.of("zona-1", "zona-2"))).thenReturn(List.of(zona1, zona2));
-
-        RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
-        request.setTelefono("3001234567");
-        String textoLargo = "Comuna 1 - San Antonio de Padua y los Cerros Orientales de Cali, Comuna 2 - Santa Rita y Santa Teresita del Valle de Santiago de Cali";
-        request.setZonaAtencion(textoLargo);
-        request.setZonasAtencionIds(List.of("zona-1", "zona-2"));
-
-        RegistroUsuarioResponseDTO response = usuarioService.registrar(request);
-
-        ArgumentCaptor<Proveedor> proveedorCaptor = ArgumentCaptor.forClass(Proveedor.class);
-        verify(proveedorRepository).saveAndFlush(proveedorCaptor.capture());
-        Proveedor proveedor = proveedorCaptor.getValue();
-        assertTrue(proveedor.getZonaAtencion().length() <= 100);
-        assertTrue(proveedor.getZonaAtencion().endsWith("..."));
-    }
-
-    @Test
-    void registraProveedorDerivandoZonaAtencionSiNoSeEnviaTextoExplicito() {
-        when(usuarioRepository.existsByCorreo("cliente@example.com")).thenReturn(false);
-        simularGuardadoDeUsuarioConId();
-        when(proveedorRepository.saveAndFlush(any(Proveedor.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        ZonaAtencion zona = new ZonaAtencion("zona-1", "Comuna 1 - San Antonio");
-        when(zonaAtencionRepository.findAllById(Set.of("zona-1"))).thenReturn(List.of(zona));
-
-        RegistroUsuarioRequestDTO request = request(RolUsuario.PROVEEDOR);
-        request.setTelefono("3001234567");
-        request.setZonasAtencionIds(List.of("zona-1"));
-
-        RegistroUsuarioResponseDTO response = usuarioService.registrar(request);
-
-        ArgumentCaptor<Proveedor> proveedorCaptor = ArgumentCaptor.forClass(Proveedor.class);
-        verify(proveedorRepository).saveAndFlush(proveedorCaptor.capture());
-        Proveedor proveedor = proveedorCaptor.getValue();
-        assertEquals("Comuna 1 - San Antonio", proveedor.getZonaAtencion());
     }
 
     @Test
@@ -243,17 +195,6 @@ class UsuarioServiceTests {
     }
 
     @Test
-    void setterZonaAtencionTruncaEspaciosYTextoMayorACienCaracteres() {
-        RegistroUsuarioRequestDTO request = new RegistroUsuarioRequestDTO();
-        request.setZonaAtencion("  " + "A".repeat(110) + "  ");
-        assertEquals(100, request.getZonaAtencion().length());
-        assertTrue(request.getZonaAtencion().endsWith("..."));
-
-        request.setZonaAtencion("  Comuna 1  ");
-        assertEquals("Comuna 1", request.getZonaAtencion());
-    }
-
-    @Test
     void noPermiteCorreoDuplicado() {
         when(usuarioRepository.existsByCorreo("cliente@example.com")).thenReturn(true);
 
@@ -272,7 +213,6 @@ class UsuarioServiceTests {
         );
 
         assertTrue(exception.getErrores().containsKey("telefono"));
-        assertTrue(exception.getErrores().containsKey("zonaAtencion"));
         assertTrue(exception.getErrores().containsKey("zonasAtencionIds"));
         assertFalse(exception.getErrores().containsKey("descripcionPerfil"));
         verify(usuarioRepository, never()).saveAndFlush(any(Usuario.class));

@@ -17,7 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "SOLICITUDES_SERVICIO")
+@Table(name = "solicitudes_servicio")
 @Getter
 @Setter
 @NoArgsConstructor

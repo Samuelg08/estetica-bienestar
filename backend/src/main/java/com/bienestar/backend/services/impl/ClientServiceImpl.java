@@ -31,7 +31,8 @@ public class ClientServiceImpl implements IClientService {
                 .map(cliente -> aRespuesta(usuario, cliente))
                 .orElseGet(() -> new ClientProfileResponseDTO(
                         usuario.getCorreo(),
-                        nombreCompletoUsuario(usuario),
+                        usuario.getNombre(),
+                        usuario.getApellido(),
                         usuario.getTelefono(),
                         null,
                         null
@@ -49,31 +50,21 @@ public class ClientServiceImpl implements IClientService {
             return nuevo;
         });
 
+        String nombres = request.nombres().trim();
+        String apellidos = request.apellidos().trim();
+        String telefono = request.telefono().trim();
+        String direccion = request.direccionAtencion().trim();
+        usuario.setNombre(nombres);
+        usuario.setApellido(apellidos);
+        usuario.setTelefono(telefono);
         cliente.setUsuario(usuario);
-        cliente.setNombreCompleto(request.nombreCompleto().trim());
-        cliente.setTelefono(request.telefono().trim());
-        cliente.setDireccionAtencion(request.direccionAtencion().trim());
-        cliente.setDireccionPrincipal(request.direccionAtencion().trim());
+        cliente.setNombreCompleto(nombres + " " + apellidos);
+        cliente.setTelefono(telefono);
+        cliente.setDireccionAtencion(direccion);
         cliente.setBarrioComuna(request.barrioComuna().trim());
-
-        Usuario usuarioPadre = cliente.getUsuario() != null ? cliente.getUsuario() : usuario;
-        if (request.nombreCompleto() != null && !request.nombreCompleto().isBlank()) {
-            String completo = request.nombreCompleto().trim();
-            int idxEspacio = completo.lastIndexOf(' ');
-            if (idxEspacio != -1) {
-                usuarioPadre.setNombre(completo.substring(0, idxEspacio).trim());
-                usuarioPadre.setApellido(completo.substring(idxEspacio + 1).trim());
-            } else {
-                usuarioPadre.setNombre(completo);
-            }
-        }
-        if (request.telefono() != null && !request.telefono().isBlank()) {
-            usuarioPadre.setTelefono(request.telefono().trim());
-        }
-
-        usuarioRepository.save(usuarioPadre);
+        usuarioRepository.save(usuario);
         Cliente guardado = clienteRepository.save(cliente);
-        return aRespuesta(usuarioPadre, guardado);
+        return aRespuesta(usuario, guardado);
     }
 
     private Usuario obtenerCliente(String usuarioId) {
@@ -85,17 +76,11 @@ public class ClientServiceImpl implements IClientService {
     private ClientProfileResponseDTO aRespuesta(Usuario usuario, Cliente cliente) {
         return new ClientProfileResponseDTO(
                 usuario.getCorreo(),
-                cliente.getNombreCompleto() != null ? cliente.getNombreCompleto() : nombreCompletoUsuario(usuario),
+                usuario.getNombre(),
+                usuario.getApellido(),
                 cliente.getTelefono() != null ? cliente.getTelefono() : usuario.getTelefono(),
                 cliente.getDireccionAtencion(),
                 cliente.getBarrioComuna()
         );
-    }
-
-    private static String nombreCompletoUsuario(Usuario usuario) {
-        String n = usuario.getNombre() != null ? usuario.getNombre().trim() : "";
-        String a = usuario.getApellido() != null ? usuario.getApellido().trim() : "";
-        String combinado = (n + " " + a).trim();
-        return combinado.isEmpty() ? null : combinado;
     }
 }

@@ -10,6 +10,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.ColumnDefault;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -19,7 +21,7 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "usuarios")
+@Table(name = "usuarios", uniqueConstraints = @UniqueConstraint(name = "uq_usuarios_correo", columnNames = "correo_electronico"))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -32,7 +34,7 @@ public class Usuario {
     @Column(name = "id", length = 36, nullable = false)
     private String id;
 
-    @Column(name = "correo_electronico", length = 50, nullable = false, unique = true)
+    @Column(name = "correo_electronico", length = 50, nullable = false)
     private String correo;
 
     @Column(name = "contrasena", length = 255, nullable = false)
@@ -54,6 +56,7 @@ public class Usuario {
     @Column(name = "version_sesion", nullable = false)
     private long versionSesion;
 
+    @ColumnDefault("CURRENT_TIMESTAMP(6)")
     @Column(name = "fecha_creacion", insertable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 

@@ -1,6 +1,6 @@
 package com.bienestar.backend;
 
-import com.bienestar.backend.controllers.RegistroExceptionHandler;
+import com.bienestar.backend.exceptions.GlobalExceptionHandler;
 import com.bienestar.backend.dto.InsumoRequestDTO;
 import com.bienestar.backend.dto.MultimediaRequestDTO;
 import com.bienestar.backend.dto.ServicioRequestDTO;
@@ -77,7 +77,7 @@ class BackendApplicationTests {
         ConstraintViolationException exception = assertThrows(ConstraintViolationException.class,
                 () -> servicioService.registrarServicio(request, "proveedor-001"));
 
-        ResponseEntity<ErrorResponseDTO> response = new RegistroExceptionHandler()
+        ResponseEntity<ErrorResponseDTO> response = new GlobalExceptionHandler()
                 .manejarInvariantesServicio(exception);
 
         assertEquals(400, response.getStatusCode().value());

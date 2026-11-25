@@ -60,7 +60,8 @@ class ClientServiceTests {
         ClientProfileResponseDTO response = clientService.consultarPerfil(CLIENTE_ID);
 
         assertEquals(CORREO, response.correo());
-        assertNull(response.nombreCompleto());
+        assertNull(response.nombres());
+        assertNull(response.apellidos());
         assertNull(response.telefono());
         assertNull(response.direccionAtencion());
         assertNull(response.barrioComuna());
@@ -68,14 +69,18 @@ class ClientServiceTests {
 
     @Test
     void consultaPerfilGuardadoJuntoAlCorreoDeLaCuenta() {
-        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(usuario(RolUsuario.CLIENTE)));
+        Usuario usuarioMock = usuario(RolUsuario.CLIENTE);
+        usuarioMock.setNombre("Laura");
+        usuarioMock.setApellido("Gómez");
+        when(usuarioRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(usuarioMock));
         when(clienteRepository.findById(CLIENTE_ID)).thenReturn(Optional.of(
                 new Cliente(CLIENTE_ID, "Laura Gómez", "3001234567", "Calle 5 # 38-20", "Comuna 17")));
 
         ClientProfileResponseDTO response = clientService.consultarPerfil(CLIENTE_ID);
 
         assertEquals(CORREO, response.correo());
-        assertEquals("Laura Gómez", response.nombreCompleto());
+        assertEquals("Laura", response.nombres());
+        assertEquals("Gómez", response.apellidos());
         assertEquals("3001234567", response.telefono());
         assertEquals("Calle 5 # 38-20", response.direccionAtencion());
         assertEquals("Comuna 17", response.barrioComuna());
@@ -88,13 +93,13 @@ class ClientServiceTests {
         when(clienteRepository.save(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ClientProfileResponseDTO response = clientService.actualizarPerfil(CLIENTE_ID,
-                new ClientProfileRequestDTO("  Laura Gómez ", " 3001234567 ", " Calle 5 # 38-20 ", " Comuna 17 "));
+                new ClientProfileRequestDTO("  María José ", " Gómez Restrepo ", " 3001234567 ", " Calle 5 # 38-20 ", " Comuna 17 "));
 
         ArgumentCaptor<Cliente> captorCliente = ArgumentCaptor.forClass(Cliente.class);
         verify(clienteRepository).save(captorCliente.capture());
         Cliente guardado = captorCliente.getValue();
         assertEquals(CLIENTE_ID, guardado.getUsuarioId());
-        assertEquals("Laura Gómez", guardado.getNombreCompleto());
+        assertEquals("María José Gómez Restrepo", guardado.getNombreCompleto());
         assertEquals("3001234567", guardado.getTelefono());
         assertEquals("Calle 5 # 38-20", guardado.getDireccionAtencion());
         assertEquals("Comuna 17", guardado.getBarrioComuna());
@@ -102,12 +107,13 @@ class ClientServiceTests {
         ArgumentCaptor<Usuario> captorUsuario = ArgumentCaptor.forClass(Usuario.class);
         verify(usuarioRepository).save(captorUsuario.capture());
         Usuario usuarioGuardado = captorUsuario.getValue();
-        assertEquals("Laura", usuarioGuardado.getNombre());
-        assertEquals("Gómez", usuarioGuardado.getApellido());
+        assertEquals("María José", usuarioGuardado.getNombre());
+        assertEquals("Gómez Restrepo", usuarioGuardado.getApellido());
         assertEquals("3001234567", usuarioGuardado.getTelefono());
 
         assertEquals(CORREO, response.correo());
-        assertEquals("Laura Gómez", response.nombreCompleto());
+        assertEquals("María José", response.nombres());
+        assertEquals("Gómez Restrepo", response.apellidos());
     }
 
     @Test
@@ -136,16 +142,27 @@ class ClientServiceTests {
     @Test
     void rechazaCamposVaciosYTelefonoConFormatoInvalido() {
         Set<ConstraintViolation<ClientProfileRequestDTO>> violaciones = validator.validate(
-                new ClientProfileRequestDTO(" ", "abc", "", " "));
+                new ClientProfileRequestDTO(" ", " ", "abc", "", " "));
 
         Set<String> campos = violaciones.stream()
                 .map(violacion -> violacion.getPropertyPath().toString())
                 .collect(Collectors.toSet());
-        assertEquals(Set.of("nombreCompleto", "telefono", "direccionAtencion", "barrioComuna"), campos);
+        assertEquals(Set.of("nombres", "apellidos", "telefono", "direccionAtencion", "barrioComuna"), campos);
+    }
+
+    @Test
+    void rechazaCamposQueSuperanLasLongitudesDeLaSolicitud() {
+        Set<ConstraintViolation<ClientProfileRequestDTO>> violaciones = validator.validate(
+                new ClientProfileRequestDTO("N".repeat(51), "A".repeat(51), "3001234567", "D".repeat(101), "B".repeat(51)));
+
+        Set<String> campos = violaciones.stream()
+                .map(violacion -> violacion.getPropertyPath().toString())
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("nombres", "apellidos", "direccionAtencion", "barrioComuna"), campos);
     }
 
     private static ClientProfileRequestDTO perfilValido() {
-        return new ClientProfileRequestDTO("Laura Gómez", "+57 300 123 4567", "Calle 5 # 38-20", "Comuna 17");
+        return new ClientProfileRequestDTO("Laura", "Gómez", "+57 300 123 4567", "Calle 5 # 38-20", "Comuna 17");
     }
 
     private static Usuario usuario(RolUsuario rol) {

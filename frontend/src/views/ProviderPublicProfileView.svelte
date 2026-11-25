@@ -134,6 +134,7 @@
             </div>
         {:else if perfil}
             {@const aniosExp = perfil.aniosExperiencia ?? 0}
+            {@const perfilCompleto = perfil.tituloProfesional.trim() !== ''}
             <div class="space-y-6" in:fade={transicionSuave(170)}>
                 <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-6">
                     <article class="p-6 rounded-2xl bg-[#20202B] border border-[#34313F] space-y-4">
@@ -145,14 +146,18 @@
                                 <h1 class="text-2xl lg:text-3xl font-extrabold text-[#F7F5FC] tracking-tight mt-1">
                                     {perfil.nombreCompleto}
                                 </h1>
-                                <p class="text-sm font-semibold text-[#A5A1B3] mt-1">
-                                    {perfil.tituloProfesional || 'Especialista en estética y bienestar'}
-                                </p>
+                                {#if perfilCompleto}
+                                    <p class="text-sm font-semibold text-[#A5A1B3] mt-1">{perfil.tituloProfesional}</p>
+                                {:else}
+                                    <p class="text-sm font-semibold italic text-[#A5A1B3]/80 mt-1">Perfil sin completar</p>
+                                {/if}
                             </div>
 
-                            <span class="px-3 py-1.5 rounded-xl bg-[#1C1B26] border border-[#34313F] text-xs font-bold text-[#35D6D0]">
-                                {aniosExp} {aniosExp === 1 ? 'año' : 'años'} de experiencia
-                            </span>
+                            {#if perfilCompleto}
+                                <span class="px-3 py-1.5 rounded-xl bg-[#1C1B26] border border-[#34313F] text-xs font-bold text-[#35D6D0]">
+                                    {aniosExp} {aniosExp === 1 ? 'año' : 'años'} de experiencia
+                                </span>
+                            {/if}
                         </div>
 
                         <div class="pt-3 border-t border-[#34313F] space-y-2">

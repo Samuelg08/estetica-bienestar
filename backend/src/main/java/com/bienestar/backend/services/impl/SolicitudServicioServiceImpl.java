@@ -181,7 +181,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                     .nombreCompleto(nombreCompleto)
                     .zonaAtencion(zonaTexto)
                     .zonasAtencion(zonas)
-                    .descripcionPerfil(proveedor.getDescripcionPerfil())
+                    .descripcionPerfil(obtenerDescripcionProveedor(proveedor.getId()))
                     .servicios(serviciosActivos)
                     .build();
         }).toList();
@@ -917,10 +917,17 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                         .toList();
             }
         }
-        if (proveedor != null && proveedor.getZonaAtencion() != null && !proveedor.getZonaAtencion().isBlank()) {
-            return List.of(proveedor.getZonaAtencion().trim());
-        }
         return List.of();
+    }
+
+    private String obtenerDescripcionProveedor(String proveedorId) {
+        if (perfilProveedorRepository == null) {
+            return null;
+        }
+        return perfilProveedorRepository.findById(proveedorId)
+                .map(PerfilProveedor::getDescripcionProfesional)
+                .filter(descripcion -> !descripcion.isBlank())
+                .orElse(null);
     }
 
     private SolicitudServicioResponseDTO mapearAResponseDTO(SolicitudServicio s) {

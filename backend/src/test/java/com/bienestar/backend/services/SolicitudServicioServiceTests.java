@@ -115,8 +115,6 @@ class SolicitudServicioServiceTests {
 
         Proveedor proveedor = Proveedor.builder()
                 .id(proveedorId)
-                .zonaAtencion("Comuna 19 - Tequendama")
-                .descripcionPerfil("Especialista en masajes")
                 .build();
         when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
 
@@ -200,7 +198,7 @@ class SolicitudServicioServiceTests {
                 .build();
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(clienteUsuario));
 
-        Proveedor proveedor = Proveedor.builder().id(proveedorId).zonaAtencion("San Fernando").build();
+        Proveedor proveedor = Proveedor.builder().id(proveedorId).build();
         when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
 
         Servicio servicio = Servicio.builder()
@@ -249,7 +247,7 @@ class SolicitudServicioServiceTests {
 
         Usuario clienteUsuario = Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build();
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(clienteUsuario));
-        Proveedor proveedor = Proveedor.builder().id(proveedorId).zonaAtencion("San Fernando").build();
+        Proveedor proveedor = Proveedor.builder().id(proveedorId).build();
         when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
         Servicio servicio = Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).estado("ACTIVO").build();
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(servicio));
@@ -350,7 +348,7 @@ class SolicitudServicioServiceTests {
 
         Usuario clienteUsuario = Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build();
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(clienteUsuario));
-        Proveedor proveedor = Proveedor.builder().id(proveedorId).zonaAtencion("Santa Mónica Residencial").build();
+        Proveedor proveedor = Proveedor.builder().id(proveedorId).build();
         when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
 
         Servicio servicio = Servicio.builder()
@@ -425,7 +423,6 @@ class SolicitudServicioServiceTests {
         Proveedor proveedor = Proveedor.builder()
                 .id(proveedorId)
                 .usuarioId(proveedorId)
-                .zonaAtencion("San Fernando")
                 .build();
         when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(proveedor));
 
@@ -496,7 +493,7 @@ class SolicitudServicioServiceTests {
         String servicioId = "serv-1";
 
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
-        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Tequendama").build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
                 Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
         ));
@@ -531,7 +528,7 @@ class SolicitudServicioServiceTests {
         String servicioId = "serv-1";
 
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
-        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Tequendama").build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
                 Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
         ));
@@ -558,7 +555,7 @@ class SolicitudServicioServiceTests {
         String servicioId = "serv-1";
 
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
-        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Tequendama").build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
                 Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
         ));
@@ -590,7 +587,7 @@ class SolicitudServicioServiceTests {
         String servicioId = "serv-1";
 
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
-        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Granada").build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
                 Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
         ));
@@ -636,7 +633,6 @@ class SolicitudServicioServiceTests {
         Proveedor proveedor = Proveedor.builder()
                 .id(proveedorId)
                 .usuarioId(proveedorId)
-                .zonaAtencion("Comuna 19")
                 .nombreCompleto("Carlos Gómez")
                 .build();
 
@@ -652,6 +648,7 @@ class SolicitudServicioServiceTests {
 
         PerfilProveedor perfil = PerfilProveedor.builder()
                 .proveedorId(proveedorId)
+                .descripcionProfesional("Descripción actualizada en el perfil")
                 .zonasAtencion(java.util.Set.of(
                         new ZonaAtencion("z1", "Granada"),
                         new ZonaAtencion("z2", "San Fernando")
@@ -671,6 +668,7 @@ class SolicitudServicioServiceTests {
         assertEquals(2, resumen.getZonasAtencion().size());
         assertTrue(resumen.getZonasAtencion().contains("Granada"));
         assertTrue(resumen.getZonasAtencion().contains("San Fernando"));
+        assertEquals("Descripción actualizada en el perfil", resumen.getDescripcionPerfil());
     }
 
     private void simularUsuario(String id, RolUsuario rol) {
@@ -831,7 +829,7 @@ class SolicitudServicioServiceTests {
         String servicioId = "serv-1";
 
         when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
-        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).zonaAtencion("Tequendama").build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
         when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
                 Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000.00")).estado("ACTIVO").build()
         ));

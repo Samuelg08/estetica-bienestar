@@ -5,9 +5,13 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ClientProfileRequestDTO(
-        @NotBlank(message = "El nombre completo es obligatorio")
-        @Size(max = 100, message = "El nombre completo no puede exceder 100 caracteres")
-        String nombreCompleto,
+        @NotBlank(message = "Los nombres son obligatorios")
+        @Size(max = 50, message = "Los nombres no pueden exceder 50 caracteres")
+        String nombres,
+
+        @NotBlank(message = "Los apellidos son obligatorios")
+        @Size(max = 50, message = "Los apellidos no pueden exceder 50 caracteres")
+        String apellidos,
 
         @NotBlank(message = "El teléfono es obligatorio")
         @Pattern(regexp = "^[0-9+()\\s-]{7,20}$",
@@ -15,11 +19,11 @@ public record ClientProfileRequestDTO(
         String telefono,
 
         @NotBlank(message = "La dirección de atención es obligatoria")
-        @Size(max = 200, message = "La dirección de atención no puede exceder 200 caracteres")
+        @Size(max = 100, message = "La dirección de atención no puede exceder 100 caracteres")
         String direccionAtencion,
 
         @NotBlank(message = "El barrio o comuna es obligatorio")
-        @Size(max = 60, message = "El barrio o comuna no puede exceder 60 caracteres")
+        @Size(max = 50, message = "El barrio o comuna no puede exceder 50 caracteres")
         String barrioComuna
 ) {
 }

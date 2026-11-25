@@ -63,8 +63,6 @@ class ExploracionServiceTests {
                 .tituloProfesional("Cosmetóloga integral")
                 .aniosExperiencia(8)
                 .telefono("3105551122")
-                .zonaAtencion("Comuna 2")
-                .descripcionPerfil("Descripción inicial")
                 .build();
 
         PerfilProveedor perfil = PerfilProveedor.builder()
@@ -125,8 +123,6 @@ class ExploracionServiceTests {
                 .tituloProfesional("Proveedor de prueba QA")
                 .aniosExperiencia(0)
                 .telefono("3000000000")
-                .zonaAtencion("Comuna 11")
-                .descripcionPerfil("Perfil QA para ejecutar E2; retirar cobertura tras el alta.")
                 .build();
 
         PerfilProveedor perfilSinZonas = PerfilProveedor.builder()

@@ -8,7 +8,8 @@
     let { accessToken } = $props<{ accessToken: string }>();
 
     let formData: ClientProfileRequest = $state({
-        nombreCompleto: '',
+        nombres: '',
+        apellidos: '',
         telefono: '',
         direccionAtencion: '',
         barrioComuna: ''
@@ -26,7 +27,8 @@
     function aplicarPerfil(perfil: ClientProfileResponse): void {
         correoCuenta = perfil.correo;
         formData = {
-            nombreCompleto: perfil.nombreCompleto ?? '',
+            nombres: perfil.nombres ?? '',
+            apellidos: perfil.apellidos ?? '',
             telefono: perfil.telefono ?? '',
             direccionAtencion: perfil.direccionAtencion ?? '',
             barrioComuna: perfil.barrioComuna ?? ''
@@ -50,7 +52,7 @@
         mensajeExito = null;
         mensajeError = null;
 
-        if (!formData.nombreCompleto.trim() || !formData.telefono.trim()
+        if (!formData.nombres.trim() || !formData.apellidos.trim() || !formData.telefono.trim()
             || !formData.direccionAtencion.trim() || !formData.barrioComuna.trim()) {
             mensajeError = 'Por favor completa todos los campos requeridos (*).';
             return;
@@ -94,23 +96,6 @@
                 <div class="h-11 w-full rounded-xl motion-skeleton"></div>
             </div>
         {:else}
-            {#if mensajeExito}
-                <div class="mb-6 p-4 bg-[#20202B] border border-[#35D6D0]/60 rounded-2xl text-[#F7F5FC]" role="status" in:fade={transicionSuave()}>
-                    <strong class="font-bold block text-[#35D6D0]">Perfil guardado</strong>
-                    <p class="text-sm text-[#A5A1B3] mt-1">{mensajeExito}</p>
-                </div>
-            {/if}
-
-            {#if mensajeError}
-                <div class="mb-6 p-4 bg-[#20202B] border border-[#FF5597]/60 rounded-2xl flex items-start gap-3 text-[#F7F5FC]" role="alert" in:fade={transicionSuave()}>
-                    <div class="w-5 h-5 rounded-full bg-[#FF5597]/20 text-[#FF5597] flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">!</div>
-                    <div class="text-xs sm:text-sm">
-                        <strong class="font-bold block text-[#F7F5FC]">Revisa tu perfil</strong>
-                        <span class="text-[#FF5597]">{mensajeError}</span>
-                    </div>
-                </div>
-            {/if}
-
             <form onsubmit={guardarPerfil} class="space-y-5" novalidate>
                 <div>
                     <span class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
@@ -121,19 +106,35 @@
                     </p>
                 </div>
 
-                <div>
-                    <label for="nombreCompleto" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
-                        Nombre completo <span class="text-[#FF5597]">*</span>
-                    </label>
-                    <input
-                        id="nombreCompleto"
-                        type="text"
-                        bind:value={formData.nombreCompleto}
-                        maxlength="100"
-                        autocomplete="name"
-                        required
-                        class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
-                    />
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="nombres" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
+                            Nombres <span class="text-[#FF5597]">*</span>
+                        </label>
+                        <input
+                            id="nombres"
+                            type="text"
+                            bind:value={formData.nombres}
+                            maxlength="50"
+                            autocomplete="given-name"
+                            required
+                            class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
+                        />
+                    </div>
+                    <div>
+                        <label for="apellidos" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
+                            Apellidos <span class="text-[#FF5597]">*</span>
+                        </label>
+                        <input
+                            id="apellidos"
+                            type="text"
+                            bind:value={formData.apellidos}
+                            maxlength="50"
+                            autocomplete="family-name"
+                            required
+                            class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
+                        />
+                    </div>
                 </div>
 
                 <div>
@@ -163,7 +164,7 @@
                         id="direccionAtencion"
                         type="text"
                         bind:value={formData.direccionAtencion}
-                        maxlength="200"
+                        maxlength="100"
                         autocomplete="street-address"
                         placeholder="Ej. Calle 5 # 38-20, Apto 301"
                         required
@@ -179,12 +180,29 @@
                         id="barrioComuna"
                         type="text"
                         bind:value={formData.barrioComuna}
-                        maxlength="60"
+                        maxlength="50"
                         placeholder="Ej. Comuna 17 - Ciudad Jardín"
                         required
                         class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                     />
                 </div>
+
+                {#if mensajeExito}
+                    <div class="p-4 bg-[#20202B] border border-[#35D6D0]/60 rounded-2xl text-[#F7F5FC]" role="status" in:fade={transicionSuave()}>
+                        <strong class="font-bold block text-[#35D6D0]">Perfil guardado</strong>
+                        <p class="text-sm text-[#A5A1B3] mt-1">{mensajeExito}</p>
+                    </div>
+                {/if}
+
+                {#if mensajeError}
+                    <div class="p-4 bg-[#20202B] border border-[#FF5597]/60 rounded-2xl flex items-start gap-3 text-[#F7F5FC]" role="alert" in:fade={transicionSuave()}>
+                        <div class="w-5 h-5 rounded-full bg-[#FF5597]/20 text-[#FF5597] flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">!</div>
+                        <div class="text-xs sm:text-sm">
+                            <strong class="font-bold block text-[#F7F5FC]">Revisa tu perfil</strong>
+                            <span class="text-[#FF5597]">{mensajeError}</span>
+                        </div>
+                    </div>
+                {/if}
 
                 <div class="pt-3">
                     <button

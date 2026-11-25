@@ -1,5 +1,6 @@
 package com.bienestar.backend.controllers;
 
+import com.bienestar.backend.exceptions.GlobalExceptionHandler;
 import com.bienestar.backend.dto.InsumoRequestDTO;
 import com.bienestar.backend.dto.InsumoResponseDTO;
 import com.bienestar.backend.dto.MultimediaRequestDTO;
@@ -69,7 +70,7 @@ class ContenidoServicioControllerTests {
         };
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setControllerAdvice(new RegistroExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(jwtResolver)
                 .build();
 

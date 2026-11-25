@@ -28,7 +28,6 @@ public class ZonaAtencion {
     @Column(name = "nombre", length = 120, nullable = false)
     private String nombre;
 
-    //@Builder en el constructor, evita la falla de Lombok
     @Builder
     public ZonaAtencion(String id, String nombre) {
         this.id = id;

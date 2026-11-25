@@ -111,7 +111,7 @@ public class ExploracionServiceImpl implements IExploracionService {
 
         PerfilProveedor perfil = perfilProveedorRepository.findById(proveedor.getUsuarioId()).orElse(null);
         List<String> zonas = resolverZonasProveedor(perfil, proveedor);
-        String descripcionProf = resolverDescripcionProfesional(perfil, proveedor);
+        String descripcionProf = resolverDescripcionProfesional(perfil);
 
         List<ServicioExploracionResponseDTO> catalogoDisponible = servicioRepository.findByProveedorId(proveedor.getUsuarioId()).stream()
                 .filter(this::esServicioActivo)
@@ -159,7 +159,7 @@ public class ExploracionServiceImpl implements IExploracionService {
 
         PerfilProveedor perfil = perfilProveedorRepository.findById(proveedor.getUsuarioId()).orElse(null);
         List<String> zonas = resolverZonasProveedor(perfil, proveedor);
-        String descripcionProf = resolverDescripcionProfesional(perfil, proveedor);
+        String descripcionProf = resolverDescripcionProfesional(perfil);
 
         List<MultimediaResponseDTO> multimedia = multimediaRepository.findByServicioIdOrderByNombreAsc(servicio.getId()).stream()
                 .map(m -> new MultimediaResponseDTO(m.getId(), m.getNombre(), m.getUrl(), m.getTipo()))
@@ -212,17 +212,14 @@ public class ExploracionServiceImpl implements IExploracionService {
                     .sorted(comparadorZonas)
                     .toList();
         }
-        if (proveedor != null && proveedor.getZonaAtencion() != null && !proveedor.getZonaAtencion().isBlank()) {
-            return List.of(proveedor.getZonaAtencion().trim());
-        }
         return List.of();
     }
 
-    private String resolverDescripcionProfesional(PerfilProveedor perfil, Proveedor proveedor) {
+    private String resolverDescripcionProfesional(PerfilProveedor perfil) {
         if (perfil != null && perfil.getDescripcionProfesional() != null && !perfil.getDescripcionProfesional().isBlank()) {
             return perfil.getDescripcionProfesional();
         }
-        return proveedor.getDescripcionPerfil();
+        return null;
     }
 
     private String normalizar(String valor) {

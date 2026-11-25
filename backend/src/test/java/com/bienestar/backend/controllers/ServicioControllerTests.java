@@ -1,5 +1,6 @@
 package com.bienestar.backend.controllers;
 
+import com.bienestar.backend.exceptions.GlobalExceptionHandler;
 import com.bienestar.backend.dto.CambioEstadoServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
@@ -69,7 +70,7 @@ class ServicioControllerTests {
         };
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
-                .setControllerAdvice(new RegistroExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(jwtResolver)
                 .build();
 

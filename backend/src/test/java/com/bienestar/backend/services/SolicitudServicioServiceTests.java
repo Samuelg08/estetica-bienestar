@@ -933,10 +933,33 @@ class SolicitudServicioServiceTests {
         List<com.bienestar.backend.dto.SlotHorarioDTO> slots =
                 service.consultarSlotsContrapropuesta(solicitudId, proveedorId, fecha);
 
-        assertTrue(slots.stream().anyMatch(slot -> slot.getHoraInicio().equals("09:00") && slot.getHoraFin().equals("09:50")));
+        assertTrue(slots.stream().anyMatch(slot -> slot.getHoraInicio().equals("08:30") && slot.getHoraFin().equals("09:20")));
+        assertTrue(slots.stream().noneMatch(slot -> slot.getHoraInicio().equals("09:00")));
         assertTrue(slots.stream().allMatch(slot -> slot.getHoraInicio().endsWith(":00") || slot.getHoraInicio().endsWith(":30")));
         verify(solicitudServicioRepository).findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
                 eq(proveedorId), eq(Set.of("Aceptada")), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59)));
+
+        LocalDate otraFecha = fecha.plusDays(1);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(
+                proveedorId, "D", obtenerCodigoDiaSemana(otraFecha.getDayOfWeek().getValue())))
+                .thenReturn(List.of(Disponibilidad.builder()
+                        .horaInicio(LocalTime.of(8, 0))
+                        .horaFin(LocalTime.of(10, 30))
+                        .tipo("D")
+                        .build()));
+
+        List<com.bienestar.backend.dto.SlotHorarioDTO> slotsOtroDia =
+                service.consultarSlotsContrapropuesta(solicitudId, proveedorId, otraFecha);
+        assertTrue(slotsOtroDia.stream().anyMatch(slot -> slot.getHoraInicio().equals("09:00") && slot.getHoraFin().equals("09:50")));
+
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(Disponibilidad.builder()
+                        .horaInicio(LocalTime.of(9, 0))
+                        .horaFin(LocalTime.of(9, 50))
+                        .tipo("D")
+                        .build()));
+        assertTrue(service.consultarSlotsContrapropuesta(solicitudId, proveedorId, fecha).isEmpty());
+        assertTrue(service.consultarFechasDisponiblesContrapropuesta(solicitudId, proveedorId, fecha, fecha).isEmpty());
     }
 
     @Test
@@ -953,6 +976,59 @@ class SolicitudServicioServiceTests {
                         "sol-propuesta-ajena",
                         "prov-ajeno",
                         LocalDate.now().plusDays(1)
+                ));
+    }
+
+    @Test
+    void consultarFechasDisponiblesContrapropuestaDevuelveSoloDiasConBloquesValidos() {
+        String proveedorId = "prov-fechas-propuesta";
+        String solicitudId = "sol-fechas-propuesta";
+        LocalDate desde = LocalDate.now().plusDays(10);
+        LocalDate fechaBloqueada = desde.plusDays(1);
+        LocalDate hasta = desde.plusDays(2);
+        SolicitudServicio solicitud = SolicitudServicio.builder()
+                .id(solicitudId)
+                .proveedorId(proveedorId)
+                .servicioDuracionMinutos(50)
+                .estado("Pendiente")
+                .build();
+        Disponibilidad franja = Disponibilidad.builder()
+                .proveedorId(proveedorId)
+                .horaInicio(LocalTime.of(8, 0))
+                .horaFin(LocalTime.of(10, 30))
+                .tipo("D")
+                .build();
+
+        when(solicitudServicioRepository.findById(solicitudId)).thenReturn(Optional.of(solicitud));
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                eq(proveedorId), eq("N"), any(LocalDate.class), any(LocalDate.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(2, LocalDate.class).equals(fechaBloqueada));
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(eq(proveedorId), eq("D"), any()))
+                .thenReturn(List.of(franja));
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
+                eq(proveedorId), eq(Set.of("Aceptada")), any(LocalDateTime.class), any(LocalDateTime.class)))
+                .thenReturn(List.of());
+
+        List<LocalDate> fechas = service.consultarFechasDisponiblesContrapropuesta(
+                solicitudId,
+                proveedorId,
+                desde,
+                hasta
+        );
+
+        assertEquals(List.of(desde, hasta), fechas);
+    }
+
+    @Test
+    void consultarFechasDisponiblesContrapropuestaRechazaRangosMayoresA31Dias() {
+        LocalDate desde = LocalDate.now().plusDays(1);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.consultarFechasDisponiblesContrapropuesta(
+                        "sol-fechas-rango",
+                        "prov-fechas-rango",
+                        desde,
+                        desde.plusDays(31)
                 ));
     }
 }

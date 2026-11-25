@@ -305,6 +305,31 @@ class ExploracionControllerTests {
                         .param("fecha", fecha.toString()))
                 .andExpect(status().isUnauthorized());
 
+        when(solicitudServicioService.consultarFechasDisponiblesContrapropuesta(
+                org.mockito.ArgumentMatchers.eq("sol-slots"),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(LocalDate.class),
+                org.mockito.ArgumentMatchers.any(LocalDate.class)
+        )).thenReturn(List.of(fecha));
+
+        mockMvc.perform(get("/api/solicitudes/sol-slots/fechas-disponibles-contrapropuesta")
+                        .param("desde", fecha.toString())
+                        .param("hasta", fecha.toString())
+                        .header("Authorization", "Bearer " + tokenProveedor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechasDisponibles[0]").value(fecha.toString()));
+
+        mockMvc.perform(get("/api/solicitudes/sol-slots/fechas-disponibles-contrapropuesta")
+                        .param("desde", fecha.toString())
+                        .param("hasta", fecha.toString())
+                        .header("Authorization", "Bearer " + tokenCliente))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/solicitudes/sol-slots/fechas-disponibles-contrapropuesta")
+                        .param("desde", fecha.toString())
+                        .param("hasta", fecha.toString()))
+                .andExpect(status().isUnauthorized());
+
         mockMvc.perform(get("/api/solicitudes/slots-disponibles")
                         .param("proveedorId", "prov-slots")
                         .param("servicioId", "serv-slots")

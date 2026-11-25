@@ -86,6 +86,9 @@ cd backend && ./mvnw test        (Windows: .\mvnw.cmd test)
 npm --prefix frontend run check
 ```
 
+### Datos de demostración
+Después de `schema.sql` puedes ejecutar `database/seed.sql` (Workbench: *File → Open SQL Script* → ⚡). Usuarios: `laura.gomez@demo.com`, `carlos.ruiz@demo.com` (proveedores), `ana.torres@demo.com`, `juan.perez@demo.com` (clientes), contraseña `Demo1234`.
+
 ### Migraciones de esta rama
 - `009_observaciones_cierre.sql` (columna `solicitudes_servicio.observaciones_cierre`). Bases viejas: corre antes `005`–`008` de las ramas anteriores.
 
@@ -101,6 +104,7 @@ npm --prefix frontend run check
 | #92 | Hecho | Filtro por estado con conteos y paginación de 10 en 10 (en el navegador); **Actualizar** también refresca el detalle abierto; si falla abrir otra solicitud se limpia el detalle anterior. Los errores de las acciones ya salían junto a los botones. |
 | #94 | Hecho | La Agenda arranca **desde hoy** (casilla "Incluir citas pasadas"); botones **Hoy** y **Limpiar**; valida `Desde > Hasta` y limpia la tabla si hay error; si la página queda vacía retrocede; botón **Cancelar** con motivo en citas que aún no empiezan; **Completar** solo aparece desde la hora de inicio. |
 | #99 | Hecho | Colección Postman actualizada: registro con nombre/apellido/teléfono (y zonas para proveedor, con un `AUTH-00` que las consulta), perfiles con `nombres`/`apellidos`, servicios con descripción y duraciones válidas, nueva carpeta **3b Disponibilidad (HU-11)** y carpeta **8** con HU-12 a HU-19 (crear solicitud, cita propia cruzada, estado vacío, nombre del especialista, bandeja con cliente, contrapropuesta que bloquea el horario, aceptar, agenda, completar futura → 409, cancelar). **72 peticiones, 0 fallos** sobre una base nueva. |
+| #101 | Parcial | Nuevo `database/seed.sql` (idempotente; contraseña `Demo1234` para todos) y nuevo `DisponibilidadControllerTests` (200 proveedor, 403 cliente, 401 sin token, 400 con mensaje). Las pruebas de Auth, PasswordReset y PerfilProveedor se agregaron en las ramas de Persona 1 y 2. **Falta:** Swagger/OpenAPI (requiere agregar `springdoc-openapi`, dependencia nueva que `AGENTS.md` pide acordar con el equipo) y pruebas de carga. |
 | #15 | Hecho | Una contrapropuesta `Sugerida` vigente reserva su horario: no aparece en los horarios libres, no se puede crear otra solicitud ni otra contrapropuesta encima (con el margen de 30 min). Si ya existían dos ofertas cruzadas (datos viejos), gana la primera que se acepte. |
 | #16 | Hecho | Solo se puede marcar `Completada` a partir de la hora de inicio de la cita. |
 | #17 | Hecho | Nueva columna `solicitudes_servicio.observaciones_cierre` (migración `009`): la nota del proveedor al completar va ahí y ya no pisa las `observaciones` del cliente. |

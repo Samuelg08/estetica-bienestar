@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS proveedor_zonas_atencion (
 
 CREATE TABLE IF NOT EXISTS servicios (
     id VARCHAR(36) NOT NULL,
-    nombre VARCHAR(30) NOT NULL,
+    nombre VARCHAR(80) NOT NULL,
     categoria VARCHAR(50) NOT NULL,
     descripcion VARCHAR(200) NULL,
     duracion_minutos INT NOT NULL,
@@ -89,12 +89,14 @@ CREATE TABLE IF NOT EXISTS servicios (
     estado VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
     proveedores_usuario_id VARCHAR(36) NOT NULL,
     CONSTRAINT pk_servicios PRIMARY KEY (id),
+    CONSTRAINT uk_servicios_proveedor_nombre UNIQUE (proveedores_usuario_id, nombre),
     CONSTRAINT fk_servicios_proveedores FOREIGN KEY (proveedores_usuario_id)
         REFERENCES proveedores (usuario_id)
         ON DELETE RESTRICT
         ON UPDATE CASCADE,
     CONSTRAINT chk_servicio_duracion CHECK (duracion_minutos > 0),
     CONSTRAINT chk_servicio_precio CHECK (precio > 0.00),
+    CONSTRAINT chk_servicio_estado CHECK (estado IN ('ACTIVO', 'INACTIVO')),
     CONSTRAINT chk_servicio_categoria CHECK (categoria IN (
         'Masajes Corporales',
         'Cuidado Facial',
@@ -128,7 +130,7 @@ CREATE TABLE IF NOT EXISTS solicitudes_servicio (
     cliente_id VARCHAR(36) NOT NULL,
     proveedor_id VARCHAR(36) NOT NULL,
     servicio_id VARCHAR(36) NOT NULL,
-    servicio_nombre VARCHAR(30) NOT NULL,
+    servicio_nombre VARCHAR(80) NOT NULL,
     servicio_precio DECIMAL(10,2) NOT NULL,
     servicio_duracion_minutos INT NOT NULL,
     fecha_hora_inicio DATETIME(6) NOT NULL,

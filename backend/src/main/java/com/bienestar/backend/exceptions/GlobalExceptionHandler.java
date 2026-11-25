@@ -63,6 +63,16 @@ public class GlobalExceptionHandler {
         return respuestaConErrores(HttpStatus.BAD_REQUEST, exception.getMessage(), exception.getErrores());
     }
 
+    @ExceptionHandler(ValidacionNegocioException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarValidacionNegocio(ValidacionNegocioException exception) {
+        return respuestaConErrores(HttpStatus.BAD_REQUEST, exception.getMessage(), exception.getErrores());
+    }
+
+    @ExceptionHandler(ConflictoNegocioException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarConflictoNegocio(ConflictoNegocioException exception) {
+        return respuestaConErrores(HttpStatus.CONFLICT, exception.getMessage(), exception.getErrores());
+    }
+
     @ExceptionHandler(CambioContrasenaInvalidoException.class)
     public ResponseEntity<ErrorResponseDTO> manejarCambioContrasenaInvalido(CambioContrasenaInvalidoException exception) {
         return respuestaConErrores(HttpStatus.BAD_REQUEST, exception.getMessage(), exception.getErrores());

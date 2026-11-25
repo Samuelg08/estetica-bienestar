@@ -87,15 +87,31 @@ npm --prefix frontend run check
 ```
 
 ### Migraciones de esta rama
-(se completa al avanzar)
+- `007_catalogo_servicios.sql`: estados `A`/`I` → `ACTIVO`/`INACTIVO`, nombre de servicio a 80 caracteres, renombra duplicados de un mismo proveedor (agrega un sufijo) y crea `uk_servicios_proveedor_nombre` y `chk_servicio_estado`.
+- Si tu base viene de antes, corre también `005` y `006` (ramas de Persona 2 y Persona 1).
 
 ## Estado por crítica
 
 | # | Estado | Qué se hizo |
 |---|---|---|
+| #06 | Backend listo | Lista de términos médicos/clínicos/invasivos (bótox, toxina, inyección, intravenoso, fisioterapia, clínico, médico, cirugía, anestesia, hialurónico, mesoterapia, etc.). Se revisa nombre y descripción del servicio, sin importar tildes ni mayúsculas → 400 con el campo exacto. |
+| #08 | Backend listo | Precio entre **$10.000 y $5.000.000 COP**, entero (sin centavos). |
+| #09 | Backend listo | Nombre del servicio hasta **80** caracteres (también `solicitudes_servicio.servicio_nombre`). Se recortan y colapsan espacios **antes** de validar. |
+| #11 | Backend listo | No se puede guardar ni activar un servicio `ACTIVO` si falta título profesional, zonas de atención o al menos un horario de disponibilidad; el mensaje dice qué falta y sugiere guardarlo `INACTIVO`. |
+| #28 | Backend listo | Duración entre 30 y 360 minutos y múltiplo de 30. |
+| #41 | Backend listo | Un proveedor no puede tener dos servicios con el mismo nombre (sin importar mayúsculas, tildes ni espacios) → 409. Constraint `uk_servicios_proveedor_nombre` en BD. |
+| #46 | Backend listo (servicio) | Nombre del servicio mínimo 3 caracteres y con letras. |
+| #47 | Backend listo | Descripción obligatoria, entre 20 y 200 caracteres. |
 | #52 | Hecho en PR #68 | `DataIntegrityViolationException` responde 409 con mensaje limpio, sin nombres de constraints. |
+| #100 | Backend listo | La respuesta del servicio convierte estados legados `A`/`I` a `ACTIVO`/`INACTIVO`; la migración 007 los corrige en BD y agrega `CHECK` de estado. |
 
 ## Decisiones tomadas
+- **Precio (#08):** rango $10.000–$5.000.000 COP sin centavos. La BD conserva el `CHECK (precio > 0)` original para no romper datos legados; el rango se valida en DTO y formulario.
+- **Duración (#28):** 30–360 min en múltiplos de 30, solo en DTO y formulario (no se agregó `CHECK` en BD por los datos legados).
+- **Descripción (#47):** mínimo 20 caracteres. Los servicios viejos sin descripción siguen visibles, pero al editarlos hay que escribir una.
+- **Perfil completo (#11):** "completo" = título profesional + al menos una zona + al menos un horario disponible (`tipo = D`).
+- **Términos médicos (#06):** lista fija en `ReglasCatalogo.java` (backend). Es una lista negra: puede haber términos no cubiertos; se puede ampliar fácilmente.
+- **Commits combinados:** las críticas de servicios en backend comparten DTO y servicio, así que van en un commit.
 
 ## Pendientes y coordinación
 

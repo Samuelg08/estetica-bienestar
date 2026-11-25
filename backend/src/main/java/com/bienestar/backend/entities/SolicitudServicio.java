@@ -39,7 +39,7 @@ public class SolicitudServicio {
     @Column(name = "servicio_id", length = 36, nullable = false)
     private String servicioId;
 
-    @Column(name = "servicio_nombre", length = 30, nullable = false)
+    @Column(name = "servicio_nombre", length = 80, nullable = false)
     private String servicioNombre;
 
     @Column(name = "servicio_precio", precision = 10, scale = 2, nullable = false)

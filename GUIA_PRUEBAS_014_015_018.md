@@ -1,4 +1,4 @@
-# Guía de ejecución — Casos de prueba 014 y 015 (rama `version-pruebas`)
+# Guía de ejecución — Casos de prueba 014, 015 y 018 (rama `version-pruebas`)
 
 ## 0. Preparación (una vez antes de empezar, y otra si quieres repetir desde cero)
 
@@ -35,6 +35,10 @@ Ids útiles:
 | `00000000-0000-4000-8600-000000000006` | "Prueba 015 E6 y E7" |
 | `00000000-0000-4000-8600-000000000007` | "Prueba 015 E8, E9 y E12" |
 | `00000000-0000-4000-8600-000000000008` / `…009` | "Prueba 015 E11" (A y B) |
+| `00000000-0000-4000-8500-000000000004` | Cita **Aceptada de ayer** de Juan con Laura (018 E1 y E3) |
+| `00000000-0000-4000-8500-000000000001` | Pendiente (018 E2) |
+| `00000000-0000-4000-8600-000000000010` | "Prueba 018 E2: solicitud Sugerida" |
+| `00000000-0000-4000-8500-000000000005` / `…8600-000000000001` | Rechazada / Cancelada (018 E2) |
 
 ---
 
@@ -96,6 +100,22 @@ END //
 DELIMITER ;
 ```
 Al terminar: `DROP TRIGGER fallo_simulado_e12;`
+
+---
+
+## Caso 018 — Finalización del servicio
+
+Regla del equipo: una reserva se puede marcar «Completada» **a partir de su hora de inicio** (crítica #16). Ejecuta **E3 antes de E1**, porque ambos usan la cita de ayer.
+
+| Esc. | Pasos | Resultado esperado | Resultado preliminar |
+|---|---|---|---|
+| E3 | Postman con el token de **Carlos**: `PATCH http://localhost:8080/api/solicitudes/00000000-0000-4000-8500-000000000004/completar` con `{"observaciones":"intento ajeno"}`. | **403** "Solo el proveedor asignado puede marcar esta reserva como completada"; sigue **Aceptada**. | ✅ C |
+| E1 | Entra como **Laura** → pestaña **Agenda** → marca **Incluir citas pasadas** → en la cita de ayer (Juan Pérez, Masaje relajante) pulsa **Completar** → escribe una nota (opcional) → **Confirmar finalización**. | Pasa a **Completada**, se actualiza la fecha de última actualización y se ve el nuevo estado al consultarla. | ✅ C |
+| E2 | En el navegador, las solicitudes Pendiente, Sugerida, Rechazada y Cancelada no muestran **Completar**. En Postman con **Laura**: `PATCH …/api/solicitudes/{id}/completar` con `{}` para `…8500-000000000001` (Pendiente), `…8600-000000000010` (Sugerida), `…8500-000000000005` (Rechazada) y `…8600-000000000001` (Cancelada). | Las cuatro **409** "Solo se pueden marcar como completadas reservas en estado 'Aceptada'. Estado actual: …"; ninguna cambia de estado. | ✅ C |
+| E4 | Laura → **Solicitudes** → filtro **Completada** → abre la cita de E1. Como **Juan** → **Mis Solicitudes** → abre la misma cita. | Estado **Completada**, fecha de creación y fecha de última actualización (además de la fecha de finalización y la nota de cierre). | ✅ C |
+| E5 | En el mismo detalle de E4, revisa qué información se muestra. | Estado actual y fechas principales, **sin** historial de cambios de estado. | ✅ C |
+
+Extra (no está en el plan, sirve como evidencia de la regla): intentar completar la Aceptada **futura** (`…8500-000000000002`) responde **409** "Solo puedes marcar la cita como completada a partir de su hora de inicio (…)".
 
 ### Observaciones para el registro
 1. **015 E2:** desde la crítica #25 la aplicación no permite registrar un periodo no disponible encima de solicitudes Pendientes, Sugeridas o Aceptadas; por eso el periodo se carga directamente en la base. La revalidación al aceptar funciona.

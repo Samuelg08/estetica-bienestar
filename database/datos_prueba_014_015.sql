@@ -55,3 +55,16 @@ INSERT IGNORE INTO solicitudes_servicio (
      TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 12 DAY), '10:30:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 12 DAY), '11:30:00'),
      'Carrera 100 # 16-30', 'Comuna 17', NULL, 'Prueba 015 E11: aceptación simultánea (B)',
      'Pendiente', NULL, NULL, NULL, NULL, NULL, NOW(), NOW(), 0);
+
+INSERT IGNORE INTO solicitudes_servicio (
+    id, cliente_id, proveedor_id, servicio_id, servicio_nombre, servicio_precio, servicio_duracion_minutos,
+    fecha_hora_inicio, fecha_hora_fin, direccion_atencion, barrio, informacion_complementaria, observaciones,
+    estado, fecha_contrapropuesta_inicio, fecha_contrapropuesta_fin, nota_contrapropuesta, fecha_respuesta,
+    fecha_creacion, fecha_ultima_actualizacion, version
+) VALUES
+    ('00000000-0000-4000-8600-000000000010', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001',
+     '00000000-0000-4000-8200-000000000001', 'Masaje relajante', 85000, 60,
+     TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 8 DAY), '10:00:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 8 DAY), '11:00:00'),
+     'Calle 5 # 38-20', 'Comuna 19', NULL, 'Prueba 018 E2: solicitud Sugerida',
+     'Sugerida', TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 8 DAY), '12:00:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 8 DAY), '13:00:00'), 'Te propongo el mediodía', NOW(),
+     DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0);

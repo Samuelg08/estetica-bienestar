@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { formatearFechaHora } from '../lib/fecha';
     import { onMount } from 'svelte';
     import { fade, fly } from 'svelte/transition';
     import {
@@ -230,14 +231,7 @@
     }
 
     function formatearFecha(valor: string | null | undefined): string {
-        if (!valor) {
-            return '';
-        }
-        const fecha = new Date(valor);
-        if (Number.isNaN(fecha.getTime())) {
-            return valor;
-        }
-        return fecha.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+        return formatearFechaHora(valor);
     }
 
     function formatearPrecio(valor: number): string {

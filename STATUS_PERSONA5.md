@@ -99,14 +99,15 @@ Ninguna nueva.
 | #30 | Hecho | Un cliente no puede tener dos citas/solicitudes activas que se crucen, ni más de **3** solicitudes pendientes/sugeridas a la vez. |
 | #32 | Hecho | `slots-disponibles` rechaza servicios inactivos. Antelación mínima de **60 minutos** al crear y al listar horarios. |
 | #33 | Hecho | Al calcular horarios se consideran también las citas del día anterior (margen después de medianoche). |
+| #98 | Hecho | El backend fija `America/Bogota` como zona de la JVM al arrancar (`BackendApplication`), en el JDBC (`serverTimezone=America/Bogota`) y en Jackson. "Mis Solicitudes" ahora interpreta y muestra las fechas en hora de Bogotá con `frontend/src/lib/fecha.ts` (las vistas del proveedor ya lo hacían). |
 | #34 | Hecho | Solo se puede reservar dentro de los próximos **90 días** (crear y listar horarios). |
 
 ## Decisiones tomadas
+- **Zona horaria (#98):** en vez de inyectar un `Clock` en todos los servicios (decenas de `LocalDateTime.now()`), se fija la zona por defecto de la JVM al arrancar; el efecto es el mismo y el cambio es mínimo. Si usas tu propio `DB_URL`, cambia `serverTimezone=UTC` por `serverTimezone=America/Bogota`.
 - Antelación mínima 60 min, horizonte 90 días, máximo 3 solicitudes abiertas por cliente (constantes en `SolicitudServicioServiceImpl`).
 
 ## Pendientes y coordinación
 **No alcanzó el tiempo (límite de uso)**. Faltan, en orden sugerido:
-1. **#98 zona horaria:** `TimeZone.setDefault(America/Bogota)` o un `Clock` inyectado; `serverTimezone=America/Bogota` en la URL JDBC; `timeZone: 'America/Bogota'` en `MisSolicitudesView` y `SolicitudesRecibidasView`.
 2. **#07:** `@Pattern(ValidationPatterns.TEXTO_CON_LETRAS)` en `direccion` y `barrio` de `SolicitudServicioRequestDTO` + aviso orientativo si el barrio no está en las zonas del proveedor.
 3. **#40:** en `listarProveedoresDisponibles` usar `proveedor.getNombreCompleto()` y cargar servicios/perfiles por lote.
 4. **#88 #89 #90 #91:** colores Dark Neon en `SolicitudServicioForm`, `CalendarPicker`, `ClockPicker` y `app.css`; punto verde solo si hay horarios `D`; tachar fechas `N`; `AbortController` al cambiar proveedor.

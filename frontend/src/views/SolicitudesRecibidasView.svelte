@@ -37,6 +37,15 @@
   let notaContrapropuesta = $state('');
   let guardando = $state(false);
   let mensajeExito = $state<string | null>(null);
+  const SOLICITUDES_POR_PAGINA = 10;
+  let filtroEstado = $state('');
+  let paginaActual = $state(1);
+  let solicitudesFiltradas = $derived(filtroEstado ? solicitudes.filter((solicitud) => solicitud.estado === filtroEstado) : solicitudes);
+  let totalPaginasRecibidas = $derived(Math.max(1, Math.ceil(solicitudesFiltradas.length / SOLICITUDES_POR_PAGINA)));
+  let solicitudesPagina = $derived(solicitudesFiltradas.slice(
+    (Math.min(paginaActual, totalPaginasRecibidas) - 1) * SOLICITUDES_POR_PAGINA,
+    Math.min(paginaActual, totalPaginasRecibidas) * SOLICITUDES_POR_PAGINA
+  ));
 
   type CeldaCalendario = { fecha: string; dia: number; disponible: boolean; seleccionada: boolean };
   const etiquetasDias = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -238,6 +247,11 @@
     }
   }
 
+  async function actualizarTodo(): Promise<void> {
+    await cargarSolicitudes();
+    if (detalle) await abrirDetalle(detalle.id);
+  }
+
   async function abrirDetalle(id: string): Promise<void> {
     cargandoDetalle = true;
     error = null;
@@ -254,8 +268,9 @@
       errorPropuesta = null;
       errorAccion = null;
       notaContrapropuesta = '';
-      if (detalle.estado === 'Pendiente') await cargarFechasDisponiblesContrapropuesta();
+      if (detalle.estado === 'Pendiente' || detalle.estado === 'Sugerida') await cargarFechasDisponiblesContrapropuesta();
     } catch (e) {
+      detalle = null;
       error = e instanceof Error ? e.message : 'No se pudo conectar con el servidor.';
     } finally {
       cargandoDetalle = false;
@@ -451,7 +466,7 @@
     </div>
     <button
       type="button"
-      onclick={cargarSolicitudes}
+      onclick={actualizarTodo}
       class="motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60 cursor-pointer"
     >
       Actualizar
@@ -478,16 +493,35 @@
     </div>
   {/if}
 
+  <div class="flex flex-wrap items-end gap-3 mb-4">
+    <div>
+      <label for="filtro-estado-recibidas" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Estado</label>
+      <select id="filtro-estado-recibidas" bind:value={filtroEstado} onchange={() => (paginaActual = 1)} class="px-3 py-2 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] cursor-pointer">
+        <option value="">Todas ({solicitudes.length})</option>
+        {#each ['Pendiente', 'Sugerida', 'Aceptada', 'Completada', 'Rechazada', 'Cancelada'] as estado (estado)}
+          <option value={estado}>{estado} ({solicitudes.filter((solicitud) => solicitud.estado === estado).length})</option>
+        {/each}
+      </select>
+    </div>
+    {#if totalPaginasRecibidas > 1}
+      <nav class="flex items-center gap-2 ml-auto" aria-label="Páginas de solicitudes">
+        <button type="button" onclick={() => (paginaActual = Math.max(1, paginaActual - 1))} disabled={paginaActual <= 1} class="motion-btn px-3 py-2 rounded-xl border border-[#34313F] text-xs font-bold text-[#A5A1B3] hover:text-[#F7F5FC] disabled:opacity-50 cursor-pointer">← Anterior</button>
+        <span class="text-xs text-[#A5A1B3]">Página {Math.min(paginaActual, totalPaginasRecibidas)} de {totalPaginasRecibidas}</span>
+        <button type="button" onclick={() => (paginaActual = Math.min(totalPaginasRecibidas, paginaActual + 1))} disabled={paginaActual >= totalPaginasRecibidas} class="motion-btn px-3 py-2 rounded-xl border border-[#34313F] text-xs font-bold text-[#A5A1B3] hover:text-[#F7F5FC] disabled:opacity-50 cursor-pointer">Siguiente →</button>
+      </nav>
+    {/if}
+  </div>
+
   {#if cargando}
     <p class="text-sm text-[#A5A1B3]" aria-live="polite">Cargando solicitudes...</p>
-  {:else if solicitudes.length === 0}
+  {:else if solicitudesFiltradas.length === 0}
     <div class="rounded-2xl border border-[#34313F] bg-[#1C1B26] px-6 py-10 text-center text-sm text-[#A5A1B3]">
       Aún no has recibido solicitudes.
     </div>
   {:else}
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <ul class="grid gap-3 content-start">
-        {#each solicitudes as solicitud, indice (solicitud.id)}
+        {#each solicitudesPagina as solicitud, indice (solicitud.id)}
           <li in:fly={transicionTarjetaEscalonada(indice)}>
             <button
               type="button"
@@ -499,6 +533,7 @@
             >
               <div class="flex items-start justify-between gap-3">
                 <span class="font-bold text-[#F7F5FC]">{solicitud.servicioNombre}</span>
+                {#if solicitud.clienteNombre}<span class="block text-xs text-[#A5A1B3]">Cliente: {solicitud.clienteNombre}</span>{/if}
                 <span
                   class={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border bg-[#20202B] ${claseEstado(solicitud.estado)}`}
                 >
@@ -527,6 +562,20 @@
               </div>
 
               <dl class="grid gap-3 sm:grid-cols-2 text-sm">
+                <div>
+                  <dt class="text-xs text-[#A5A1B3]">Cliente</dt>
+                  <dd class="text-[#F7F5FC]">{detalle.clienteNombre ?? 'Cliente'}</dd>
+                </div>
+                <div>
+                  <dt class="text-xs text-[#A5A1B3]">Teléfono del cliente</dt>
+                  <dd class="text-[#F7F5FC]">{detalle.clienteTelefono ?? 'Se muestra cuando aceptes la solicitud'}</dd>
+                </div>
+                {#if detalle.observacionesCierre}
+                  <div class="sm:col-span-2">
+                    <dt class="text-xs text-[#A5A1B3]">Tu nota de cierre</dt>
+                    <dd class="text-[#F7F5FC]">{detalle.observacionesCierre}</dd>
+                  </div>
+                {/if}
                 <div>
                   <dt class="text-xs text-[#A5A1B3]">Precio conservado</dt>
                   <dd class="text-[#F7F5FC]">{formatoPrecio.format(detalle.servicioPrecio)}</dd>
@@ -618,14 +667,15 @@
                   <dd class="text-[#F7F5FC]">{fechaHora(detalle.fechaUltimaActualizacion)}</dd>
                 </div>
               </dl>
-              {#if detalle.estado === 'Pendiente'}
+              {#if detalle.estado === 'Pendiente' || detalle.estado === 'Sugerida'}
                 <div class="grid gap-3 border-t border-[#34313F] pt-4">
-                  <h4 class="text-sm font-bold text-[#F7F5FC]">Responder solicitud</h4>
+                  <h4 class="text-sm font-bold text-[#F7F5FC]">{detalle.estado === 'Sugerida' ? 'Ajustar el horario que propusiste' : 'Responder solicitud'}</h4>
                   {#if errorAccion}
                     <div role="alert" class="rounded-xl border border-[#FF5597]/50 bg-[#20202B] px-3 py-2 text-sm text-[#FF5597]">
                       {errorAccion}
                     </div>
                   {/if}
+                  {#if detalle.estado === 'Pendiente'}
                   <button
                     type="button"
                     onclick={() => ejecutarRespuesta('aceptar')}
@@ -658,6 +708,9 @@
                   >
                     Rechazar solicitud
                   </button>
+                  {:else}
+                    <p class="text-xs text-[#A5A1B3]">Mientras el cliente no responda puedes cambiar la fecha u hora que le propusiste. La propuesta vence cuando llega su hora.</p>
+                  {/if}
                   <h5 class="text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
                     Proponer otro horario
                   </h5>

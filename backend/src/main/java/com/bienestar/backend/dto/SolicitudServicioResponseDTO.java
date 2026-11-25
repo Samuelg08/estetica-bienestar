@@ -20,6 +20,9 @@ public class SolicitudServicioResponseDTO {
     private String id;
     private String clienteId;
     private String proveedorId;
+    private String proveedorNombre;
+    private String proveedorTitulo;
+    private String proveedorTelefono;
     private String servicioId;
     private String servicioNombre;
     private BigDecimal servicioPrecio;
@@ -40,6 +43,7 @@ public class SolicitudServicioResponseDTO {
     private String canceladoPor;
     private LocalDateTime fechaCancelacion;
     private LocalDateTime fechaCompletada;
+    private String observacionesCierre;
     private List<String> zonasAtencionProveedor;
     private String notaOrientativaZona;
     private LocalDateTime fechaCreacion;

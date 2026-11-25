@@ -1,5 +1,4 @@
 package com.bienestar.backend.services;
-
 import com.bienestar.backend.dto.AceptarSolicitudDTO;
 import com.bienestar.backend.dto.CancelarSolicitudDTO;
 import com.bienestar.backend.dto.CompletarSolicitudDTO;
@@ -100,7 +99,7 @@ class SolicitudServicioTransicionesTests {
                 eq("prov-1"), eq(List.of("Aceptada")), eq("sol-1"), any(), any())).thenReturn(List.of());
         when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
 
-        SolicitudServicioResponseDTO respuesta = service.aceptarSolicitud("sol-1", "prov-1", new AceptarSolicitudDTO("Cita confirmada"));
+        SolicitudServicioResponseDTO respuesta = service.aceptarSolicitud("sol-1", "prov-1", new AceptarSolicitudDTO());
 
         assertNotNull(respuesta);
         assertEquals("Aceptada", respuesta.getEstado());
@@ -198,6 +197,7 @@ class SolicitudServicioTransicionesTests {
 
     @Test
     void rechazarSolicitudFallaSiMotivoVacio() {
+        when(solicitudServicioRepository.findByIdForUpdate("sol-1")).thenReturn(Optional.of(crearSolicitud("sol-1", "cli-1", "prov-1", "Pendiente")));
         assertThrows(IllegalArgumentException.class, () -> service.rechazarSolicitud("sol-1", "prov-1", new RechazarSolicitudDTO("   ")));
     }
 
@@ -440,6 +440,7 @@ class SolicitudServicioTransicionesTests {
     @Test
     void completarSolicitudAceptadaPorProveedorExitoso() {
         SolicitudServicio solicitud = crearSolicitud("sol-1", "cli-1", "prov-1", "Aceptada");
+        solicitud.setFechaHoraInicio(LocalDateTime.now().minusHours(2));
         when(solicitudServicioRepository.findById("sol-1")).thenReturn(Optional.of(solicitud));
         when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -448,7 +449,7 @@ class SolicitudServicioTransicionesTests {
         assertNotNull(respuesta);
         assertEquals("Completada", respuesta.getEstado());
         assertNotNull(respuesta.getFechaCompletada());
-        assertEquals("Excelente servicio", respuesta.getObservaciones());
+        assertEquals("Excelente servicio", respuesta.getObservacionesCierre());
     }
 
     @Test
@@ -478,5 +479,32 @@ class SolicitudServicioTransicionesTests {
                 .fechaUltimaActualizacion(LocalDateTime.now())
                 .version(0L)
                 .build();
+    }
+
+    @Test
+    void noPermiteCompletarUnaCitaFuturaNiCancelarUnaAceptadaQueYaPaso() {
+        SolicitudServicio futura = crearSolicitud("sol-fut", "cli-1", "prov-1", "Aceptada");
+        futura.setFechaHoraInicio(LocalDateTime.now().plusDays(3));
+        when(solicitudServicioRepository.findByIdForUpdate("sol-fut")).thenReturn(Optional.of(futura));
+        assertThrows(EstadoSolicitudInvalidoException.class,
+                () -> service.completarSolicitud("sol-fut", "prov-1", new CompletarSolicitudDTO("nota")));
+
+        SolicitudServicio pasada = crearSolicitud("sol-pas", "cli-1", "prov-1", "Aceptada");
+        pasada.setFechaHoraInicio(LocalDateTime.now().minusDays(7));
+        when(solicitudServicioRepository.findByIdForUpdate("sol-pas")).thenReturn(Optional.of(pasada));
+        assertThrows(EstadoSolicitudInvalidoException.class,
+                () -> service.cancelarSolicitud("sol-pas", "cli-1", new CancelarSolicitudDTO("Ya no la necesito")));
+    }
+
+    @Test
+    void elClienteRechazaUnaSugeridaPorCualquieraDeLasDosRutasSinMotivoObligatorio() {
+        SolicitudServicio sugerida = crearSolicitud("sol-sug", "cli-1", "prov-1", "Sugerida");
+        when(solicitudServicioRepository.findByIdForUpdate("sol-sug")).thenReturn(Optional.of(sugerida));
+        when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
+
+        SolicitudServicioResponseDTO respuesta = service.rechazarSolicitud("sol-sug", "cli-1", new RechazarSolicitudDTO("  "));
+
+        assertEquals("Cancelada", respuesta.getEstado());
+        assertEquals("CLIENTE", respuesta.getCanceladoPor());
     }
 }

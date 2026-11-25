@@ -264,8 +264,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (!solicitud.getProveedorId().equals(proveedorId)) {
             throw new AccesoDenegadoException("No tienes permiso para consultar horarios de esta solicitud");
         }
-        if (!"Pendiente".equals(solicitud.getEstado())) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes");
+        if (!"Pendiente".equals(solicitud.getEstado()) && !esEstadoSugerido(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes o con una propuesta vigente");
         }
 
         return calcularSlotsContrapropuesta(solicitud, fecha);
@@ -303,8 +303,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (!solicitud.getProveedorId().equals(proveedorId)) {
             throw new AccesoDenegadoException("No tienes permiso para consultar horarios de esta solicitud");
         }
-        if (!"Pendiente".equals(solicitud.getEstado())) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes");
+        if (!"Pendiente".equals(solicitud.getEstado()) && !esEstadoSugerido(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes o con una propuesta vigente");
         }
 
         List<LocalDate> fechasDisponibles = new ArrayList<>();
@@ -360,6 +360,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                     .toList();
         }
         LocalDateTime ahora = LocalDateTime.now();
+        List<SolicitudServicio> contrapropuestas = contrapropuestasVigentes(
+                proveedorId, fecha.atStartOfDay().minusHours(24), fecha.plusDays(1).atStartOfDay(), solicitudIdExcluida);
         Map<String, SlotHorarioDTO> slotsUnicos = new LinkedHashMap<>();
 
         List<Disponibilidad> franjasOrdenadas = new ArrayList<>(franjas);
@@ -386,6 +388,13 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                     for (SolicitudServicio reserva : reservasActivas) {
                         if (reserva.getFechaHoraInicio().isBefore(finConMargen)
                                 && reserva.getFechaHoraFin().isAfter(inicioConMargen)) {
+                            solapaConReserva = true;
+                            break;
+                        }
+                    }
+                    for (SolicitudServicio sugerida : contrapropuestas) {
+                        if (sugerida.getFechaContrapropuestaInicio().isBefore(finConMargen)
+                                && sugerida.getFechaContrapropuestaFin().isAfter(inicioConMargen)) {
                             solapaConReserva = true;
                             break;
                         }
@@ -537,6 +546,9 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (inicioReserva == null) {
             throw new EstadoSolicitudInvalidoException("La solicitud sugerida no tiene un horario propuesto válido");
         }
+        if (!inicioReserva.isAfter(LocalDateTime.now())) {
+            throw new EstadoSolicitudInvalidoException("La propuesta de horario ya expiró. Puedes rechazarla o cancelar la solicitud.");
+        }
 
         return confirmarReserva(solicitud, inicioReserva, null, true);
     }
@@ -565,6 +577,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                         finReserva.plusMinutes(MARGEN_TRANSICION_MINUTOS),
                         inicioReserva.minusMinutes(MARGEN_TRANSICION_MINUTOS)
                 ).isEmpty();
+
         if (solapa) {
             String mensaje = esContrapropuesta
                     ? "El horario sugerido presenta un conflicto con otra reserva aceptada"
@@ -585,12 +598,15 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Override
     @Transactional
     public SolicitudServicioResponseDTO rechazarSolicitud(String solicitudId, String usuarioAutenticadoId, RechazarSolicitudDTO request) {
+        SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
+        String estadoActual = solicitud.getEstado();
+        if (esEstadoSugerido(estadoActual) && solicitud.getClienteId().equals(usuarioAutenticadoId)) {
+            return cancelarPorRechazoContrapropuesta(solicitud, request != null ? request.motivoRechazo() : null);
+        }
         if (request == null || request.motivoRechazo() == null || request.motivoRechazo().trim().isBlank()) {
             throw new IllegalArgumentException("El motivo de rechazo es obligatorio");
         }
-
-        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
-        String estadoActual = solicitud.getEstado();
         if (!"Pendiente".equals(estadoActual) && !esEstadoSugerido(estadoActual)) {
             throw new EstadoSolicitudInvalidoException("Solo se pueden rechazar solicitudes en estado 'Pendiente' o 'Sugerida'. Estado actual: " + estadoActual);
         }
@@ -670,8 +686,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .orElseThrow(() -> new EntityNotFoundException("El proveedor asociado a la solicitud no existe"));
         SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
                 .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
-        if (!"Pendiente".equals(solicitud.getEstado())) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden realizar contrapropuestas a solicitudes en estado 'Pendiente'. Estado actual: " + solicitud.getEstado());
+        if (!"Pendiente".equals(solicitud.getEstado()) && !esEstadoSugerido(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden proponer o ajustar horarios en solicitudes 'Pendiente' o 'Sugerida'. Estado actual: " + solicitud.getEstado());
         }
         validarServicioSigueActivo(solicitud);
 
@@ -713,8 +729,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Override
     @Transactional
     public SolicitudServicioResponseDTO cancelarSolicitud(String solicitudId, String usuarioAutenticadoId, CancelarSolicitudDTO request) {
-        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
-
+        SolicitudServicio solicitud = solicitudServicioRepository.findByIdForUpdate(solicitudId)
+                .orElseThrow(() -> new EntityNotFoundException("La solicitud especificada no existe"));
         boolean esCliente = solicitud.getClienteId().equals(usuarioAutenticadoId);
         boolean esProveedor = solicitud.getProveedorId().equals(usuarioAutenticadoId);
         if (!esCliente && !esProveedor) {
@@ -731,21 +747,21 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
 
         String estadoActual = solicitud.getEstado();
-        // Verificar estados permitidos según rol
         if (esCliente) {
-            // Cliente puede cancelar en Pendiente, Aceptada o Sugerida
             if (!"Pendiente".equals(estadoActual) && !"Aceptada".equals(estadoActual) && !esEstadoSugerido(estadoActual)) {
                 throw new EstadoSolicitudInvalidoException("Cliente solo puede cancelar solicitudes en estado 'Pendiente', 'Aceptada' o 'Sugerida'. Estado actual: " + estadoActual);
             }
-        } else { // esProveedor
-            // Proveedor solo puede cancelar cuando la solicitud está aceptada
+        } else {
             if (!"Aceptada".equals(estadoActual)) {
                 throw new EstadoSolicitudInvalidoException("Proveedor solo puede cancelar solicitudes en estado 'Aceptada'. Estado actual: " + estadoActual);
             }
         }
 
-        String canceladoPor = esCliente ? "CLIENTE" : "PROVEEDOR";
         LocalDateTime ahora = LocalDateTime.now();
+        if ("Aceptada".equals(estadoActual) && !solicitud.getFechaHoraInicio().isAfter(ahora)) {
+            throw new EstadoSolicitudInvalidoException("La cita ya inició o pasó; no se puede cancelar. Si se prestó, márcala como completada.");
+        }
+        String canceladoPor = esCliente ? "CLIENTE" : "PROVEEDOR";
         solicitud.setEstado("Cancelada");
         solicitud.setCanceladoPor(canceladoPor);
         solicitud.setMotivoCancelacion(motivo);
@@ -770,11 +786,15 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
 
         LocalDateTime ahora = LocalDateTime.now();
+        if (solicitud.getFechaHoraInicio() != null && ahora.isBefore(solicitud.getFechaHoraInicio())) {
+            throw new EstadoSolicitudInvalidoException("Solo puedes marcar la cita como completada a partir de su hora de inicio ("
+                    + solicitud.getFechaHoraInicio().format(FORMATO_HORA) + " del " + solicitud.getFechaHoraInicio().toLocalDate() + ")");
+        }
         solicitud.setEstado("Completada");
         solicitud.setFechaCompletada(ahora);
         solicitud.setFechaUltimaActualizacion(ahora);
         if (request != null && request.observaciones() != null && !request.observaciones().isBlank()) {
-            solicitud.setObservaciones(request.observaciones().trim());
+            solicitud.setObservacionesCierre(request.observaciones().trim());
         }
 
         SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
@@ -803,7 +823,9 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     ) {
         validarFranjaDisponibilidadProveedor(proveedorId, inicio, fin);
 
-        boolean tieneSolapamientoDirecto = existeSolapamiento(proveedorId, solicitudIdExcluida, estadosReserva, fin, inicio);
+        boolean tieneSolapamientoDirecto = existeSolapamiento(proveedorId, solicitudIdExcluida, estadosReserva, fin, inicio)
+                || !contrapropuestasVigentes(proveedorId, inicio.minusMinutes(MARGEN_TRANSICION_MINUTOS),
+                        fin.plusMinutes(MARGEN_TRANSICION_MINUTOS), solicitudIdExcluida).isEmpty();
         boolean tieneSolapamientoConMargen = existeSolapamiento(
                 proveedorId,
                 solicitudIdExcluida,
@@ -950,11 +972,27 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         return mapearAResponseDTO(s, zonas);
     }
 
+    private List<SolicitudServicio> contrapropuestasVigentes(String proveedorId, LocalDateTime desde, LocalDateTime hasta, String excluirId) {
+        List<SolicitudServicio> encontradas = solicitudServicioRepository.buscarContrapropuestasVigentes(proveedorId, desde, hasta, LocalDateTime.now());
+        if (encontradas == null) {
+            return List.of();
+        }
+        return encontradas.stream()
+                .filter(sugerida -> excluirId == null || !excluirId.equals(sugerida.getId()))
+                .filter(sugerida -> sugerida.getFechaContrapropuestaInicio() != null && sugerida.getFechaContrapropuestaFin() != null)
+                .toList();
+    }
+
     private SolicitudServicioResponseDTO mapearAResponseDTO(SolicitudServicio s, List<String> zonasOrientativas) {
+        Proveedor proveedor = s.getProveedorId() == null ? null : proveedorRepository.findById(s.getProveedorId()).orElse(null);
+        boolean citaConfirmada = "Aceptada".equals(s.getEstado()) || "Completada".equals(s.getEstado());
         return SolicitudServicioResponseDTO.builder()
                 .id(s.getId())
                 .clienteId(s.getClienteId())
                 .proveedorId(s.getProveedorId())
+                .proveedorNombre(proveedor != null ? proveedor.getNombreCompleto() : null)
+                .proveedorTitulo(proveedor != null ? proveedor.getTituloProfesional() : null)
+                .proveedorTelefono(proveedor != null && citaConfirmada ? proveedor.getTelefono() : null)
                 .servicioId(s.getServicioId())
                 .servicioNombre(s.getServicioNombre())
                 .servicioPrecio(s.getServicioPrecio())
@@ -975,6 +1013,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .canceladoPor(s.getCanceladoPor())
                 .fechaCancelacion(s.getFechaCancelacion())
                 .fechaCompletada(s.getFechaCompletada())
+                .observacionesCierre(s.getObservacionesCierre())
                 .zonasAtencionProveedor(zonasOrientativas)
                 .notaOrientativaZona("Zonas de atención generales registradas por el especialista de carácter orientativo. No se calcula distancia ni se valida automáticamente cobertura geográfica.")
                 .fechaCreacion(s.getFechaCreacion())

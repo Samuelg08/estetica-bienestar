@@ -190,7 +190,7 @@ class FinalizacionServicioIntegrationTests {
 
     private SolicitudServicio crearReserva(String clienteId, String proveedorId, String estado) {
         LocalDateTime creacion = LocalDateTime.now().minusDays(1);
-        LocalDateTime inicio = LocalDateTime.now().plusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime inicio = LocalDateTime.now().minusHours(3).withSecond(0).withNano(0);
         return solicitudServicioRepository.saveAndFlush(SolicitudServicio.builder()
                 .clienteId(clienteId)
                 .proveedorId(proveedorId)

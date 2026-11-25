@@ -70,17 +70,18 @@
   let completando = $state(false);
   let errorAccionCompletar = $state<string | null>(null);
 
-  const admiteCancelacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
-  const admiteFinalizacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
+  const estadoDetalle = $derived((detalle?.estado ?? '').trim().toLowerCase());
+  const admiteCancelacion = $derived(estadoDetalle === 'aceptada');
+  const admiteFinalizacion = $derived(estadoDetalle === 'aceptada');
   const propuestaValida = $derived(
-    detalle?.estado === 'Pendiente'
+    estadoDetalle === 'pendiente'
     && Boolean(fechaDiaPropuesta)
     && Boolean(horaPropuesta)
     && !cargandoFechasPropuesta
     && !cargandoSlotsPropuesta
     && fechasDisponiblesPropuesta.includes(fechaDiaPropuesta)
     && slotsContrapropuesta.some((slot) => slot.horaInicio === horaPropuesta)
-    && `${fechaDiaPropuesta}T${horaPropuesta}` !== detalle.fechaHoraInicio.slice(0, 16)
+    && `${fechaDiaPropuesta}T${horaPropuesta}` !== detalle?.fechaHoraInicio.slice(0, 16)
   );
 
   const formatoFechaHora = new Intl.DateTimeFormat('es-CO', {
@@ -143,7 +144,7 @@
   }
 
   async function cargarFechasDisponiblesContrapropuesta(): Promise<void> {
-    if (!detalle || !mesCalendario || detalle.estado !== 'Pendiente') return;
+    if (!detalle || !mesCalendario || estadoDetalle !== 'pendiente') return;
     const solicitudId = detalle.id;
     const mesConsultado = mesCalendario;
     const consultaActual = ++idConsultaFechas;
@@ -187,19 +188,20 @@
   }
 
   async function cargarSlotsContrapropuesta(): Promise<void> {
+    if (!detalle || !fechaDiaPropuesta || estadoDetalle !== 'pendiente') return;
+    const solicitudId = detalle.id;
+    const fechaConsultada = fechaDiaPropuesta;
     const consultaActual = ++idConsultaSlots;
     horaPropuesta = '';
     slotsContrapropuesta = [];
     errorPropuesta = null;
     errorAccion = null;
     cargandoSlotsPropuesta = false;
-    if (!detalle || !fechaDiaPropuesta || detalle.estado !== 'Pendiente') return;
+    if (!detalle || !fechaDiaPropuesta || estadoDetalle !== 'pendiente') return;
     if (fechaDiaPropuesta < fechaActualBogota()) {
       errorPropuesta = 'Selecciona una fecha de hoy en adelante.';
       return;
     }
-    const solicitudId = detalle.id;
-    const fechaConsultada = fechaDiaPropuesta;
     cargandoSlotsPropuesta = true;
     try {
       const slots = await obtenerSlotsContrapropuesta(solicitudId, fechaConsultada, accessToken);
@@ -254,7 +256,7 @@
       errorPropuesta = null;
       errorAccion = null;
       notaContrapropuesta = '';
-      if (detalle.estado === 'Pendiente') await cargarFechasDisponiblesContrapropuesta();
+      if (estadoDetalle === 'pendiente') await cargarFechasDisponiblesContrapropuesta();
     } catch (e) {
       error = e instanceof Error ? e.message : 'No se pudo conectar con el servidor.';
     } finally {
@@ -580,7 +582,7 @@
                     <dd class="text-[#F7F5FC]">{detalle.observaciones}</dd>
                   </div>
                 {/if}
-                {#if detalle.estado === 'Cancelada'}
+                {#if estadoDetalle === 'cancelada'}
                   <div class="sm:col-span-2">
                     <dt class="text-xs text-[#A5A1B3]">Motivo de cancelación</dt>
                     <dd class="text-[#FF5597]">{detalle.motivoCancelacion || detalle.motivoCierre}</dd>
@@ -603,7 +605,7 @@
                     <dd class="text-[#FF5597]">{detalle.motivoCierre}</dd>
                   </div>
                 {/if}
-                {#if detalle.estado === 'Completada' && detalle.fechaCompletada}
+                {#if estadoDetalle === 'completada' && detalle.fechaCompletada}
                   <div>
                     <dt class="text-xs text-[#A5A1B3]">Fecha de finalización</dt>
                     <dd class="text-[#35D6D0]">{fechaHora(detalle.fechaCompletada)}</dd>
@@ -618,7 +620,7 @@
                   <dd class="text-[#F7F5FC]">{fechaHora(detalle.fechaUltimaActualizacion)}</dd>
                 </div>
               </dl>
-              {#if detalle.estado === 'Pendiente'}
+              {#if estadoDetalle === 'pendiente'}
                 <div class="grid gap-3 border-t border-[#34313F] pt-4">
                   <h4 class="text-sm font-bold text-[#F7F5FC]">Responder solicitud</h4>
                   {#if errorAccion}

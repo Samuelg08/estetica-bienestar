@@ -114,14 +114,6 @@ public class SolicitudServicioController {
         return ResponseEntity.ok(disponibilidad);
     }
 
-    @PostMapping("/disponibilidad")
-    public ResponseEntity<DisponibilidadDTO> registrarDisponibilidad(
-            @Valid @RequestBody DisponibilidadDTO dto,
-            @AuthenticationPrincipal Jwt jwt
-    ) {
-        DisponibilidadDTO creada = solicitudServicioService.registrarDisponibilidad(dto, jwt.getSubject());
-        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
-    }
 
     @PatchMapping("/{id}/aceptar")
     public ResponseEntity<SolicitudServicioResponseDTO> aceptarSolicitud(

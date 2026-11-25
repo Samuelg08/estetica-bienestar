@@ -39,6 +39,7 @@ class ExploracionServiceTests {
     private MultimediaRepository multimediaRepository;
     private InsumoRepository insumoRepository;
     private SolicitudServicioRepository solicitudServicioRepository;
+    private com.bienestar.backend.repositories.DisponibilidadRepository disponibilidadRepository;
     private ExploracionServiceImpl exploracionService;
 
     @BeforeEach
@@ -49,14 +50,17 @@ class ExploracionServiceTests {
         multimediaRepository = mock(MultimediaRepository.class);
         insumoRepository = mock(InsumoRepository.class);
         solicitudServicioRepository = mock(SolicitudServicioRepository.class);
+        disponibilidadRepository = mock(com.bienestar.backend.repositories.DisponibilidadRepository.class);
         exploracionService = new ExploracionServiceImpl(
                 servicioRepository,
                 proveedorRepository,
                 perfilProveedorRepository,
                 multimediaRepository,
                 insumoRepository,
-                solicitudServicioRepository
+                solicitudServicioRepository,
+                disponibilidadRepository
         );
+        when(disponibilidadRepository.existsByProveedorIdAndTipo(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq("D"))).thenReturn(true);
     }
 
     @Test
@@ -340,5 +344,37 @@ class ExploracionServiceTests {
                 EntityNotFoundException.class,
                 () -> exploracionService.obtenerDetalleServicio(null)
         );
+    }
+
+    @Test
+    void categoriaSinImportarMayusculasYCategoriaInexistenteResponde400() {
+        when(servicioRepository.buscarActivos(null, "Cuidado Facial")).thenReturn(List.of());
+
+        exploracionService.buscarServicios(null, "cuidado FACIAL");
+        org.mockito.Mockito.verify(servicioRepository).buscarActivos(null, "Cuidado Facial");
+
+        assertThrows(com.bienestar.backend.exceptions.ValidacionNegocioException.class,
+                () -> exploracionService.buscarServicios(null, "Peluquería"));
+    }
+
+    @Test
+    void escapaComodinesDeLaBusquedaPorNombre() {
+        when(servicioRepository.buscarActivos(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
+
+        exploracionService.buscarServicios("50%_off", null);
+
+        org.mockito.Mockito.verify(servicioRepository).buscarActivos("50\\%\\_off", null);
+    }
+
+    @Test
+    void ocultaElTelefonoHastaQueExistaUnaCitaAceptada() {
+        com.bienestar.backend.entities.Proveedor proveedor = com.bienestar.backend.entities.Proveedor.builder()
+                .usuarioId("prov-tel").nombreCompleto("Laura").telefono("3001234567").build();
+        when(proveedorRepository.findById("prov-tel")).thenReturn(java.util.Optional.of(proveedor));
+        when(servicioRepository.findByProveedorId("prov-tel")).thenReturn(List.of());
+        when(solicitudServicioRepository.existsByClienteIdAndProveedorIdAndEstado("cliente-con-cita", "prov-tel", "Aceptada")).thenReturn(true);
+
+        assertEquals(null, exploracionService.obtenerPerfilProveedor("prov-tel", "cliente-sin-cita").telefono());
+        assertEquals("3001234567", exploracionService.obtenerPerfilProveedor("prov-tel", "cliente-con-cita").telefono());
     }
 }

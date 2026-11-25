@@ -18,7 +18,11 @@
   import ClockPicker from '../components/ClockPicker.svelte';
   import { consultarPerfil } from '../services/client';
 
-  let { accessToken } = $props<{ accessToken: string }>();
+  let {
+    accessToken,
+    proveedorInicialId = null,
+    servicioInicialId = null
+  } = $props<{ accessToken: string; proveedorInicialId?: string | null; servicioInicialId?: string | null }>();
 
   let proveedores = $state<ProveedorResumen[]>([]);
   let proveedorSeleccionadoId = $state<string>('');
@@ -150,6 +154,13 @@
     cargandoDatos = true;
     try {
       proveedores = await obtenerProveedores(accessToken);
+      if (proveedorInicialId && proveedores.some((p) => p.id === proveedorInicialId)) {
+        proveedorSeleccionadoId = proveedorInicialId;
+        await alCambiarProveedor();
+        if (servicioInicialId && serviciosDisponibles.some((s) => s.id === servicioInicialId)) {
+          servicioSeleccionadoId = servicioInicialId;
+        }
+      }
       try {
         const perfil = await consultarPerfil(accessToken);
         direccion = perfil.direccionAtencion ?? '';
@@ -339,7 +350,7 @@
             <option value="">Selecciona un especialista…</option>
             {#each proveedores as p}
               <option value={p.id}>
-                {p.nombreCompleto} ({p.zonaAtencion})
+                {p.nombreCompleto}{p.zonaAtencion ? ` (${p.zonaAtencion})` : ''}
               </option>
             {/each}
           </select>

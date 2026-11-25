@@ -154,11 +154,13 @@ class ExploracionControllerTests {
                         "prov-1",
                         "Proveedor QA",
                         "Especialista",
+                        5,
+                        null,
                         List.of("Granada")
                 ))
         );
 
-        when(exploracionService.obtenerPerfilProveedor("prov-1")).thenReturn(dto);
+        when(exploracionService.obtenerPerfilProveedor(org.mockito.ArgumentMatchers.eq("prov-1"), org.mockito.ArgumentMatchers.any())).thenReturn(dto);
 
         mockMvc.perform(get("/api/catalog/providers/prov-1")
                         .header("Authorization", "Bearer " + tokenCliente))
@@ -177,7 +179,7 @@ class ExploracionControllerTests {
     @Test
     void clienteAutenticadoRecibe404EnProveedorInexistente() throws Exception {
         String tokenCliente = generarToken("cliente@test.com", RolUsuario.CLIENTE);
-        when(exploracionService.obtenerPerfilProveedor("id-inexistente"))
+        when(exploracionService.obtenerPerfilProveedor(org.mockito.ArgumentMatchers.eq("id-inexistente"), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new EntityNotFoundException("El proveedor solicitado no fue encontrado."));
 
         mockMvc.perform(get("/api/catalog/providers/id-inexistente")

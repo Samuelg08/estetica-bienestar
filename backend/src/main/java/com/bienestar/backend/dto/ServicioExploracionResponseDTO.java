@@ -13,5 +13,7 @@ public record ServicioExploracionResponseDTO(
         String proveedorId,
         String proveedorNombre,
         String proveedorTitulo,
+        Integer proveedorAniosExperiencia,
+        String imagenPortadaUrl,
         List<String> zonasCobertura
 ) {}

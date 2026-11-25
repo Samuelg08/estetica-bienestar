@@ -31,8 +31,10 @@ public class ExploracionController {
     }
 
     @GetMapping({"/catalog/providers/{id}", "/providers/{id:^(?!profile$|availability$).+}"})
-    public ResponseEntity<DetalleProveedorPublicoDTO> obtenerPerfilProveedor(@PathVariable String id) {
-        return ResponseEntity.ok(exploracionService.obtenerPerfilProveedor(id));
+    public ResponseEntity<DetalleProveedorPublicoDTO> obtenerPerfilProveedor(
+            @PathVariable String id,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(exploracionService.obtenerPerfilProveedor(id, jwt != null ? jwt.getSubject() : null));
     }
 
     @GetMapping({"/services", "/catalog/services"})
@@ -41,6 +43,11 @@ public class ExploracionController {
             @RequestParam(required = false) String categoria
     ) {
         return ResponseEntity.ok(exploracionService.buscarServicios(nombre, categoria));
+    }
+
+    @GetMapping("/catalog/categories")
+    public ResponseEntity<List<String>> listarCategorias() {
+        return ResponseEntity.ok(exploracionService.listarCategorias());
     }
 
     @GetMapping("/catalog/services/{id}")

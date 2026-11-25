@@ -140,7 +140,15 @@
     actualizarUrlHash(`#${RUTAS_PROVEEDOR[destino]}`);
   }
 
+  let reservaInicial = $state<{ proveedorId: string; servicioId: string } | null>(null);
+
+  function irASolicitarServicio(proveedorId: string, servicioId: string): void {
+    irAVistaCliente('solicitar');
+    reservaInicial = { proveedorId, servicioId };
+  }
+
   function irAVistaCliente(destino: VistaClienteFija): void {
+    reservaInicial = null;
     vistaCliente = destino;
     origenDetalle = 'directo';
     proveedorSeleccionadoId = null;
@@ -706,7 +714,7 @@
           {:else if vistaCliente === 'solicitar'}
             {#key 'cliente-solicitar'}
               <div in:fly={transicionEntradaVista()}>
-                <SolicitudServicioForm accessToken={sesion.accessToken} />
+                <SolicitudServicioForm accessToken={sesion.accessToken} proveedorInicialId={reservaInicial?.proveedorId ?? null} servicioInicialId={reservaInicial?.servicioId ?? null} />
               </div>
             {/key}
           {:else if vistaCliente === 'solicitudes'}
@@ -723,6 +731,7 @@
               onVolver={cerrarDetalleServicio}
               onVerPerfilProveedor={irAPerfilProveedor}
               onSesionExpirada={manejarSesionExpirada}
+              onSolicitar={irASolicitarServicio}
             />
           {:else if (vistaCliente === 'proveedor' || (vistaCliente === 'detalle' && origenDetalle === 'proveedor')) && proveedorSeleccionadoId !== null}
             <ProviderPublicProfileView
@@ -741,6 +750,7 @@
                 onVolver={cerrarDetalleServicio}
                 onVerPerfilProveedor={irAPerfilProveedor}
                 onSesionExpirada={manejarSesionExpirada}
+                onSolicitar={irASolicitarServicio}
               />
             {/if}
           {:else}
@@ -758,6 +768,7 @@
                 onVolver={cerrarDetalleServicio}
                 onVerPerfilProveedor={irAPerfilProveedor}
                 onSesionExpirada={manejarSesionExpirada}
+                onSolicitar={irASolicitarServicio}
               />
             {/if}
           {/if}

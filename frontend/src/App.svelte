@@ -343,10 +343,11 @@
       await cerrarSesion(accessToken);
     } catch (error) {
       const detalle = error instanceof Error ? error.message : 'No se pudo conectar con el servidor.';
-      mensajeError = `Cerramos tu sesión en este dispositivo, pero el servidor no confirmó el cierre: ${detalle}`;
-    } finally {
+      mensajeError = `No pudimos cerrar tu sesión en el servidor, así que sigue activa. Intenta de nuevo. Detalle: ${detalle}`;
       cerrandoSesion = false;
+      return;
     }
+    cerrandoSesion = false;
 
     borrarToken();
     sesion = null;
@@ -514,7 +515,7 @@
         <nav class="flex flex-wrap items-center gap-2" aria-label="Acceso a la cuenta">
           <button
             type="button"
-            onclick={() => { actualizarUrlHash('#/'); vista = 'login'; }}
+            onclick={() => { mensajeError = null; actualizarUrlHash('#/'); vista = 'login'; }}
             aria-current={!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login' ? 'page' : undefined}
             class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
               !enSolicitudRecuperacion && !enRestablecerPassword && vista === 'login'
@@ -526,7 +527,7 @@
           </button>
           <button
             type="button"
-            onclick={() => { actualizarUrlHash('#/'); vista = 'registro'; }}
+            onclick={() => { mensajeError = null; actualizarUrlHash('#/'); vista = 'registro'; }}
             aria-current={!enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro' ? 'page' : undefined}
             class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
               !enSolicitudRecuperacion && !enRestablecerPassword && vista === 'registro'

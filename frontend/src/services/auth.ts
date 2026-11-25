@@ -84,6 +84,7 @@ export async function cerrarSesion(accessToken: string): Promise<void> {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}` }
     });
+    if (response.status === 401) return;
     const payload: unknown = await response.json().catch(() => null);
 
     if (!response.ok) throw new Error(mensajeDeError(payload, response.status));

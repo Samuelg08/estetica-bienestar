@@ -100,7 +100,12 @@ Ninguna nueva.
 | #32 | Hecho | `slots-disponibles` rechaza servicios inactivos. Antelación mínima de **60 minutos** al crear y al listar horarios. |
 | #33 | Hecho | Al calcular horarios se consideran también las citas del día anterior (margen después de medianoche). |
 | #40 | Hecho | `GET /api/solicitudes/proveedores` carga servicios activos, proveedores, perfiles y horarios por lote (4 consultas en total, antes 2–3 por proveedor) y toma el nombre de `Proveedor.getNombreCompleto()`, igual que el catálogo. |
-| #07 | Backend listo | `direccion` y `barrio` de la solicitud deben contener letras (`"123"`, `"@@@"` → 400). |
+| #07 | Hecho | `direccion` y `barrio` deben contener letras (backend 400 y validación en el formulario). Si el barrio escrito no coincide con las zonas del proveedor aparece un **aviso orientativo** que no bloquea el envío (respeta HU-005 CA-4 / HU-012 CA-9). |
+| #13 | Hecho | El resumen del servicio elegido muestra sus **insumos** y cuántas fotos/videos tiene su ficha (los lee de `GET /api/catalog/services/{id}`). |
+| #31 | Hecho | El resumen explica que entre citas hay un margen estándar de 30 minutos para desplazarse y sugiere coordinar en observaciones si el cliente está lejos. |
+| #88 | Hecho | `SolicitudServicioForm`, `CalendarPicker` y `ClockPicker` pasan de los colores claros (marfil, cobre, verde/ámbar pastel, `font-editorial`) a los tokens Dark Neon de `AGENTS.md` (172 clases reemplazadas). |
+| #90 | Hecho | El punto turquesa solo aparece en días con horario `DISPONIBLE`; los días de periodos `NO_DISPONIBLE`, sin horario o fuera de los 90 días se ven tachados y no se pueden elegir; **Hoy** solo selecciona hoy si se puede reservar. |
+| #91 | Hecho | Al cambiar de proveedor se cancela la carga anterior (`AbortController`) y se limpian fecha, hora, mensajes y el mes visual del calendario. Lo mismo al cambiar de servicio (insumos). |
 | #98 | Hecho | El backend fija `America/Bogota` como zona de la JVM al arrancar (`BackendApplication`), en el JDBC (`serverTimezone=America/Bogota`) y en Jackson. "Mis Solicitudes" ahora interpreta y muestra las fechas en hora de Bogotá con `frontend/src/lib/fecha.ts` (las vistas del proveedor ya lo hacían). |
 | #34 | Hecho | Solo se puede reservar dentro de los próximos **90 días** (crear y listar horarios). |
 
@@ -110,8 +115,7 @@ Ninguna nueva.
 
 ## Pendientes y coordinación
 **No alcanzó el tiempo (límite de uso)**. Faltan, en orden sugerido:
-4. **#88 #89 #90 #91:** colores Dark Neon en `SolicitudServicioForm`, `CalendarPicker`, `ClockPicker` y `app.css`; punto verde solo si hay horarios `D`; tachar fechas `N`; `AbortController` al cambiar proveedor.
-5. **#13 #31 #97:** insumos en el resumen de la reserva, aviso del margen de 30 min, badges de pendientes, `<nav>`/`<h1>` y `favicon.svg`.
+4. **#89 #97:** colores de éxito/error en `app.css` (modo oscuro), badges de pendientes, `<nav>`/`<h1>` y `favicon.svg`.
 
 ## Pasos de prueba en el navegador
 Prepara la base y arranca como dice "Cómo preparar y correr esta rama". Con un proveedor completo (título, zona, horario, servicio activo) y un cliente:

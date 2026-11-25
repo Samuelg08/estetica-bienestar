@@ -67,12 +67,14 @@ export async function obtenerProveedores(token: string): Promise<ProveedorResume
 
 export async function obtenerDisponibilidadProveedor(
   proveedorId: string,
-  token: string
+  token: string,
+  signal?: AbortSignal
 ): Promise<Disponibilidad[]> {
   const response = await fetchConAuth(`${SOLICITUDES_URL}/proveedores/${encodeURIComponent(proveedorId)}/disponibilidad`, {
     headers: {
       Authorization: `Bearer ${token}`
-    }
+    },
+    signal
   });
 
   const payload: unknown = await response.json().catch(() => null);

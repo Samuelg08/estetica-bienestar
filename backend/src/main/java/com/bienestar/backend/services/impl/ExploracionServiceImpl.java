@@ -165,7 +165,7 @@ public class ExploracionServiceImpl implements IExploracionService {
         List<String> zonas = resolverZonasProveedor(perfil, proveedor);
         String descripcionProf = resolverDescripcionProfesional(perfil);
 
-        List<MultimediaResponseDTO> multimedia = multimediaRepository.findByServicioIdOrderByNombreAsc(servicio.getId()).stream()
+        List<MultimediaResponseDTO> multimedia = multimediaRepository.findByServicioIdOrderByOrdenAscNombreAsc(servicio.getId()).stream()
                 .map(m -> new MultimediaResponseDTO(m.getId(), m.getNombre(), m.getUrl(), m.getTipo()))
                 .toList();
 

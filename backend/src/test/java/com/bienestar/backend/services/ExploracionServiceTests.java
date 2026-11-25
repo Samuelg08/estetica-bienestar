@@ -234,7 +234,7 @@ class ExploracionServiceTests {
         when(servicioRepository.findById("serv-e4")).thenReturn(Optional.of(servicio));
         when(proveedorRepository.findById("prov-1")).thenReturn(Optional.of(proveedor));
         when(perfilProveedorRepository.findById("prov-1")).thenReturn(Optional.of(perfil));
-        when(multimediaRepository.findByServicioIdOrderByNombreAsc("serv-e4")).thenReturn(List.of(
+        when(multimediaRepository.findByServicioIdOrderByOrdenAscNombreAsc("serv-e4")).thenReturn(List.of(
                 Multimedia.builder().id("m1").nombre("Aceite").url("https://ejemplo.com/aceite.jpg").tipo("F").servicioId("serv-e4").build(),
                 Multimedia.builder().id("m2").nombre("Técnica").url("https://ejemplo.com/video.mp4").tipo("V").servicioId("serv-e4").build()
         ));
@@ -278,7 +278,7 @@ class ExploracionServiceTests {
         when(servicioRepository.findById("serv-e5")).thenReturn(Optional.of(servicio));
         when(proveedorRepository.findById("prov-1")).thenReturn(Optional.of(proveedor));
         when(perfilProveedorRepository.findById("prov-1")).thenReturn(Optional.empty());
-        when(multimediaRepository.findByServicioIdOrderByNombreAsc("serv-e5")).thenReturn(List.of());
+        when(multimediaRepository.findByServicioIdOrderByOrdenAscNombreAsc("serv-e5")).thenReturn(List.of());
         when(insumoRepository.findByServicioIdOrderByNombreAsc("serv-e5")).thenReturn(List.of());
 
         DetalleServicioPublicoDTO detalle = exploracionService.obtenerDetalleServicio("serv-e5");

@@ -189,6 +189,7 @@ CREATE TABLE IF NOT EXISTS multimedia (
     tipo VARCHAR(1) NOT NULL,
     nombre VARCHAR(50) NOT NULL,
     servicio_id VARCHAR(36) NOT NULL,
+    orden INT NOT NULL DEFAULT 0,
     CONSTRAINT pk_multimedia PRIMARY KEY (id),
     CONSTRAINT chk_multimedia_url_length CHECK (CHAR_LENGTH(url) <= 500),
     CONSTRAINT chk_multimedia_tipo CHECK (tipo IN ('F', 'V')),

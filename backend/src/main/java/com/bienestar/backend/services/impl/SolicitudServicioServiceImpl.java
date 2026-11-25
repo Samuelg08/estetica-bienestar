@@ -737,8 +737,17 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
 
         String estadoActual = solicitud.getEstado();
-        if (!"Pendiente".equals(estadoActual) && !"Aceptada".equals(estadoActual) && !esEstadoSugerido(estadoActual)) {
-            throw new EstadoSolicitudInvalidoException("Solo se pueden cancelar solicitudes en estado 'Pendiente', 'Aceptada' o 'Sugerida'. Estado actual: " + estadoActual);
+        // Verificar estados permitidos según rol
+        if (esCliente) {
+            // Cliente puede cancelar en Pendiente, Aceptada o Sugerida
+            if (!"Pendiente".equals(estadoActual) && !"Aceptada".equals(estadoActual) && !esEstadoSugerido(estadoActual)) {
+                throw new EstadoSolicitudInvalidoException("Cliente solo puede cancelar solicitudes en estado 'Pendiente', 'Aceptada' o 'Sugerida'. Estado actual: " + estadoActual);
+            }
+        } else { // esProveedor
+            // Proveedor solo puede cancelar cuando la solicitud está aceptada
+            if (!"Aceptada".equals(estadoActual)) {
+                throw new EstadoSolicitudInvalidoException("Proveedor solo puede cancelar solicitudes en estado 'Aceptada'. Estado actual: " + estadoActual);
+            }
         }
 
         String canceladoPor = esCliente ? "CLIENTE" : "PROVEEDOR";

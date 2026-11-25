@@ -187,7 +187,7 @@
         </div>
         <div>
           <label for="zonas" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Zonas de atención</label>
-          <div class="relative rounded-xl border border-[#34313F] bg-[#20202B] p-3 focus-within:border-[#8060FF] focus-within:ring-2 focus-within:ring-[#8060FF]/30 transition-colors">
+          <div class="relative rounded-xl border border-[#34313F] bg-[#20202B] p-3 focus-within:border-[#8060FF] focus-within:ring-2 focus-within:ring-[#8060FF]/30 transition-colors" onfocusout={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) mostrarOpciones = false; }}>
             <div class="flex flex-wrap gap-2 mb-2" aria-label="Zonas seleccionadas">
               {#each zonasSeleccionadas as zona (zona.id)}
                 <span class="inline-flex items-center gap-2 rounded-full border border-[#8060FF]/50 bg-[#1C1B26] px-3 py-1 text-xs font-semibold text-[#F7F5FC]" in:fade={transicionSuave(120)}>

@@ -718,7 +718,7 @@
                 </a>
               </p>
             {:else}
-              <RegistrationForm />
+              <RegistrationForm onIrALogin={() => { mensajeError = null; actualizarUrlHash('#/'); vista = 'login'; }} />
               <p class="text-center text-xs text-[#A5A1B3] mt-5 px-4">
                 ¿Ya tienes cuenta?
                 <button type="button" onclick={() => (vista = 'login')} class="motion-btn text-[#8060FF] font-bold hover:text-[#35D6D0] hover:underline cursor-pointer">

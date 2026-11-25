@@ -16,6 +16,8 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 | #71 | Hecho en PR #68 | `HttpMessageNotReadableException` responde un mensaje genérico de formato inválido. |
 | #76 | Backend listo | `PasswordPolicy`: mayúscula, minúscula y número, sin espacios. |
 | #74 | Hecho | `GET /api/providers`, `/api/providers/{id}`, `/api/services` y `/api/catalog/**` ahora son solo para `CLIENTE` (antes también `PROVEEDOR`). Test nuevo: proveedor recibe 403. |
+| #78 | Hecho | Registro: al cambiar el rol se limpian errores y mensajes; al escribir en un campo se borra su error; los campos con error se marcan con borde magenta `#FF5597`; tras registrarse aparece el botón **Ir a iniciar sesión**. |
+| #79 | Hecho | El desplegable de zonas se cierra al salir del campo (clic o Tab fuera), en Registro y en Perfil del proveedor. |
 | #81 | Backend listo | Login y `/api/auth/me` devuelven `nombre` y `apellido`. `JwtConfig` rechaza tokens sin `sub`. Eliminados `IUsuarioRepository` y `Rol.java` (sin uso) y el `PUT /api/providers/profile/{id}` duplicado (el frontend usa `PUT /api/providers/profile`). |
 | #77 | Hecho | Correo con dominio y punto (`prueba@localhost` se rechaza) en registro, login y recuperación. |
 
@@ -26,7 +28,7 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 - **Zonas públicas (#74):** `GET /api/providers/profile/zones` sigue sin login porque el formulario de registro de proveedor necesita listar las zonas antes de tener cuenta.
 
 - **SMTP (#61):** no se agregó Mailtrap ni perfil `dev` (serían dependencias/configuración nueva). Se usan las credenciales reales en `.env`; el backend debe arrancarse cargando ese archivo (`set -a; source ../.env; set +a; ./mvnw spring-boot:run`).
-- **#61 y #62 en un solo commit:** ambos cambian el mismo método de `PasswordResetServiceImpl`.
+- **Commits combinados:** cuando dos críticas cambian las mismas líneas o el mismo archivo se hizo un solo commit con ambos números (#61/#62, #78/#79).
 - **Bases existentes (#62):** ejecutar `database/migrations/006_reset_nonce_usuarios.sql` (Hibernate también la crea sola con `ddl-auto=update`).
 
 - **Cambio de contraseña (#60):** al cambiarla se invalidan las otras sesiones abiertas (otros navegadores), pero la actual continúa con el token nuevo que devuelve el endpoint.

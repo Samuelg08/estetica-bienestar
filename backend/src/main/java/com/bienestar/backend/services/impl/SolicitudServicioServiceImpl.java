@@ -245,6 +245,45 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         );
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<LocalDate> consultarFechasDisponiblesContrapropuesta(
+            String solicitudId,
+            String proveedorId,
+            LocalDate desde,
+            LocalDate hasta
+    ) {
+        if (desde == null || hasta == null || desde.isAfter(hasta)) {
+            throw new IllegalArgumentException("El rango de fechas no es válido");
+        }
+        if (hasta.isAfter(desde.plusDays(30))) {
+            throw new IllegalArgumentException("El rango máximo de consulta es de 31 días");
+        }
+
+        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
+        if (!solicitud.getProveedorId().equals(proveedorId)) {
+            throw new AccesoDenegadoException("No tienes permiso para consultar horarios de esta solicitud");
+        }
+        if (!"Pendiente".equals(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes");
+        }
+
+        List<LocalDate> fechasDisponibles = new ArrayList<>();
+        for (LocalDate fecha = desde; !fecha.isAfter(hasta); fecha = fecha.plusDays(1)) {
+            List<SlotHorarioDTO> slots = calcularSlotsDisponibles(
+                    proveedorId,
+                    solicitud.getServicioDuracionMinutos(),
+                    fecha,
+                    solicitud.getId(),
+                    ESTADOS_RESERVA_CONFIRMADA
+            );
+            if (!slots.isEmpty()) {
+                fechasDisponibles.add(fecha);
+            }
+        }
+        return fechasDisponibles;
+    }
+
     private List<SlotHorarioDTO> calcularSlotsDisponibles(
             String proveedorId,
             int duracionMinutos,

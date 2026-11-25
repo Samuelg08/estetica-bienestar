@@ -56,6 +56,24 @@ export async function obtenerSlotsContrapropuesta(
   return leerRespuesta<SlotHorario[]>(response, 'Error al consultar bloques para la contrapropuesta');
 }
 
+export async function obtenerFechasDisponiblesContrapropuesta(
+  solicitudId: string,
+  desde: string,
+  hasta: string,
+  token: string
+): Promise<string[]> {
+  const params = new URLSearchParams({ desde, hasta });
+  const response = await fetch(
+    `${API_BASE}/solicitudes/${encodeURIComponent(solicitudId)}/fechas-disponibles-contrapropuesta?${params.toString()}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  const resultado = await leerRespuesta<{ fechasDisponibles: string[] }>(
+    response,
+    'Error al consultar fechas disponibles para la contrapropuesta'
+  );
+  return resultado.fechasDisponibles;
+}
+
 export async function obtenerAgendaProveedor(
   token: string,
   pagina: number,

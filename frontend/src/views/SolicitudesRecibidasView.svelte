@@ -4,6 +4,7 @@
   import {
     aceptarSolicitud,
     completarSolicitud,
+    obtenerFechasDisponiblesContrapropuesta,
     obtenerSlotsContrapropuesta,
     obtenerSolicitudesRecibidas,
     obtenerSolicitudRecibida,
@@ -25,13 +26,39 @@
   let errorPropuesta = $state<string | null>(null);
   let motivoRechazo = $state('');
   let fechaDiaPropuesta = $state('');
+  let mesCalendario = $state('');
+  let fechasDisponiblesPropuesta = $state<string[]>([]);
   let horaPropuesta = $state('');
   let slotsContrapropuesta = $state<SlotHorario[]>([]);
+  let cargandoFechasPropuesta = $state(false);
   let cargandoSlotsPropuesta = $state(false);
+  let idConsultaFechas = 0;
   let idConsultaSlots = 0;
   let notaContrapropuesta = $state('');
   let guardando = $state(false);
   let mensajeExito = $state<string | null>(null);
+
+  type CeldaCalendario = { fecha: string; dia: number; disponible: boolean; seleccionada: boolean };
+  const etiquetasDias = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  const celdasCalendario = $derived.by((): Array<CeldaCalendario | null> => {
+    const [anioTexto, mesTexto] = mesCalendario.split('-');
+    const anio = Number(anioTexto);
+    const mes = Number(mesTexto);
+    if (!anio || !mes) return [];
+    const cantidadDias = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+    const primerDia = (new Date(Date.UTC(anio, mes - 1, 1)).getUTCDay() + 6) % 7;
+    const celdas: Array<CeldaCalendario | null> = Array.from({ length: primerDia }, () => null);
+    for (let dia = 1; dia <= cantidadDias; dia += 1) {
+      const fecha = `${anioTexto}-${mesTexto}-${String(dia).padStart(2, '0')}`;
+      celdas.push({
+        fecha,
+        dia,
+        disponible: fechasDisponiblesPropuesta.includes(fecha),
+        seleccionada: fechaDiaPropuesta === fecha
+      });
+    }
+    return celdas;
+  });
 
   let dialogoCancelarAbierto = $state(false);
   let motivoCancelacion = $state('');
@@ -79,6 +106,74 @@
     const mes = partes.find((parte) => parte.type === 'month')?.value;
     const dia = partes.find((parte) => parte.type === 'day')?.value;
     return anio && mes && dia ? `${anio}-${mes}-${dia}` : '';
+  }
+
+  function etiquetaMesCalendario(): string {
+    const [anio, mes] = mesCalendario.split('-').map(Number);
+    if (!anio || !mes) return '';
+    return new Intl.DateTimeFormat('es-CO', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'America/Bogota'
+    }).format(new Date(Date.UTC(anio, mes - 1, 15, 17)));
+  }
+
+  function cambiarMesCalendario(cambio: number): void {
+    const [anio, mes] = mesCalendario.split('-').map(Number);
+    if (!anio || !mes) return;
+    const siguienteMes = new Date(Date.UTC(anio, mes - 1 + cambio, 1));
+    mesCalendario = `${siguienteMes.getUTCFullYear()}-${String(siguienteMes.getUTCMonth() + 1).padStart(2, '0')}`;
+    fechaDiaPropuesta = '';
+    fechasDisponiblesPropuesta = [];
+    horaPropuesta = '';
+    slotsContrapropuesta = [];
+    cargandoSlotsPropuesta = false;
+    idConsultaSlots += 1;
+    void cargarFechasDisponiblesContrapropuesta();
+  }
+
+  async function cargarFechasDisponiblesContrapropuesta(): Promise<void> {
+    if (!detalle || !mesCalendario || detalle.estado !== 'Pendiente') return;
+    const solicitudId = detalle.id;
+    const mesConsultado = mesCalendario;
+    const consultaActual = ++idConsultaFechas;
+    ++idConsultaSlots;
+    cargandoSlotsPropuesta = false;
+    horaPropuesta = '';
+    slotsContrapropuesta = [];
+    const [anio, mes] = mesConsultado.split('-').map(Number);
+    const desde = `${mesConsultado}-01`;
+    const hasta = `${mesConsultado}-${String(new Date(Date.UTC(anio, mes, 0)).getUTCDate()).padStart(2, '0')}`;
+    cargandoFechasPropuesta = true;
+    errorPropuesta = null;
+    try {
+      const fechas = await obtenerFechasDisponiblesContrapropuesta(solicitudId, desde, hasta, accessToken);
+      if (consultaActual !== idConsultaFechas || detalle?.id !== solicitudId || mesCalendario !== mesConsultado) return;
+      fechasDisponiblesPropuesta = fechas;
+      const fechaPreferida = fechas.includes(fechaDiaPropuesta) ? fechaDiaPropuesta : fechas[0] ?? '';
+      fechaDiaPropuesta = fechaPreferida;
+      if (fechaPreferida) {
+        await cargarSlotsContrapropuesta();
+      } else {
+        horaPropuesta = '';
+        slotsContrapropuesta = [];
+      }
+    } catch (e) {
+      if (consultaActual === idConsultaFechas && detalle?.id === solicitudId && mesCalendario === mesConsultado) {
+        fechasDisponiblesPropuesta = [];
+        fechaDiaPropuesta = '';
+        slotsContrapropuesta = [];
+        errorPropuesta = e instanceof Error ? e.message : 'No se pudieron consultar las fechas disponibles.';
+      }
+    } finally {
+      if (consultaActual === idConsultaFechas) cargandoFechasPropuesta = false;
+    }
+  }
+
+  function seleccionarFechaPropuesta(fecha: string): void {
+    if (!fechasDisponiblesPropuesta.includes(fecha)) return;
+    fechaDiaPropuesta = fecha;
+    void cargarSlotsContrapropuesta();
   }
 
   async function cargarSlotsContrapropuesta(): Promise<void> {
@@ -136,12 +231,14 @@
       motivoRechazo = '';
       fechaDiaPropuesta = detalle.fechaHoraInicio.slice(0, 10);
       if (fechaDiaPropuesta < fechaActualBogota()) fechaDiaPropuesta = fechaActualBogota();
+      mesCalendario = fechaDiaPropuesta.slice(0, 7);
+      fechasDisponiblesPropuesta = [];
       horaPropuesta = '';
       slotsContrapropuesta = [];
       errorPropuesta = null;
       errorAccion = null;
       notaContrapropuesta = '';
-      if (detalle.estado === 'Pendiente') await cargarSlotsContrapropuesta();
+      if (detalle.estado === 'Pendiente') await cargarFechasDisponiblesContrapropuesta();
     } catch (e) {
       error = e instanceof Error ? e.message : 'No se pudo conectar con el servidor.';
     } finally {
@@ -531,18 +628,63 @@
                   >
                     Rechazar solicitud
                   </button>
-                  <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
+                  <h5 class="text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
                     Proponer otro horario
-                    <input
-                      type="date"
-                      min={fechaActualBogota()}
-                      bind:value={fechaDiaPropuesta}
-                      onchange={cargarSlotsContrapropuesta}
-                      class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
-                    />
-                  </label>
+                  </h5>
+                  <section class="grid gap-3 rounded-xl border border-[#34313F] bg-[#1C1B26] p-3" aria-label="Calendario de fechas disponibles para la contrapropuesta">
+                    <div class="flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        aria-label="Mes anterior"
+                        onclick={() => cambiarMesCalendario(-1)}
+                        disabled={mesCalendario <= fechaActualBogota().slice(0, 7) || cargandoFechasPropuesta}
+                        class="rounded-lg border border-[#34313F] px-3 py-2 text-sm text-[#F7F5FC] hover:border-[#8060FF] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        ‹
+                      </button>
+                      <h5 class="text-sm font-bold capitalize text-[#F7F5FC]" aria-live="polite">{etiquetaMesCalendario()}</h5>
+                      <button
+                        type="button"
+                        aria-label="Mes siguiente"
+                        onclick={() => cambiarMesCalendario(1)}
+                        disabled={cargandoFechasPropuesta}
+                        class="rounded-lg border border-[#34313F] px-3 py-2 text-sm text-[#F7F5FC] hover:border-[#8060FF] disabled:cursor-wait disabled:opacity-40"
+                      >
+                        ›
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-[#A5A1B3]" aria-hidden="true">
+                      {#each etiquetasDias as etiqueta (etiqueta)}
+                        <span class="py-1">{etiqueta}</span>
+                      {/each}
+                    </div>
+                    <div class="grid grid-cols-7 gap-1" role="group" aria-label="Días del mes">
+                      {#each celdasCalendario as celda, indice (`${mesCalendario}-${indice}`)}
+                        {#if celda}
+                          <button
+                            type="button"
+                            aria-label={`${celda.dia} ${etiquetaMesCalendario()}${celda.disponible ? ', con horarios disponibles' : ', sin horarios disponibles'}`}
+                            aria-pressed={celda.seleccionada}
+                            title={celda.disponible ? 'Hay horarios disponibles' : 'No hay horarios disponibles'}
+                            disabled={!celda.disponible || cargandoFechasPropuesta}
+                            onclick={() => seleccionarFechaPropuesta(celda.fecha)}
+                            class={`aspect-square rounded-lg border text-sm transition-colors ${celda.seleccionada ? 'border-[#35D6D0] bg-[#35D6D0]/15 font-bold text-[#35D6D0]' : celda.disponible ? 'border-[#34313F] bg-[#20202B] text-[#F7F5FC] hover:border-[#8060FF]' : 'cursor-not-allowed border-transparent text-[#6E6A7A] opacity-45'}`}
+                          >
+                            {celda.dia}
+                          </button>
+                        {:else}
+                          <span aria-hidden="true" class="aspect-square"></span>
+                        {/if}
+                      {/each}
+                    </div>
+                    {#if cargandoFechasPropuesta}
+                      <p class="text-xs text-[#A5A1B3]" aria-live="polite">Buscando días con horarios disponibles...</p>
+                    {:else if !errorPropuesta && fechasDisponiblesPropuesta.length === 0}
+                      <p class="text-xs text-[#A5A1B3]" aria-live="polite">No hay fechas disponibles este mes. Prueba con otro mes.</p>
+                    {/if}
+                  </section>
                   <p class="text-xs text-[#A5A1B3]">
-                    Elige una fecha para consultar bloques de 30 minutos. Los horarios respetan la disponibilidad, la duración conservada del servicio, las reservas aceptadas y el margen de transición.
+                    Los días habilitados tienen al menos un bloque de 30 minutos disponible y respetan el horario del proveedor, sus bloqueos, las reservas aceptadas, el margen entre servicios y la duración guardada de esta solicitud.
                   </p>
                   {#if cargandoSlotsPropuesta}
                     <p class="text-sm text-[#A5A1B3]" aria-live="polite">Consultando horarios disponibles...</p>
@@ -550,9 +692,14 @@
                     <div role="alert" class="rounded-xl border border-[#FF5597]/50 bg-[#20202B] px-3 py-2 text-sm text-[#FF5597]">
                       {errorPropuesta}
                     </div>
-                  {:else if slotsContrapropuesta.length === 0}
-                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">No hay bloques disponibles en esta fecha. Prueba otra fecha.</p>
+                  {:else if fechaDiaPropuesta && slotsContrapropuesta.length === 0}
+                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">No hay bloques disponibles en esta fecha. Elige otro día habilitado.</p>
+                  {:else if fechaDiaPropuesta}
+                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">Elige una fecha habilitada para ver sus bloques.</p>
                   {:else}
+                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">Selecciona un día habilitado en el calendario para consultar los bloques.</p>
+                  {/if}
+                  {#if !cargandoSlotsPropuesta && !errorPropuesta && slotsContrapropuesta.length > 0}
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Bloques disponibles">
                       {#each slotsContrapropuesta as slot (slot.horaInicio)}
                         <button

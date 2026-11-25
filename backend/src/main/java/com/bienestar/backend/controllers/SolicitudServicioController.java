@@ -5,6 +5,7 @@ import com.bienestar.backend.dto.CancelarSolicitudDTO;
 import com.bienestar.backend.dto.CompletarSolicitudDTO;
 import com.bienestar.backend.dto.ContrapropuestaSolicitudDTO;
 import com.bienestar.backend.dto.DisponibilidadDTO;
+import com.bienestar.backend.dto.FechasDisponiblesContrapropuestaDTO;
 import com.bienestar.backend.dto.FiltroSolicitudClienteDTO;
 import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.ProveedorResumenDTO;
@@ -77,6 +78,18 @@ public class SolicitudServicioController {
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ResponseEntity.ok(solicitudServicioService.consultarSlotsContrapropuesta(id, jwt.getSubject(), fecha));
+    }
+
+    @GetMapping("/{id}/fechas-disponibles-contrapropuesta")
+    public ResponseEntity<FechasDisponiblesContrapropuestaDTO> consultarFechasDisponiblesContrapropuesta(
+            @PathVariable String id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        return ResponseEntity.ok(new FechasDisponiblesContrapropuestaDTO(
+                solicitudServicioService.consultarFechasDisponiblesContrapropuesta(id, jwt.getSubject(), desde, hasta)
+        ));
     }
 
     @GetMapping("/{id}")

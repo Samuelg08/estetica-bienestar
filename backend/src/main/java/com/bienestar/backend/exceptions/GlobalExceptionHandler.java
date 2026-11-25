@@ -63,6 +63,11 @@ public class GlobalExceptionHandler {
         return respuestaConErrores(HttpStatus.BAD_REQUEST, exception.getMessage(), exception.getErrores());
     }
 
+    @ExceptionHandler(CambioContrasenaInvalidoException.class)
+    public ResponseEntity<ErrorResponseDTO> manejarCambioContrasenaInvalido(CambioContrasenaInvalidoException exception) {
+        return respuestaConErrores(HttpStatus.BAD_REQUEST, exception.getMessage(), exception.getErrores());
+    }
+
     @ExceptionHandler(ZonasAtencionInvalidasException.class)
     public ResponseEntity<ErrorResponseDTO> manejarZonasAtencionInvalidas(ZonasAtencionInvalidasException exception) {
         return respuesta(HttpStatus.BAD_REQUEST, exception.getMessage());

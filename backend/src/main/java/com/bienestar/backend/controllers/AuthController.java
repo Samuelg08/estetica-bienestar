@@ -1,6 +1,7 @@
 package com.bienestar.backend.controllers;
 
 import com.bienestar.backend.dto.AuthResponseDTO;
+import com.bienestar.backend.dto.CambiarContrasenaRequestDTO;
 import com.bienestar.backend.dto.LoginRequestDTO;
 import com.bienestar.backend.dto.MensajeResponseDTO;
 import com.bienestar.backend.dto.UsuarioAutenticadoResponseDTO;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,6 +35,13 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<UsuarioAutenticadoResponseDTO> consultarSesion(@AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(authService.consultarSesion(jwt.getSubject()));
+    }
+
+    @PatchMapping("/password")
+    public ResponseEntity<AuthResponseDTO> cambiarContrasena(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CambiarContrasenaRequestDTO request) {
+        return ResponseEntity.ok(authService.cambiarContrasena(jwt.getSubject(), request));
     }
 
     @PostMapping("/logout")

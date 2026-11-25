@@ -47,11 +47,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
@@ -169,37 +171,47 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Override
     @Transactional(readOnly = true)
     public List<ProveedorResumenDTO> listarProveedoresDisponibles() {
-        return proveedorRepository.findAll().stream().map(proveedor -> {
-            Usuario usuario = proveedor.getUsuario();
-            String nombreCompleto = usuario != null ? usuario.getNombre() + " " + usuario.getApellido() : "Proveedor";
-            List<ServicioResponseDTO> serviciosActivos = servicioRepository.findByProveedorId(proveedor.getId()).stream()
-                    .filter(s -> "A".equalsIgnoreCase(s.getEstado()) || "ACTIVO".equalsIgnoreCase(s.getEstado()))
-                    .map(s -> new ServicioResponseDTO(
-                            s.getId(),
-                            s.getNombre(),
-                            s.getCategoria(),
-                            s.getDescripcion(),
-                            s.getDuracionMinutos(),
-                            s.getPrecio(),
-                            s.getEstado(),
-                            s.getProveedorId()
-                    ))
-                    .toList();
-
-            List<String> zonas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
-            String zonaTexto = !zonas.isEmpty() ? String.join(", ", zonas) : null;
-
-            return ProveedorResumenDTO.builder()
-                    .id(proveedor.getId())
-                    .nombreCompleto(nombreCompleto)
-                    .zonaAtencion(zonaTexto)
-                    .zonasAtencion(zonas)
-                    .descripcionPerfil(obtenerDescripcionProveedor(proveedor.getId()))
-                    .servicios(serviciosActivos)
-                    .build();
-        }).filter(resumen -> !resumen.getServicios().isEmpty()
-                && resumen.getZonasAtencion() != null && !resumen.getZonasAtencion().isEmpty()
-                && disponibilidadRepository.existsByProveedorIdAndTipo(resumen.getId(), "D"))
+        Map<String, List<ServicioResponseDTO>> serviciosPorProveedor = servicioRepository.buscarActivos(null, null).stream()
+                .map(s -> new ServicioResponseDTO(
+                        s.getId(),
+                        s.getNombre(),
+                        s.getCategoria(),
+                        s.getDescripcion(),
+                        s.getDuracionMinutos(),
+                        s.getPrecio(),
+                        s.getEstado(),
+                        s.getProveedorId()
+                ))
+                .collect(Collectors.groupingBy(ServicioResponseDTO::getProveedorId, LinkedHashMap::new, Collectors.toList()));
+        if (serviciosPorProveedor.isEmpty()) {
+            return List.of();
+        }
+        Set<String> conHorario = new HashSet<>(disponibilidadRepository.proveedoresConHorario(serviciosPorProveedor.keySet()));
+        Map<String, PerfilProveedor> perfiles = perfilProveedorRepository == null ? Map.of()
+                : perfilProveedorRepository.findAllById(serviciosPorProveedor.keySet()).stream()
+                .collect(Collectors.toMap(PerfilProveedor::getProveedorId, perfil -> perfil));
+        return proveedorRepository.findAllById(serviciosPorProveedor.keySet()).stream()
+                .filter(proveedor -> conHorario.contains(proveedor.getId()))
+                .map(proveedor -> {
+                    PerfilProveedor perfil = perfiles.get(proveedor.getId());
+                    List<String> zonas = perfil == null || perfil.getZonasAtencion() == null ? List.of()
+                            : perfil.getZonasAtencion().stream()
+                            .map(ZonaAtencion::getNombre)
+                            .sorted(String.CASE_INSENSITIVE_ORDER)
+                            .toList();
+                    String descripcion = perfil != null && perfil.getDescripcionProfesional() != null
+                            && !perfil.getDescripcionProfesional().isBlank() ? perfil.getDescripcionProfesional() : null;
+                    return ProveedorResumenDTO.builder()
+                            .id(proveedor.getId())
+                            .nombreCompleto(proveedor.getNombreCompleto())
+                            .zonaAtencion(zonas.isEmpty() ? null : String.join(", ", zonas))
+                            .zonasAtencion(zonas)
+                            .descripcionPerfil(descripcion)
+                            .servicios(serviciosPorProveedor.get(proveedor.getId()))
+                            .build();
+                })
+                .filter(resumen -> !resumen.getZonasAtencion().isEmpty())
+                .sorted(Comparator.comparing(ProveedorResumenDTO::getNombreCompleto, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
@@ -932,15 +944,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         return List.of();
     }
 
-    private String obtenerDescripcionProveedor(String proveedorId) {
-        if (perfilProveedorRepository == null) {
-            return null;
-        }
-        return perfilProveedorRepository.findById(proveedorId)
-                .map(PerfilProveedor::getDescripcionProfesional)
-                .filter(descripcion -> !descripcion.isBlank())
-                .orElse(null);
-    }
 
     private SolicitudServicioResponseDTO mapearAResponseDTO(SolicitudServicio s) {
         List<String> zonas = obtenerZonasOrientativasProveedor(s.getProveedorId(), null);

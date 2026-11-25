@@ -656,10 +656,10 @@ class SolicitudServicioServiceTests {
                 ))
                 .build();
 
-        when(proveedorRepository.findAll()).thenReturn(List.of(proveedor));
-        when(servicioRepository.findByProveedorId(proveedorId)).thenReturn(List.of(servicio));
-        when(perfilProveedorRepository.findById(proveedorId)).thenReturn(Optional.of(perfil));
-        when(disponibilidadRepository.existsByProveedorIdAndTipo(proveedorId, "D")).thenReturn(true);
+        when(servicioRepository.buscarActivos(null, null)).thenReturn(List.of(servicio));
+        when(proveedorRepository.findAllById(any())).thenReturn(List.of(proveedor));
+        when(perfilProveedorRepository.findAllById(any())).thenReturn(List.of(perfil));
+        when(disponibilidadRepository.proveedoresConHorario(any())).thenReturn(List.of(proveedorId));
 
         List<ProveedorResumenDTO> lista = service.listarProveedoresDisponibles();
 

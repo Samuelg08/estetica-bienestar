@@ -99,6 +99,8 @@ Ninguna nueva.
 | #30 | Hecho | Un cliente no puede tener dos citas/solicitudes activas que se crucen, ni más de **3** solicitudes pendientes/sugeridas a la vez. |
 | #32 | Hecho | `slots-disponibles` rechaza servicios inactivos. Antelación mínima de **60 minutos** al crear y al listar horarios. |
 | #33 | Hecho | Al calcular horarios se consideran también las citas del día anterior (margen después de medianoche). |
+| #40 | Hecho | `GET /api/solicitudes/proveedores` carga servicios activos, proveedores, perfiles y horarios por lote (4 consultas en total, antes 2–3 por proveedor) y toma el nombre de `Proveedor.getNombreCompleto()`, igual que el catálogo. |
+| #07 | Backend listo | `direccion` y `barrio` de la solicitud deben contener letras (`"123"`, `"@@@"` → 400). |
 | #98 | Hecho | El backend fija `America/Bogota` como zona de la JVM al arrancar (`BackendApplication`), en el JDBC (`serverTimezone=America/Bogota`) y en Jackson. "Mis Solicitudes" ahora interpreta y muestra las fechas en hora de Bogotá con `frontend/src/lib/fecha.ts` (las vistas del proveedor ya lo hacían). |
 | #34 | Hecho | Solo se puede reservar dentro de los próximos **90 días** (crear y listar horarios). |
 
@@ -108,8 +110,6 @@ Ninguna nueva.
 
 ## Pendientes y coordinación
 **No alcanzó el tiempo (límite de uso)**. Faltan, en orden sugerido:
-2. **#07:** `@Pattern(ValidationPatterns.TEXTO_CON_LETRAS)` en `direccion` y `barrio` de `SolicitudServicioRequestDTO` + aviso orientativo si el barrio no está en las zonas del proveedor.
-3. **#40:** en `listarProveedoresDisponibles` usar `proveedor.getNombreCompleto()` y cargar servicios/perfiles por lote.
 4. **#88 #89 #90 #91:** colores Dark Neon en `SolicitudServicioForm`, `CalendarPicker`, `ClockPicker` y `app.css`; punto verde solo si hay horarios `D`; tachar fechas `N`; `AbortController` al cambiar proveedor.
 5. **#13 #31 #97:** insumos en el resumen de la reserva, aviso del margen de 30 min, badges de pendientes, `<nav>`/`<h1>` y `favicon.svg`.
 

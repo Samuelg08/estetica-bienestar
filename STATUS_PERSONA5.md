@@ -115,12 +115,45 @@ Ninguna nueva.
 - **Zona horaria (#98):** en vez de inyectar un `Clock` en todos los servicios (decenas de `LocalDateTime.now()`), se fija la zona por defecto de la JVM al arrancar; el efecto es el mismo y el cambio es mínimo. Si usas tu propio `DB_URL`, cambia `serverTimezone=UTC` por `serverTimezone=America/Bogota`.
 - Antelación mínima 60 min, horizonte 90 días, máximo 3 solicitudes abiertas por cliente (constantes en `SolicitudServicioServiceImpl`).
 
+## Verificación
+- Backend: 265 pruebas OK (nuevas: antelación mínima, horizonte de 90 días, cita propia solapada, máximo 3 pendientes, bloqueo del proveedor al crear).
+- Frontend: `npm run check` y `npm run build` sin errores.
+- API en vivo (MariaDB): lista de proveedores para reservar OK; horarios desde las 08:00; dirección `123` → 400; cita a 120 días → 400; reserva válida → 201; reserva propia solapada → 400; **aceptar** la solicitud → 200 (antes daba 500 en MariaDB por el bloqueo, ver Persona 4 #26).
+
 ## Pendientes y coordinación
-**No alcanzó el tiempo (límite de uso)**. Faltan, en orden sugerido:
+1. **Push y PR:** nada se subió. Esta rama está encima de `persona4-exploracion-disponibilidad`; el PR debe apuntar a esa rama.
+2. **Rama de Samuel (`fix/hu12-ui-timezone`):** toca los mismos archivos (`SolicitudServicioForm`, `CalendarPicker`, `ClockPicker`, `app.css`, `App.svelte`, `application.properties`, `SolicitudServicioServiceImpl`). Hay que decidir cuál base se usa antes de fusionar.
+3. **Persona 6:** las vistas `MisSolicitudesView` y `SolicitudesRecibidasView` ahora tienen `<h1>`, y "Mis Solicitudes" formatea en hora de Bogotá.
+4. **Paleta oscura:** `app.css` reemplaza en modo oscuro los tokens Dark Neon por una paleta lila (`#151620`, `#4A559B`…). Solo se corrigieron éxito/error (#89); si el equipo quiere la paleta exacta de `AGENTS.md`, hay que quitar esas reglas `html.dark`.
 
 ## Pasos de prueba en el navegador
-Prepara la base y arranca como dice "Cómo preparar y correr esta rama". Con un proveedor completo (título, zona, horario, servicio activo) y un cliente:
-1. **Solicitar Servicio** para hoy dentro de 30 minutos. ✅ No aparece ese horario (antelación 60 min).
-2. Elige una fecha a más de 90 días. ✅ No hay horarios.
-3. Crea 3 solicitudes pendientes; intenta una 4.ª. ✅ "Puedes tener máximo 3 solicitudes pendientes…".
-4. Intenta reservar otro proveedor a la misma hora de una cita tuya. ✅ "Ya tienes otra cita o solicitud activa…".
+
+### 0. Antes de empezar
+Prepara la base limpia y arranca como dice **"Cómo preparar y correr esta rama"**. Crea un proveedor (`luis@test.com` / `ClaveSegura1`) con título, zona, un horario y un servicio **Activo**, y un cliente (`ana@test.com` / `ClaveSegura1`, teléfono `3001234567`).
+
+### 1. Colores y calendario (#88 #89 #90)
+1. Como Ana: **Solicitar Servicio**. ✅ Todo el formulario se ve oscuro y legible (sin fondos marfil ni pastel).
+2. Elige a Luis y abre **Fecha de Atención**. ✅ Solo los días en que Luis atiende tienen punto turquesa; los demás salen tachados y no se pueden pulsar.
+3. Como Luis crea un periodo **No disponible** para un día de atención; vuelve como Ana. ✅ Ese día sale tachado.
+4. Pulsa **Hoy** un día en que Luis no atiende. ✅ No selecciona la fecha.
+5. Provoca un error (por ejemplo, envía sin hora) y luego un envío correcto. ✅ El error es magenta y el éxito turquesa (ya no del mismo color).
+
+### 2. Cambio de proveedor (#91)
+1. Elige fecha y hora, y luego cambia a otro proveedor. ✅ Fecha, hora y mensajes se limpian y el calendario vuelve al mes actual.
+
+### 3. Resumen y avisos (#13 #31 #07)
+1. Elige el servicio. ✅ El resumen muestra sus **insumos** y el aviso de los 30 minutos de margen entre citas.
+2. En **Barrio** escribe una zona que Luis no atiende. ✅ Aparece un aviso orientativo (no bloquea).
+3. Dirección `123` → **Enviar**. ✅ "La dirección debe contener letras".
+
+### 4. Reglas de reserva (#29 #30 #32 #34)
+1. Elige hoy: ✅ no aparecen horarios que empiecen en menos de 60 minutos.
+2. Navega el calendario más de 90 días adelante: ✅ días tachados.
+3. Crea una solicitud y luego otra a la misma hora con otro proveedor: ✅ "Ya tienes otra cita o solicitud activa…".
+4. Con 3 solicitudes pendientes, intenta una 4.ª: ✅ "Puedes tener máximo 3 solicitudes pendientes…".
+
+### 5. Badges y hora (#97 #98)
+1. Como Luis: ✅ la pestaña **Solicitudes** muestra un número magenta con las pendientes.
+2. Como Luis, **Proponer otro horario** en una solicitud; como Ana: ✅ **Mis Solicitudes** muestra el badge de contrapropuestas.
+3. En **Mis Solicitudes** las fechas coinciden con la hora de Cali que elegiste.
+4. El banner superior dice "22 comunas y 15 corregimientos" y la pestaña del navegador muestra el ícono de AURA.

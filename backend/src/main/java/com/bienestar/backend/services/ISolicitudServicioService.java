@@ -22,6 +22,7 @@ public interface ISolicitudServicioService {
     List<ProveedorResumenDTO> listarProveedoresDisponibles();
     List<DisponibilidadDTO> consultarDisponibilidadProveedor(String proveedorId);
     List<SlotHorarioDTO> consultarSlotsDisponibles(String proveedorId, String servicioId, LocalDate fecha);
+    List<SlotHorarioDTO> consultarSlotsContrapropuesta(String solicitudId, String proveedorId, LocalDate fecha);
     PaginaResponseDTO<SolicitudServicioResponseDTO> consultarSolicitudesCliente(String clienteId, FiltroSolicitudClienteDTO filtro);
     SolicitudServicioResponseDTO consultarDetalleSolicitud(String solicitudId, String clienteId);
     DisponibilidadDTO registrarDisponibilidad(DisponibilidadDTO dto, String proveedorId);

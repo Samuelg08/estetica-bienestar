@@ -17,6 +17,8 @@ import java.time.LocalDateTime;
 public class SolicitudProveedorResponseDTO {
 
     private String id;
+    private String proveedorId;
+    private String servicioId;
     private String servicioNombre;
     private BigDecimal servicioPrecio;
     private Integer servicioDuracionMinutos;

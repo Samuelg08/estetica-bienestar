@@ -4,13 +4,14 @@
   import {
     aceptarSolicitud,
     completarSolicitud,
+    obtenerSlotsContrapropuesta,
     obtenerSolicitudesRecibidas,
     obtenerSolicitudRecibida,
     proponerHorario,
     rechazarSolicitud
   } from '../services/solicitud-proveedor';
   import { cancelarSolicitud } from '../services/solicitud';
-  import type { SolicitudProveedorResponse } from '../types/solicitud';
+  import type { SlotHorario, SolicitudProveedorResponse } from '../types/solicitud';
   import { transicionEntradaVista, transicionSuave, transicionTarjetaEscalonada } from '../lib/motion';
 
   let { accessToken } = $props<{ accessToken: string }>();
@@ -20,8 +21,14 @@
   let cargando = $state(true);
   let cargandoDetalle = $state(false);
   let error = $state<string | null>(null);
+  let errorAccion = $state<string | null>(null);
+  let errorPropuesta = $state<string | null>(null);
   let motivoRechazo = $state('');
-  let fechaHoraPropuesta = $state('');
+  let fechaDiaPropuesta = $state('');
+  let horaPropuesta = $state('');
+  let slotsContrapropuesta = $state<SlotHorario[]>([]);
+  let cargandoSlotsPropuesta = $state(false);
+  let idConsultaSlots = 0;
   let notaContrapropuesta = $state('');
   let guardando = $state(false);
   let mensajeExito = $state<string | null>(null);
@@ -39,7 +46,11 @@
   const admiteCancelacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
   const admiteFinalizacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
 
-  const formatoFechaHora = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+  const formatoFechaHora = new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'America/Bogota'
+  });
   const formatoPrecio = new Intl.NumberFormat('es-CO', {
     style: 'currency',
     currency: 'COP',
@@ -50,11 +61,47 @@
     if (!valor) {
       return '';
     }
-    const fecha = new Date(valor);
+    const fecha = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(valor) ? valor : `${valor}-05:00`);
     if (Number.isNaN(fecha.getTime())) {
       return valor;
     }
     return formatoFechaHora.format(fecha);
+  }
+
+  function fechaActualBogota(): string {
+    const partes = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Bogota',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    const anio = partes.find((parte) => parte.type === 'year')?.value;
+    const mes = partes.find((parte) => parte.type === 'month')?.value;
+    const dia = partes.find((parte) => parte.type === 'day')?.value;
+    return anio && mes && dia ? `${anio}-${mes}-${dia}` : '';
+  }
+
+  async function cargarSlotsContrapropuesta(): Promise<void> {
+    if (!detalle || !fechaDiaPropuesta || detalle.estado !== 'Pendiente') return;
+    const solicitudId = detalle.id;
+    const fechaConsultada = fechaDiaPropuesta;
+    const consultaActual = ++idConsultaSlots;
+    horaPropuesta = '';
+    slotsContrapropuesta = [];
+    errorPropuesta = null;
+    cargandoSlotsPropuesta = true;
+    try {
+      const slots = await obtenerSlotsContrapropuesta(solicitudId, fechaConsultada, accessToken);
+      if (consultaActual === idConsultaSlots && detalle?.id === solicitudId && fechaDiaPropuesta === fechaConsultada) {
+        slotsContrapropuesta = slots;
+      }
+    } catch (e) {
+      if (consultaActual === idConsultaSlots && detalle?.id === solicitudId && fechaDiaPropuesta === fechaConsultada) {
+        errorPropuesta = e instanceof Error ? e.message : 'No se pudieron consultar los bloques disponibles.';
+      }
+    } finally {
+      if (consultaActual === idConsultaSlots) cargandoSlotsPropuesta = false;
+    }
   }
 
   function claseEstado(estado: string): string {
@@ -87,8 +134,14 @@
     try {
       detalle = await obtenerSolicitudRecibida(id, accessToken);
       motivoRechazo = '';
-      fechaHoraPropuesta = '';
+      fechaDiaPropuesta = detalle.fechaHoraInicio.slice(0, 10);
+      if (fechaDiaPropuesta < fechaActualBogota()) fechaDiaPropuesta = fechaActualBogota();
+      horaPropuesta = '';
+      slotsContrapropuesta = [];
+      errorPropuesta = null;
+      errorAccion = null;
       notaContrapropuesta = '';
+      if (detalle.estado === 'Pendiente') await cargarSlotsContrapropuesta();
     } catch (e) {
       error = e instanceof Error ? e.message : 'No se pudo conectar con el servidor.';
     } finally {
@@ -102,7 +155,7 @@
     if (!detalle) return;
     const solicitudId = detalle.id;
     guardando = true;
-    error = null;
+    errorAccion = null;
     mensajeExito = null;
     let confirmacion = '';
     try {
@@ -113,14 +166,14 @@
         await rechazarSolicitud(detalle.id, accessToken, motivoRechazo);
         confirmacion = 'Rechazaste la solicitud.';
       } else {
-        await proponerHorario(solicitudId, accessToken, fechaHoraPropuesta, notaContrapropuesta);
+        await proponerHorario(solicitudId, accessToken, `${fechaDiaPropuesta}T${horaPropuesta}`, notaContrapropuesta);
         confirmacion = 'Enviaste una contrapropuesta de horario.';
       }
       detalle = await obtenerSolicitudRecibida(solicitudId, accessToken);
       solicitudes = await obtenerSolicitudesRecibidas(accessToken);
       mensajeExito = confirmacion;
     } catch (e) {
-      error = e instanceof Error ? e.message : 'No se pudo actualizar la solicitud.';
+      errorAccion = e instanceof Error ? e.message : 'No se pudo actualizar la solicitud.';
     } finally {
       guardando = false;
     }
@@ -372,7 +425,12 @@
                 {#if detalle.fechaContrapropuestaInicio}
                   <div class="sm:col-span-2">
                     <dt class="text-xs text-[#A5A1B3]">Horario propuesto</dt>
-                    <dd class="text-[#35D6D0]">{fechaHora(detalle.fechaContrapropuestaInicio)}</dd>
+                    <dd class="text-[#35D6D0]">
+                      {fechaHora(detalle.fechaContrapropuestaInicio)}
+                      {#if detalle.fechaContrapropuestaFin}
+                        · Fin: {fechaHora(detalle.fechaContrapropuestaFin)}
+                      {/if}
+                    </dd>
                   </div>
                 {/if}
                 {#if detalle.notaContrapropuesta}
@@ -442,6 +500,11 @@
               {#if detalle.estado === 'Pendiente'}
                 <div class="grid gap-3 border-t border-[#34313F] pt-4">
                   <h4 class="text-sm font-bold text-[#F7F5FC]">Responder solicitud</h4>
+                  {#if errorAccion}
+                    <div role="alert" class="rounded-xl border border-[#FF5597]/50 bg-[#20202B] px-3 py-2 text-sm text-[#FF5597]">
+                      {errorAccion}
+                    </div>
+                  {/if}
                   <button
                     type="button"
                     onclick={() => ejecutarRespuesta('aceptar')}
@@ -471,12 +534,38 @@
                   <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
                     Proponer otro horario
                     <input
-                      type="datetime-local"
-                      step="1800"
-                      bind:value={fechaHoraPropuesta}
+                      type="date"
+                      min={fechaActualBogota()}
+                      bind:value={fechaDiaPropuesta}
+                      onchange={cargarSlotsContrapropuesta}
                       class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
                     />
                   </label>
+                  <p class="text-xs text-[#A5A1B3]">
+                    Elige una fecha para consultar bloques de 30 minutos. Los horarios respetan la disponibilidad, la duración conservada del servicio, las reservas aceptadas y el margen de transición.
+                  </p>
+                  {#if cargandoSlotsPropuesta}
+                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">Consultando horarios disponibles...</p>
+                  {:else if errorPropuesta}
+                    <div role="alert" class="rounded-xl border border-[#FF5597]/50 bg-[#20202B] px-3 py-2 text-sm text-[#FF5597]">
+                      {errorPropuesta}
+                    </div>
+                  {:else if slotsContrapropuesta.length === 0}
+                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">No hay bloques disponibles en esta fecha. Prueba otra fecha.</p>
+                  {:else}
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Bloques disponibles">
+                      {#each slotsContrapropuesta as slot (slot.horaInicio)}
+                        <button
+                          type="button"
+                          aria-pressed={horaPropuesta === slot.horaInicio}
+                          onclick={() => { horaPropuesta = slot.horaInicio; }}
+                          class={`rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${horaPropuesta === slot.horaInicio ? 'border-[#35D6D0] bg-[#35D6D0]/15 text-[#35D6D0]' : 'border-[#34313F] bg-[#20202B] text-[#F7F5FC] hover:border-[#8060FF]'}`}
+                        >
+                          {slot.horaInicio} – {slot.horaFin}
+                        </button>
+                      {/each}
+                    </div>
+                  {/if}
                   <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
                     Nota para el cliente (opcional)
                     <textarea
@@ -490,7 +579,7 @@
                   <button
                     type="button"
                     onclick={() => ejecutarRespuesta('proponer')}
-                    disabled={guardando || !fechaHoraPropuesta}
+                    disabled={guardando || !horaPropuesta || cargandoSlotsPropuesta}
                     class="motion-btn rounded-xl border border-[#35D6D0]/60 px-4 py-2.5 text-sm font-bold text-[#35D6D0] hover:bg-[#35D6D0]/10 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Enviar propuesta

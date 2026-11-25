@@ -60,6 +60,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     private static final String ESTADO_CONTRAPROPUESTA_ANTERIOR = "Contrapropuesta";
     private static final Set<String> ESTADOS_SOLICITUD = Set.of("Pendiente", "Aceptada", "Rechazada", "Cancelada", "Completada", ESTADO_SUGERIDA, ESTADO_CONTRAPROPUESTA_ANTERIOR);
     private static final Set<String> ESTADOS_RESERVA_ACTIVA = Set.of("Pendiente", "Aceptada");
+    private static final Set<String> ESTADOS_RESERVA_CONFIRMADA = Set.of("Aceptada");
     private static final Set<String> ORDENES_PERMITIDOS = Set.of("fechaCreacion", "fechaHoraInicio");
     private static final int TAMANO_MAXIMO_PAGINA = 50;
     private static final int PASO_SLOT_MINUTOS = 30;
@@ -217,6 +218,41 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new IllegalArgumentException("El servicio seleccionado no pertenece al proveedor especificado");
         }
 
+        return calcularSlotsDisponibles(proveedorId, servicio.getDuracionMinutos(), fecha, null, ESTADOS_RESERVA_ACTIVA);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SlotHorarioDTO> consultarSlotsContrapropuesta(String solicitudId, String proveedorId, LocalDate fecha) {
+        if (fecha == null) {
+            throw new IllegalArgumentException("La fecha es obligatoria");
+        }
+
+        SolicitudServicio solicitud = buscarSolicitud(solicitudId);
+        if (!solicitud.getProveedorId().equals(proveedorId)) {
+            throw new AccesoDenegadoException("No tienes permiso para consultar horarios de esta solicitud");
+        }
+        if (!"Pendiente".equals(solicitud.getEstado())) {
+            throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes");
+        }
+
+        return calcularSlotsDisponibles(
+                proveedorId,
+                solicitud.getServicioDuracionMinutos(),
+                fecha,
+                solicitud.getId(),
+                ESTADOS_RESERVA_CONFIRMADA
+        );
+    }
+
+    private List<SlotHorarioDTO> calcularSlotsDisponibles(
+            String proveedorId,
+            int duracionMinutos,
+            LocalDate fecha,
+            String solicitudIdExcluida,
+            Set<String> estadosReserva
+    ) {
+
         LocalDate hoy = LocalDate.now();
         if (fecha.isBefore(hoy)) {
             return List.of();
@@ -239,15 +275,18 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         List<SolicitudServicio> reservasActivas = solicitudServicioRepository
                 .findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
                         proveedorId,
-                        ESTADOS_RESERVA_ACTIVA,
+                        estadosReserva,
                         fecha.atStartOfDay(),
                         fecha.atTime(23, 59, 59)
                 );
         if (reservasActivas == null) {
             reservasActivas = List.of();
         }
-
-        int duracionMinutos = servicio.getDuracionMinutos();
+        if (solicitudIdExcluida != null) {
+            reservasActivas = reservasActivas.stream()
+                    .filter(reserva -> !solicitudIdExcluida.equals(reserva.getId()))
+                    .toList();
+        }
         LocalDateTime ahora = LocalDateTime.now();
         Map<String, SlotHorarioDTO> slotsUnicos = new LinkedHashMap<>();
 
@@ -616,7 +655,13 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
 
         LocalDateTime nuevaFin = nuevaInicio.plusMinutes(solicitud.getServicioDuracionMinutos());
-        validarDisponibilidadProveedor(solicitud.getProveedorId(), nuevaInicio, nuevaFin, solicitud.getId());
+        validarDisponibilidadProveedor(
+                solicitud.getProveedorId(),
+                nuevaInicio,
+                nuevaFin,
+                solicitud.getId(),
+                ESTADOS_RESERVA_CONFIRMADA
+        );
 
         solicitud.setEstado(ESTADO_SUGERIDA);
         solicitud.setFechaContrapropuestaInicio(nuevaInicio);
@@ -703,12 +748,23 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     }
 
     private void validarDisponibilidadProveedor(String proveedorId, LocalDateTime inicio, LocalDateTime fin, String solicitudIdExcluida) {
+        validarDisponibilidadProveedor(proveedorId, inicio, fin, solicitudIdExcluida, ESTADOS_RESERVA_ACTIVA);
+    }
+
+    private void validarDisponibilidadProveedor(
+            String proveedorId,
+            LocalDateTime inicio,
+            LocalDateTime fin,
+            String solicitudIdExcluida,
+            Set<String> estadosReserva
+    ) {
         validarFranjaDisponibilidadProveedor(proveedorId, inicio, fin);
 
-        boolean tieneSolapamientoDirecto = existeSolapamiento(proveedorId, solicitudIdExcluida, fin, inicio);
+        boolean tieneSolapamientoDirecto = existeSolapamiento(proveedorId, solicitudIdExcluida, estadosReserva, fin, inicio);
         boolean tieneSolapamientoConMargen = existeSolapamiento(
                 proveedorId,
                 solicitudIdExcluida,
+                estadosReserva,
                 fin.plusMinutes(MARGEN_TRANSICION_MINUTOS),
                 inicio.minusMinutes(MARGEN_TRANSICION_MINUTOS)
         );
@@ -718,18 +774,24 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
     }
 
-    private boolean existeSolapamiento(String proveedorId, String solicitudIdExcluida, LocalDateTime fin, LocalDateTime inicio) {
+    private boolean existeSolapamiento(
+            String proveedorId,
+            String solicitudIdExcluida,
+            Set<String> estadosReserva,
+            LocalDateTime fin,
+            LocalDateTime inicio
+    ) {
         if (solicitudIdExcluida == null) {
             return solicitudServicioRepository.existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
                     proveedorId,
-                    ESTADOS_RESERVA_ACTIVA,
+                    estadosReserva,
                     fin,
                     inicio
             );
         }
         return solicitudServicioRepository.existsByProveedorIdAndEstadoInAndIdNotAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
                 proveedorId,
-                ESTADOS_RESERVA_ACTIVA,
+                estadosReserva,
                 solicitudIdExcluida,
                 fin,
                 inicio

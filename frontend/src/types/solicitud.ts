@@ -89,6 +89,8 @@ export interface SlotHorario {
 
 export interface SolicitudProveedorResponse {
   id: string;
+  proveedorId: string;
+  servicioId: string;
   servicioNombre: string;
   servicioPrecio: number;
   servicioDuracionMinutos: number;

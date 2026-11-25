@@ -98,7 +98,7 @@ public class RegistroExceptionHandler {
                 .body(ErrorResponseDTO.of(
                         HttpStatus.BAD_REQUEST.value(),
                         HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                        "La solicitud no es válida. El rol debe ser CLIENTE o PROVEEDOR"
+                        "El cuerpo de la solicitud tiene un formato inválido o contiene datos con formato incorrecto"
                 ));
     }
 

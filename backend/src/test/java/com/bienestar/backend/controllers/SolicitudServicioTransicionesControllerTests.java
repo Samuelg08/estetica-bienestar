@@ -132,6 +132,16 @@ class SolicitudServicioTransicionesControllerTests {
     }
 
     @Test
+    void fechaDeContrapropuestaMalformadaDevuelveMensajeDeFormatoNeutro() throws Exception {
+        mockMvc.perform(patch("/api/solicitudes/sol-1/contrapropuesta")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nuevaFechaHora\":\"fecha-invalida\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "El cuerpo de la solicitud tiene un formato inválido o contiene datos con formato incorrecto"));
+    }
+
+    @Test
     void cancelarSolicitudRetorna200() throws Exception {
         SolicitudServicioResponseDTO responseMock = SolicitudServicioResponseDTO.builder()
                 .id("sol-1")

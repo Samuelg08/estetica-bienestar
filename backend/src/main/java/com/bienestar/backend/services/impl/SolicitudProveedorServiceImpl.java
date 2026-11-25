@@ -86,6 +86,8 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
     private SolicitudProveedorResponseDTO mapearADTO(SolicitudServicio s) {
         return SolicitudProveedorResponseDTO.builder()
                 .id(s.getId())
+                .proveedorId(s.getProveedorId())
+                .servicioId(s.getServicioId())
                 .servicioNombre(s.getServicioNombre())
                 .servicioPrecio(s.getServicioPrecio())
                 .servicioDuracionMinutos(s.getServicioDuracionMinutos())
@@ -112,6 +114,8 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
     private SolicitudProveedorResponseDTO mapearAgenda(SolicitudServicio s) {
         return SolicitudProveedorResponseDTO.builder()
                 .id(s.getId())
+                .proveedorId(s.getProveedorId())
+                .servicioId(s.getServicioId())
                 .servicioNombre(s.getServicioNombre())
                 .servicioDuracionMinutos(s.getServicioDuracionMinutos())
                 .fechaHoraInicio(s.getFechaHoraInicio())

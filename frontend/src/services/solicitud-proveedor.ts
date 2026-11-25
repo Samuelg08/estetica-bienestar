@@ -1,4 +1,4 @@
-import type { PaginaAgendaProveedor, SolicitudProveedorResponse, SolicitudServicioResponse } from '../types/solicitud';
+import type { PaginaAgendaProveedor, SlotHorario, SolicitudProveedorResponse, SolicitudServicioResponse } from '../types/solicitud';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
 const SOLICITUDES_PROVEEDOR_URL = `${API_BASE}/proveedor/solicitudes`;
@@ -41,6 +41,19 @@ export async function obtenerSolicitudRecibida(id: string, token: string): Promi
     headers: { Authorization: `Bearer ${token}` }
   });
   return leerRespuesta<SolicitudProveedorResponse>(response, 'Error al consultar la solicitud');
+}
+
+export async function obtenerSlotsContrapropuesta(
+  solicitudId: string,
+  fecha: string,
+  token: string
+): Promise<SlotHorario[]> {
+  const params = new URLSearchParams({ fecha });
+  const response = await fetch(
+    `${API_BASE}/solicitudes/${encodeURIComponent(solicitudId)}/slots-contrapropuesta?${params.toString()}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return leerRespuesta<SlotHorario[]>(response, 'Error al consultar bloques para la contrapropuesta');
 }
 
 export async function obtenerAgendaProveedor(

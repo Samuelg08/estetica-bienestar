@@ -85,6 +85,8 @@ class SolicitudProveedorServiceTests {
 
         SolicitudProveedorResponseDTO dto = service.consultarSolicitudRecibida("sol-1", "prov-1");
 
+        assertEquals("prov-1", dto.getProveedorId());
+        assertEquals("serv-1", dto.getServicioId());
         assertEquals("Masaje Relajante", dto.getServicioNombre());
         assertEquals(new BigDecimal("80000.00"), dto.getServicioPrecio());
         assertEquals(60, dto.getServicioDuracionMinutos());

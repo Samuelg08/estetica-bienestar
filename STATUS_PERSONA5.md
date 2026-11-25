@@ -95,9 +95,26 @@ Ninguna nueva.
 
 | # | Estado | Qué se hizo |
 |---|---|---|
+| #29 | Hecho | `crearSolicitud` bloquea la fila del proveedor (`SELECT … FOR UPDATE`) antes de validar, así un doble clic no crea dos solicitudes en el mismo horario. |
+| #30 | Hecho | Un cliente no puede tener dos citas/solicitudes activas que se crucen, ni más de **3** solicitudes pendientes/sugeridas a la vez. |
+| #32 | Hecho | `slots-disponibles` rechaza servicios inactivos. Antelación mínima de **60 minutos** al crear y al listar horarios. |
+| #33 | Hecho | Al calcular horarios se consideran también las citas del día anterior (margen después de medianoche). |
+| #34 | Hecho | Solo se puede reservar dentro de los próximos **90 días** (crear y listar horarios). |
 
 ## Decisiones tomadas
+- Antelación mínima 60 min, horizonte 90 días, máximo 3 solicitudes abiertas por cliente (constantes en `SolicitudServicioServiceImpl`).
 
 ## Pendientes y coordinación
+**No alcanzó el tiempo (límite de uso)**. Faltan, en orden sugerido:
+1. **#98 zona horaria:** `TimeZone.setDefault(America/Bogota)` o un `Clock` inyectado; `serverTimezone=America/Bogota` en la URL JDBC; `timeZone: 'America/Bogota'` en `MisSolicitudesView` y `SolicitudesRecibidasView`.
+2. **#07:** `@Pattern(ValidationPatterns.TEXTO_CON_LETRAS)` en `direccion` y `barrio` de `SolicitudServicioRequestDTO` + aviso orientativo si el barrio no está en las zonas del proveedor.
+3. **#40:** en `listarProveedoresDisponibles` usar `proveedor.getNombreCompleto()` y cargar servicios/perfiles por lote.
+4. **#88 #89 #90 #91:** colores Dark Neon en `SolicitudServicioForm`, `CalendarPicker`, `ClockPicker` y `app.css`; punto verde solo si hay horarios `D`; tachar fechas `N`; `AbortController` al cambiar proveedor.
+5. **#13 #31 #97:** insumos en el resumen de la reserva, aviso del margen de 30 min, badges de pendientes, `<nav>`/`<h1>` y `favicon.svg`.
 
 ## Pasos de prueba en el navegador
+Prepara la base y arranca como dice "Cómo preparar y correr esta rama". Con un proveedor completo (título, zona, horario, servicio activo) y un cliente:
+1. **Solicitar Servicio** para hoy dentro de 30 minutos. ✅ No aparece ese horario (antelación 60 min).
+2. Elige una fecha a más de 90 días. ✅ No hay horarios.
+3. Crea 3 solicitudes pendientes; intenta una 4.ª. ✅ "Puedes tener máximo 3 solicitudes pendientes…".
+4. Intenta reservar otro proveedor a la misma hora de una cita tuya. ✅ "Ya tienes otra cita o solicitud activa…".

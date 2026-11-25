@@ -1,5 +1,6 @@
 package com.bienestar.backend.controllers;
 
+import com.bienestar.backend.dto.PaginaResponseDTO;
 import com.bienestar.backend.dto.SolicitudProveedorResponseDTO;
 import com.bienestar.backend.exceptions.AccesoDenegadoException;
 import com.bienestar.backend.services.ISolicitudProveedorService;
@@ -62,5 +63,20 @@ class ProveedorSolicitudControllerTests {
                 .thenThrow(new AccesoDenegadoException("denegado"));
 
         assertThrows(AccesoDenegadoException.class, () -> controller.consultarSolicitudRecibida("sol-9", jwt));
+    }
+
+    @Test
+    void agendaDeOtroProveedorPorRutaOParametroResponde403YLaPropiaResponde200() {
+        when(service.consultarAgenda("prov-1", null, null, 0, 20))
+                .thenReturn(new PaginaResponseDTO<>(List.of(), 0, 20, 0, 0));
+
+        AccesoDenegadoException porRuta = assertThrows(AccesoDenegadoException.class,
+                () -> controller.consultarAgenda(jwt, "prov-2", null, null, null, 0, 20));
+        AccesoDenegadoException porParametro = assertThrows(AccesoDenegadoException.class,
+                () -> controller.consultarAgenda(jwt, null, "prov-2", null, null, 0, 20));
+
+        assertEquals("No tienes permiso para consultar la agenda de otro proveedor", porRuta.getMessage());
+        assertEquals(porRuta.getMessage(), porParametro.getMessage());
+        assertEquals(200, controller.consultarAgenda(jwt, "prov-1", null, null, null, 0, 20).getStatusCode().value());
     }
 }

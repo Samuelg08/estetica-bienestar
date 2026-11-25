@@ -1,6 +1,7 @@
 package com.bienestar.backend.controllers;
 
 import com.bienestar.backend.dto.SolicitudProveedorResponseDTO;
+import com.bienestar.backend.exceptions.AccesoDenegadoException;
 import com.bienestar.backend.services.ISolicitudProveedorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,14 +24,18 @@ public class ProveedorSolicitudController {
 
     private final ISolicitudProveedorService solicitudProveedorService;
 
-    @GetMapping("/agenda")
+    @GetMapping({"/agenda", "/agenda/{proveedorId}"})
     public ResponseEntity<PaginaResponseDTO<SolicitudProveedorResponseDTO>> consultarAgenda(
             @AuthenticationPrincipal Jwt jwt,
+            @PathVariable(name = "proveedorId", required = false) String proveedorIdRuta,
+            @RequestParam(name = "proveedorId", required = false) String proveedorIdConsulta,
             @RequestParam(required = false) LocalDate desde,
             @RequestParam(required = false) LocalDate hasta,
             @RequestParam(defaultValue = "0") int pagina,
             @RequestParam(defaultValue = "20") int tamano
     ) {
+        validarAgendaPropia(jwt.getSubject(), proveedorIdRuta);
+        validarAgendaPropia(jwt.getSubject(), proveedorIdConsulta);
         return ResponseEntity.ok(solicitudProveedorService.consultarAgenda(jwt.getSubject(), desde, hasta, pagina, tamano));
     }
 
@@ -47,6 +52,12 @@ public class ProveedorSolicitudController {
             @AuthenticationPrincipal Jwt jwt
     ) {
         return ResponseEntity.ok(solicitudProveedorService.consultarSolicitudRecibida(id, jwt.getSubject()));
+    }
+
+    private static void validarAgendaPropia(String proveedorAutenticadoId, String proveedorSolicitadoId) {
+        if (proveedorSolicitadoId != null && !proveedorSolicitadoId.isBlank() && !proveedorSolicitadoId.equals(proveedorAutenticadoId)) {
+            throw new AccesoDenegadoException("No tienes permiso para consultar la agenda de otro proveedor");
+        }
     }
 
 }

@@ -82,3 +82,28 @@ INSERT IGNORE INTO solicitudes_servicio (
      TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 7 DAY), '11:00:00'), TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 7 DAY), '12:00:00'),
      'Calle 5 # 38-20', 'Comuna 19', NULL, 'Piel sensible',
      'Completada', DATE_SUB(NOW(), INTERVAL 9 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY), 'Se recomendó hidratación diaria', DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 7 DAY), 0);
+
+INSERT IGNORE INTO solicitudes_servicio (
+    id, cliente_id, proveedor_id, servicio_id, servicio_nombre, servicio_precio, servicio_duracion_minutos,
+    fecha_hora_inicio, fecha_hora_fin, direccion_atencion, barrio, informacion_complementaria, observaciones,
+    estado, motivo_cierre, motivo_rechazo, motivo_cancelacion, cancelado_por, fecha_cancelacion,
+    fecha_respuesta, fecha_creacion, fecha_ultima_actualizacion, version
+) VALUES
+    ('00000000-0000-4000-8500-000000000004', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000001',
+     '00000000-0000-4000-8200-000000000001', 'Masaje relajante', 85000, 60,
+     TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 1 DAY), '10:00:00'), TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 1 DAY), '11:00:00'),
+     'Carrera 100 # 16-30', 'Comuna 17', NULL, 'Cita ya realizada, lista para marcar como completada',
+     'Aceptada', NULL, NULL, NULL, NULL, NULL,
+     DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), 0),
+    ('00000000-0000-4000-8500-000000000005', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001',
+     '00000000-0000-4000-8200-000000000002', 'Masaje con piedras calientes', 120000, 90,
+     TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 8 DAY), '09:00:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 8 DAY), '10:30:00'),
+     'Calle 5 # 38-20', 'Comuna 19', NULL, NULL,
+     'Rechazada', 'Ese día estaré fuera de la ciudad', 'Ese día estaré fuera de la ciudad', NULL, NULL, NULL,
+     DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY), 0),
+    ('00000000-0000-4000-8500-000000000006', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000002',
+     '00000000-0000-4000-8200-000000000003', 'Limpieza facial profunda', 70000, 60,
+     TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 6 DAY), '11:00:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 6 DAY), '12:00:00'),
+     'Carrera 100 # 16-30', 'Comuna 17', NULL, NULL,
+     'Cancelada', 'Me surgió un viaje de trabajo', NULL, 'Me surgió un viaje de trabajo', 'CLIENTE', DATE_SUB(NOW(), INTERVAL 1 DAY),
+     DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY), 0);

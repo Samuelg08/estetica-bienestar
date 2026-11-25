@@ -87,7 +87,7 @@ npm --prefix frontend run check
 ```
 
 ### Datos de demostración
-Después de `schema.sql` puedes ejecutar `database/seed.sql` (Workbench: *File → Open SQL Script* → ⚡). Usuarios: `laura.gomez@demo.com`, `carlos.ruiz@demo.com` (proveedores), `ana.torres@demo.com`, `juan.perez@demo.com` (clientes), contraseña `Demo1234`.
+Después de `schema.sql` puedes ejecutar `database/seed.sql` (Workbench: *File → Open SQL Script* → ⚡). Usuarios: `laura.gomez@demo.com`, `carlos.ruiz@demo.com` (proveedores), `ana.torres@demo.com`, `juan.perez@demo.com` (clientes), contraseña `Demo1234`. Trae solicitudes en todos los estados: Pendiente, Aceptada futura, **Aceptada de ayer** (para probar *Completar*, plan 018 E1), Completada, Rechazada y Cancelada con motivo.
 
 ### Migraciones de esta rama
 - `009_observaciones_cierre.sql` (columna `solicitudes_servicio.observaciones_cierre`). Bases viejas: corre antes `005`–`008` de las ramas anteriores.
@@ -105,6 +105,7 @@ Después de `schema.sql` puedes ejecutar `database/seed.sql` (Workbench: *File �
 | #94 | Hecho | La Agenda arranca **desde hoy** (casilla "Incluir citas pasadas"); botones **Hoy** y **Limpiar**; valida `Desde > Hasta` y limpia la tabla si hay error; si la página queda vacía retrocede; botón **Cancelar** con motivo en citas que aún no empiezan; **Completar** solo aparece desde la hora de inicio. |
 | #99 | Hecho | Colección Postman actualizada: registro con nombre/apellido/teléfono (y zonas para proveedor, con un `AUTH-00` que las consulta), perfiles con `nombres`/`apellidos`, servicios con descripción y duraciones válidas, nueva carpeta **3b Disponibilidad (HU-11)** y carpeta **8** con HU-12 a HU-19 (crear solicitud, cita propia cruzada, estado vacío, nombre del especialista, bandeja con cliente, contrapropuesta que bloquea el horario, aceptar, agenda, completar futura → 409, cancelar). **73 peticiones, 0 fallos (incluye ajustar la propuesta)** sobre una base nueva. |
 | #101 | Parcial | Nuevo `database/seed.sql` (idempotente; contraseña `Demo1234` para todos) y nuevo `DisponibilidadControllerTests` (200 proveedor, 403 cliente, 401 sin token, 400 con mensaje). Las pruebas de Auth, PasswordReset y PerfilProveedor se agregaron en las ramas de Persona 1 y 2. **Falta:** Swagger/OpenAPI (requiere agregar `springdoc-openapi`, dependencia nueva que `AGENTS.md` pide acordar con el equipo) y pruebas de carga. |
+| Plan de pruebas 019 E5 | Hecho | `GET /api/proveedor/solicitudes/agenda/{id}` y `?proveedorId=` con el id de otro proveedor responden **403** "No tienes permiso para consultar la agenda de otro proveedor" (antes 404 o la agenda propia). |
 | #15 | Hecho | Una contrapropuesta `Sugerida` vigente reserva su horario: no aparece en los horarios libres, no se puede crear otra solicitud ni otra contrapropuesta encima (con el margen de 30 min). Si ya existían dos ofertas cruzadas (datos viejos), gana la primera que se acepte. |
 | #16 | Hecho | Solo se puede marcar `Completada` a partir de la hora de inicio de la cita. |
 | #17 | Hecho | Nueva columna `solicitudes_servicio.observaciones_cierre` (migración `009`): la nota del proveedor al completar va ahí y ya no pisa las `observaciones` del cliente. |
@@ -131,6 +132,20 @@ Después de `schema.sql` puedes ejecutar `database/seed.sql` (Workbench: *File �
 3. **#101 pruebas de carga:** no se hicieron (existen pruebas de concurrencia en `RespuestaContrapropuestaIntegrationTests`).
 4. **Bases existentes:** correr `009_observaciones_cierre.sql`.
 5. **Ramas sin fusionar de otros:** `codex/hu15-proposal-schedule` y `fix/secure-request-transitions-dfdf840` tocan `SolicitudesRecibidasView` y `SecurityConfig`; revisar conflictos al fusionar.
+
+## Plan de Pruebas v1.02: qué cambia en esta versión
+Los 19 casos se pueden ejecutar sobre esta rama. Diferencias esperadas por las críticas del profesor (anotarlas en *Observaciones*):
+- **Rutas:** el panel ahora usa `#/panel/disponibilidad`, `#/panel/agenda`, etc. Las rutas viejas del plan (`#/providers/availability`, `#/providers/agenda`) siguen mostrando "Acceso restringido" sin sesión (011 E5, 019 E6).
+- **001 / 004:** el registro pide nombre, apellido y teléfono; la contraseña necesita mayúscula, minúscula y número (P1 #76).
+- **003 E5:** el enlace de recuperación vence a los **5 minutos**. Requiere `.env` con las credenciales de correo.
+- **006 / 007:** para dejar un servicio **Activo** el proveedor debe tener título, zona y horario (P3 #11).
+- **011:** las horas van en bloques de 30 min. **E6:** la franja contigua 12:00–16:00 se guarda bien pero se **fusiona** con 08:00–12:00 en una sola fila 08:00–16:00 (P4 #23). **E3:** el día bloqueado aparece tachado en el calendario del cliente (P5 #90), y no se puede crear el periodo si hay solicitudes pendientes o aceptadas en esas fechas (P4 #25).
+- **012:** 60 min de antelación, máximo 90 días, máximo 3 solicitudes abiertas, sin citas propias cruzadas; dirección de 5+ caracteres y barrio de 3+, con letras.
+- **015 E10:** proponer otro horario sobre una solicitud **Sugerida** ahora **sí** se permite (el proveedor ajusta su propuesta, crítica #36). Aceptar o rechazar una Sugerida como proveedor sigue bloqueado.
+- **015 E11 / 016 E9 (concurrencia):** cubiertas por `RespuestaContrapropuestaIntegrationTests`; a mano se puede usar Postman Runner con dos peticiones.
+- **015 E12 / 016 E10 (error a mitad):** detener MySQL justo antes de pulsar *Aceptar*: la operación falla y la solicitud conserva su estado (todo ocurre en una transacción).
+- **018 E1:** se puede completar desde la **hora de inicio** (#16). Usar la Aceptada de ayer del `seed.sql` (en Agenda marcar "Incluir citas pasadas").
+- **019 E1:** la Agenda arranca desde hoy; las citas pasadas se ven con "Incluir citas pasadas".
 
 ## Pasos de prueba en el navegador
 

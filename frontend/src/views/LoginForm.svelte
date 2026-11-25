@@ -3,6 +3,7 @@
     import { iniciarSesion } from '../services/auth';
     import type { AuthResponse } from '../types/auth';
     import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+    import InputContrasena from '../components/InputContrasena.svelte';
 
     let { onSuccess } = $props<{ onSuccess: (session: AuthResponse) => void }>();
 
@@ -72,7 +73,7 @@
                 <label for="login-contrasena" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
                     Contraseña <span class="text-[#FF5597]">*</span>
                 </label>
-                <input id="login-contrasena" type="password" bind:value={contrasena} autocomplete="current-password" required aria-invalid={!!errores.contrasena} aria-describedby={errores.contrasena ? 'login-error-contrasena' : undefined} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+                <InputContrasena id="login-contrasena" bind:value={contrasena} autocomplete="current-password" invalido={!!errores.contrasena} describedby={errores.contrasena ? 'login-error-contrasena' : undefined} clase="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
                 {#if errores.contrasena}<span id="login-error-contrasena" class="text-xs text-[#FF5597] mt-1 block">{errores.contrasena}</span>{/if}
             </div>
 

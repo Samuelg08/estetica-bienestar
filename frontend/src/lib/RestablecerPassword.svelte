@@ -3,6 +3,8 @@
   import { fade, fly } from 'svelte/transition';
   import { restablecerPassword } from '../services/auth';
   import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+  import InputContrasena from '../components/InputContrasena.svelte';
+  import { MENSAJE_CONTRASENA, esContrasenaValida } from './validacion';
 
   let token = $state('');
   let nuevaPassword = $state('');
@@ -25,12 +27,7 @@
   });
 
   function validar(): string | null {
-    const bytes = new TextEncoder().encode(nuevaPassword).length;
-
-    if (nuevaPassword.length < 8 || nuevaPassword.length > 70 || !/\p{L}/u.test(nuevaPassword) || !/\d/.test(nuevaPassword)) {
-      return 'Usa entre 8 y 70 caracteres, con una letra y un número.';
-    }
-    if (bytes > 72) return 'La contraseña no puede exceder 72 bytes en UTF-8.';
+    if (!esContrasenaValida(nuevaPassword)) return MENSAJE_CONTRASENA;
     if (nuevaPassword !== confirmarPassword) return 'Las contraseñas no coinciden.';
     return null;
   }
@@ -97,33 +94,15 @@
         <label for="nuevaPassword" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
           Nueva Contraseña
         </label>
-        <input
-          id="nuevaPassword"
-          type="password"
-          bind:value={nuevaPassword}
-          maxlength="70"
-          autocomplete="new-password"
-          placeholder="Mínimo 8 caracteres"
-          required
-          class="w-full px-4 py-2.5 text-sm bg-[#20202B] border border-[#34313F] rounded-xl text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors"
-        />
-        <span class="text-[10px] text-[#A5A1B3] mt-1 block">Incluye al menos una letra y un número.</span>
+        <InputContrasena id="nuevaPassword" bind:value={nuevaPassword} autocomplete="new-password" placeholder="Mínimo 8 caracteres" clase="w-full px-4 py-2.5 text-sm bg-[#20202B] border border-[#34313F] rounded-xl text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors" />
+        <span class="text-[10px] text-[#A5A1B3] mt-1 block">Mayúscula, minúscula y número, sin espacios.</span>
       </div>
 
       <div>
         <label for="confirmarPassword" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
           Confirmar Contraseña
         </label>
-        <input
-          id="confirmarPassword"
-          type="password"
-          bind:value={confirmarPassword}
-          maxlength="70"
-          autocomplete="new-password"
-          placeholder="Repite la nueva contraseña"
-          required
-          class="w-full px-4 py-2.5 text-sm bg-[#20202B] border border-[#34313F] rounded-xl text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors"
-        />
+        <InputContrasena id="confirmarPassword" bind:value={confirmarPassword} autocomplete="new-password" placeholder="Repite la nueva contraseña" clase="w-full px-4 py-2.5 text-sm bg-[#20202B] border border-[#34313F] rounded-xl text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors" />
       </div>
 
       {#if error}

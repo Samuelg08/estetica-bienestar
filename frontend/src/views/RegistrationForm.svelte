@@ -5,6 +5,7 @@
     import { registrarUsuario } from '../services/auth';
     import { consultarZonasAtencionPublicas } from '../services/provider-profile';
     import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+    import InputContrasena from '../components/InputContrasena.svelte';
     import {
         MENSAJE_CON_LETRAS, MENSAJE_CONTRASENA, MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_TELEFONO,
         PATRON_CON_LETRAS, PATRON_CORREO, PATRON_NOMBRE, PATRON_TELEFONO, esContrasenaValida
@@ -228,7 +229,7 @@
                 <label for="contrasena" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
                     Contraseña <span class="text-[#FF5597]">*</span>
                 </label>
-                <input id="contrasena" oninput={() => limpiarError('contrasena')} type="password" bind:value={contrasena} minlength="8" maxlength="70" autocomplete="new-password" required aria-invalid={!!errores.contrasena} aria-describedby={errores.contrasena ? 'error-contrasena' : 'ayuda-contrasena'} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" placeholder="Mínimo 8 caracteres" />
+                <InputContrasena id="contrasena" bind:value={contrasena} autocomplete="new-password" minlength={8} placeholder="Mínimo 8 caracteres" invalido={!!errores.contrasena} describedby={errores.contrasena ? 'error-contrasena' : 'ayuda-contrasena'} oninput={() => limpiarError('contrasena')} clase="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
                 <span id="ayuda-contrasena" class="text-[10px] text-[#A5A1B3] mt-1 block">Mayúscula, minúscula y número, sin espacios.</span>
                 {#if errores.contrasena}<span id="error-contrasena" class="text-xs text-[#FF5597] mt-1 block">{errores.contrasena}</span>{/if}
             </div>

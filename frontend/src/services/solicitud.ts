@@ -1,3 +1,4 @@
+import { fetchConAuth } from '../lib/http';
 import type {
   CancelarSolicitudRequest,
   Disponibilidad,
@@ -16,7 +17,7 @@ export async function crearSolicitud(
   solicitud: SolicitudServicioRequest,
   token: string
 ): Promise<SolicitudServicioResponse> {
-  const response = await fetch(SOLICITUDES_URL, {
+  const response = await fetchConAuth(SOLICITUDES_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -47,7 +48,7 @@ export async function crearSolicitud(
 }
 
 export async function obtenerProveedores(token: string): Promise<ProveedorResumen[]> {
-  const response = await fetch(`${SOLICITUDES_URL}/proveedores`, {
+  const response = await fetchConAuth(`${SOLICITUDES_URL}/proveedores`, {
     headers: {
       Authorization: `Bearer ${token}`
     }
@@ -68,7 +69,7 @@ export async function obtenerDisponibilidadProveedor(
   proveedorId: string,
   token: string
 ): Promise<Disponibilidad[]> {
-  const response = await fetch(`${SOLICITUDES_URL}/proveedores/${encodeURIComponent(proveedorId)}/disponibilidad`, {
+  const response = await fetchConAuth(`${SOLICITUDES_URL}/proveedores/${encodeURIComponent(proveedorId)}/disponibilidad`, {
     headers: {
       Authorization: `Bearer ${token}`
     }
@@ -96,7 +97,7 @@ export async function obtenerSlotsDisponibles(
     servicioId,
     fecha
   });
-  const response = await fetch(`${SOLICITUDES_URL}/slots-disponibles?${params.toString()}`, {
+  const response = await fetchConAuth(`${SOLICITUDES_URL}/slots-disponibles?${params.toString()}`, {
     headers: {
       Authorization: `Bearer ${token}`
     }
@@ -142,7 +143,7 @@ export async function obtenerMisSolicitudes(
   if (filtro.direccion) params.set('direccion', filtro.direccion);
   const query = params.toString();
 
-  const response = await fetch(query ? `${SOLICITUDES_URL}?${query}` : SOLICITUDES_URL, {
+  const response = await fetchConAuth(query ? `${SOLICITUDES_URL}?${query}` : SOLICITUDES_URL, {
     headers: {
       Authorization: `Bearer ${token}`
     }
@@ -160,7 +161,7 @@ export async function obtenerDetalleSolicitud(
   id: string,
   token: string
 ): Promise<SolicitudServicioResponse> {
-  const response = await fetch(`${SOLICITUDES_URL}/${encodeURIComponent(id)}`, {
+  const response = await fetchConAuth(`${SOLICITUDES_URL}/${encodeURIComponent(id)}`, {
     headers: {
       Authorization: `Bearer ${token}`
     }
@@ -188,7 +189,7 @@ async function responderContrapropuesta(
 ): Promise<SolicitudServicioResponse> {
   const motivoNormalizado = motivo?.trim();
   const tieneMotivo = Boolean(motivoNormalizado && motivoNormalizado.length > 0);
-  const response = await fetch(`${SOLICITUDES_URL}/${encodeURIComponent(id)}/contrapropuesta/${accion}`, {
+  const response = await fetchConAuth(`${SOLICITUDES_URL}/${encodeURIComponent(id)}/contrapropuesta/${accion}`, {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -220,7 +221,7 @@ export async function cancelarSolicitud(
   request: CancelarSolicitudRequest,
   token: string
 ): Promise<SolicitudServicioResponse> {
-  const response = await fetch(`${SOLICITUDES_URL}/${encodeURIComponent(id)}/cancelar`, {
+  const response = await fetchConAuth(`${SOLICITUDES_URL}/${encodeURIComponent(id)}/cancelar`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',

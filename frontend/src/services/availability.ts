@@ -1,3 +1,4 @@
+import { fetchConAuth } from '../lib/http';
 import type { Disponibilidad, DisponibilidadRequest, DiaSemana, TipoDisponibilidad } from '../types/availability';
 
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
@@ -42,7 +43,7 @@ async function enviarSolicitud(response: Response): Promise<Disponibilidad | nul
 }
 
 export async function consultarDisponibilidad(token: string): Promise<Disponibilidad[]> {
-  const response = await fetch(AVAILABILITY_URL, {
+  const response = await fetchConAuth(AVAILABILITY_URL, {
     headers: { Authorization: `Bearer ${token}` }
   });
   if (!response.ok) throw new Error(await mensajeError(response));
@@ -54,7 +55,7 @@ export async function consultarDisponibilidad(token: string): Promise<Disponibil
 }
 
 export async function crearDisponibilidad(token: string, request: DisponibilidadRequest): Promise<Disponibilidad> {
-  const response = await fetch(AVAILABILITY_URL, {
+  const response = await fetchConAuth(AVAILABILITY_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(request)
@@ -69,7 +70,7 @@ export async function actualizarDisponibilidad(
   id: string,
   request: DisponibilidadRequest
 ): Promise<Disponibilidad> {
-  const response = await fetch(`${AVAILABILITY_URL}/${encodeURIComponent(id)}`, {
+  const response = await fetchConAuth(`${AVAILABILITY_URL}/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(request)
@@ -80,7 +81,7 @@ export async function actualizarDisponibilidad(
 }
 
 export async function eliminarDisponibilidad(token: string, id: string): Promise<void> {
-  const response = await fetch(`${AVAILABILITY_URL}/${encodeURIComponent(id)}`, {
+  const response = await fetchConAuth(`${AVAILABILITY_URL}/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` }
   });

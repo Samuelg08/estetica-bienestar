@@ -1,3 +1,4 @@
+import { fetchConAuth } from '../lib/http';
 import type {
     CambioEstadoServicioRequest,
     EstadoServicio,
@@ -30,7 +31,7 @@ function extraerMensajeError(payload: unknown, fallback: string): string {
 }
 
 export async function crearServicio(servicio: ServicioRequest, token: string): Promise<ServicioResponse> {
-    const response = await fetch(SERVICIOS_URL, {
+    const response = await fetchConAuth(SERVICIOS_URL, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -48,7 +49,7 @@ export async function crearServicio(servicio: ServicioRequest, token: string): P
 }
 
 export async function listarMisServicios(token: string): Promise<ServicioResponse[]> {
-    const response = await fetch(`${SERVICIOS_URL}/me`, {
+    const response = await fetchConAuth(`${SERVICIOS_URL}/me`, {
         method: 'GET',
         headers: {
             'Authorization': `Bearer ${token}`
@@ -64,7 +65,7 @@ export async function listarMisServicios(token: string): Promise<ServicioRespons
 }
 
 export async function consultarServicioPropio(id: string, token: string): Promise<ServicioResponse> {
-    const response = await fetch(`${SERVICIOS_URL}/${encodeURIComponent(id)}`, {
+    const response = await fetchConAuth(`${SERVICIOS_URL}/${encodeURIComponent(id)}`, {
         method: 'GET',
         headers: {
             'Authorization': `Bearer ${token}`
@@ -80,7 +81,7 @@ export async function consultarServicioPropio(id: string, token: string): Promis
 }
 
 export async function actualizarServicio(id: string, servicio: ServicioRequest, token: string): Promise<ServicioResponse> {
-    const response = await fetch(`${SERVICIOS_URL}/${encodeURIComponent(id)}`, {
+    const response = await fetchConAuth(`${SERVICIOS_URL}/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',
@@ -99,7 +100,7 @@ export async function actualizarServicio(id: string, servicio: ServicioRequest, 
 
 export async function cambiarEstadoServicio(id: string, estado: EstadoServicio, token: string): Promise<ServicioResponse> {
     const body: CambioEstadoServicioRequest = { estado };
-    const response = await fetch(`${SERVICIOS_URL}/${encodeURIComponent(id)}/status`, {
+    const response = await fetchConAuth(`${SERVICIOS_URL}/${encodeURIComponent(id)}/status`, {
         method: 'PATCH',
         headers: {
             'Content-Type': 'application/json',
@@ -117,7 +118,7 @@ export async function cambiarEstadoServicio(id: string, estado: EstadoServicio, 
 }
 
 async function solicitarContenido<T>(url: string, token: string, method = 'GET', body?: unknown): Promise<T> {
-    const response = await fetch(url, {
+    const response = await fetchConAuth(url, {
         method,
         headers: {
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),

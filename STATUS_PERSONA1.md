@@ -15,6 +15,7 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 | #65 | Hecho | Nombres y apellidos deben empezar con letra y solo admiten letras, espacios, `.`, `'` y `-`. Título, dirección y barrio deben contener letras. El truncado silencioso de `setZonaAtencion` ya se eliminó en PR #68. |
 | #71 | Hecho en PR #68 | `HttpMessageNotReadableException` responde un mensaje genérico de formato inválido. |
 | #76 | Hecho | `PasswordPolicy`: mayúscula, minúscula y número, sin espacios (backend y frontend). Nuevo componente `InputContrasena` con botón **Mostrar / Ocultar** en Login, Registro y Restablecer. |
+| #73 | Hecho | Nuevo `frontend/src/lib/http.ts` con `fetchConAuth`: si una petición con token recibe 401, avisa a `App.svelte`, que borra la sesión y lleva al login con el mensaje "Tu sesión expiró…". Lo usan todos los servicios autenticados (34 llamadas en 8 archivos). |
 | #74 | Hecho | `GET /api/providers`, `/api/providers/{id}`, `/api/services` y `/api/catalog/**` ahora son solo para `CLIENTE` (antes también `PROVEEDOR`). Test nuevo: proveedor recibe 403. |
 | #78 | Hecho | Registro: al cambiar el rol se limpian errores y mensajes; al escribir en un campo se borra su error; los campos con error se marcan con borde magenta `#FF5597`; tras registrarse aparece el botón **Ir a iniciar sesión**. |
 | #79 | Hecho | El desplegable de zonas se cierra al salir del campo (clic o Tab fuera), en Registro y en Perfil del proveedor. |

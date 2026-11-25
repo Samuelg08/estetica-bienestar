@@ -20,6 +20,7 @@
   import type { AuthResponse, SesionActiva } from './types/auth';
   import { transicionEntradaVista, transicionSuave } from './lib/motion';
   import { theme } from './lib/theme.svelte';
+  import { EVENTO_SESION_EXPIRADA, MENSAJE_SESION_EXPIRADA } from './lib/http';
 
   const TOKEN_KEY = 'aura.accessToken';
 
@@ -221,6 +222,7 @@
   }
 
   function manejarSesionExpirada(mensaje: string): void {
+    if (!sesion) return;
     borrarToken();
     sesion = null;
     proveedorSeleccionadoId = null;
@@ -245,11 +247,16 @@
         vista = 'login';
       }
     };
+    const alExpirarSesion = (event: Event) => {
+      manejarSesionExpirada(event instanceof CustomEvent && typeof event.detail === 'string' ? event.detail : MENSAJE_SESION_EXPIRADA);
+    };
     window.addEventListener('hashchange', actualizarRuta);
     window.addEventListener('popstate', actualizarRuta);
+    window.addEventListener(EVENTO_SESION_EXPIRADA, alExpirarSesion);
     return () => {
       window.removeEventListener('hashchange', actualizarRuta);
       window.removeEventListener('popstate', actualizarRuta);
+      window.removeEventListener(EVENTO_SESION_EXPIRADA, alExpirarSesion);
     };
   });
 

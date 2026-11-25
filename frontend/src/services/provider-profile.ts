@@ -1,3 +1,4 @@
+import { fetchConAuth } from '../lib/http';
 import { mensajeDeErrorApi } from '../lib/api-error';
 import type { PerfilProveedor, PerfilProveedorRequest, ZonaAtencion } from '../types/provider-profile';
 
@@ -58,7 +59,7 @@ async function leerPerfil(response: Response): Promise<PerfilProveedor> {
 }
 
 export async function consultarPerfilProveedor(token: string): Promise<PerfilProveedor> {
-    const response = await fetch(PERFIL_URL, {
+    const response = await fetchConAuth(PERFIL_URL, {
         headers: { Authorization: `Bearer ${token}` }
     });
     return leerPerfil(response);
@@ -69,7 +70,7 @@ export async function consultarZonasAtencion(token?: string): Promise<ZonaAtenci
     if (token) {
         headers.Authorization = `Bearer ${token}`;
     }
-    const response = await fetch(ZONAS_URL, { headers });
+    const response = await fetchConAuth(ZONAS_URL, { headers });
     return leerZonas(response);
 }
 
@@ -81,7 +82,7 @@ export async function actualizarPerfilProveedor(
     perfil: PerfilProveedorRequest,
     token: string
 ): Promise<PerfilProveedor> {
-    const response = await fetch(PERFIL_URL, {
+    const response = await fetchConAuth(PERFIL_URL, {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',

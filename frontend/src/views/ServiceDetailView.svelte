@@ -15,7 +15,8 @@
         modo = 'panel',
         onVolver,
         onVerPerfilProveedor,
-        onSesionExpirada
+        onSesionExpirada,
+        onSolicitar
     } = $props<{
         servicioId: string;
         accessToken: string;
@@ -23,6 +24,7 @@
         onVolver: () => void;
         onVerPerfilProveedor?: (proveedorId: string) => void;
         onSesionExpirada?: (mensaje: string) => void;
+        onSolicitar?: (proveedorId: string, servicioId: string) => void;
     }>();
 
     let detalle = $state<DetalleServicioPublico | null>(null);
@@ -204,6 +206,9 @@
                                         <track kind="captions" />
                                     </video>
                                 {:else}
+                                    {#if imagenesConError[medio.id] || videosConError[medio.id]}
+                                        <p class="text-[11px] font-semibold text-[#FF5597] p-3" role="alert">⚠️ No se pudo cargar {esFoto ? 'esta foto' : 'este video'}: el enlace puede estar roto o no ser un archivo directo.</p>
+                                    {/if}
                                     <div class="px-4 py-5 bg-[#101017] border-b border-[#34313F] flex items-center gap-3">
                                         <span class="w-9 h-9 rounded-xl bg-[#20202B] border border-[#34313F] flex items-center justify-center text-[#35D6D0] text-sm font-bold shrink-0">
                                             {esFoto ? '🖼' : '▶'}
@@ -306,6 +311,8 @@
                         <span class="text-[10px] font-bold uppercase tracking-wider text-[#A5A1B3]">Contacto directo</span>
                         <span class="text-xs font-bold text-[#35D6D0]">📞 {detalle.telefono}</span>
                     </div>
+                {:else}
+                    <p class="text-xs text-[#A5A1B3]">📞 El teléfono se comparte cuando el proveedor acepte tu solicitud.</p>
                 {/if}
             </section>
 
@@ -402,6 +409,15 @@
                 >
                     Cerrar ficha
                 </button>
+                {#if onSolicitar && detalle}
+                    <button
+                        type="button"
+                        onclick={() => detalle && onSolicitar(detalle.proveedorId, detalle.id)}
+                        class="motion-btn px-4 py-2.5 rounded-xl bg-[#8060FF] hover:bg-[#6f4ef2] text-[#F7F5FC] text-sm font-bold cursor-pointer"
+                    >
+                        Solicitar este servicio
+                    </button>
+                {/if}
             </footer>
         </aside>
     </div>

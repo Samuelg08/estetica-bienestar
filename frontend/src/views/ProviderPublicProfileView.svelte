@@ -179,6 +179,8 @@
                                 <span class="text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3]">Teléfono de contacto</span>
                                 <span class="text-xs font-bold text-[#35D6D0]">📞 {perfil.telefono}</span>
                             </div>
+                        {:else}
+                            <p class="text-xs text-[#A5A1B3]">📞 El teléfono se comparte cuando el proveedor acepte tu solicitud.</p>
                         {/if}
                     </article>
 

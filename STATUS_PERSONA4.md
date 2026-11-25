@@ -93,14 +93,15 @@ npm --prefix frontend run check
 
 | # | Estado | Qué se hizo |
 |---|---|---|
-| #04 | Backend listo | El teléfono del proveedor ya no viaja en el perfil público ni en la ficha del servicio (`telefono: null`), salvo para el cliente que tiene una cita **Aceptada** con ese proveedor. |
-| #12 | Backend listo | Catálogo, lista de especialistas y lista del formulario de reserva solo muestran proveedores con servicios activos, al menos una zona y al menos un horario `DISPONIBLE`. |
+| #04 | Hecho | Perfil público y ficha muestran "El teléfono se comparte cuando el proveedor acepte tu solicitud". Backend: El teléfono del proveedor ya no viaja en el perfil público ni en la ficha del servicio (`telefono: null`), salvo para el cliente que tiene una cita **Aceptada** con ese proveedor. |
+| #12 | Hecho | En "Solicitar Servicio" el desplegable ya no muestra `Nombre ()` cuando no hay zona. Backend: Catálogo, lista de especialistas y lista del formulario de reserva solo muestran proveedores con servicios activos, al menos una zona y al menos un horario `DISPONIBLE`. |
 | #42 | Hecho | Las tarjetas del catálogo muestran la foto de portada (si no carga, se oculta). Cada servicio del catálogo trae `imagenPortadaUrl` (la primera foto según el orden del proveedor). |
 | #48 | Hecho | El catálogo carga las categorías desde la API. |
 | #48 (backend) | Hecho | Categorías centralizadas en `CategoriasServicio.java` y nuevo `GET /api/catalog/categories` (para cualquier usuario con sesión). La búsqueda por categoría ignora mayúsculas y tildes (`cuidado facial` funciona) y una categoría que no existe responde 400 en vez de `[]`. |
+| #51 | Hecho | Si una foto o video de la ficha no carga, se muestra en magenta "⚠️ No se pudo cargar…" en lugar de ocultarlo. La vista previa al pegar el enlace se hizo en Persona 3 (`ServiceComplementaryInfo`). |
 | #57 | Hecho | Las búsquedas anteriores se cancelan con `AbortController` (una respuesta lenta ya no pisa la nueva). El contador muestra "N resultados de M en catálogo". |
 | #57 (backend) | Hecho | `%` y `_` en la búsqueda se buscan como texto (ya no traen todo el catálogo). |
-| #56 | Parcial | Catálogo: filtro por zona, precio máximo y paginación de 9 en 9 (en el navegador). Ver ficha: botón de reservar (siguiente commit). |
+| #56 | Hecho | Catálogo: filtro por zona, precio máximo y paginación de 9 en 9. Ficha del servicio: botón **Solicitar este servicio** que abre "Solicitar Servicio" con el proveedor y el servicio ya elegidos. |
 | #58 | Parcial | La tarjeta ya no repite el nombre del proveedor: arriba muestra su título profesional y la duración; abajo "Ofrecido por …". |
 | #20 | Hecho | Eliminado el endpoint viejo `POST /api/solicitudes/disponibilidad` (y su método en `SolicitudServicioServiceImpl`); el frontend no lo usaba. La disponibilidad solo se crea por `/api/providers/availability`, que sí valida todo. |
 | #21 | Backend listo | Las franjas `DISPONIBLE` solo aceptan horas en punto o y media (`08:00`, `08:30`), sin segundos. |
@@ -119,6 +120,7 @@ npm --prefix frontend run check
 - **Fusión (#23):** se hace al guardar. Las franjas contiguas que ya existían en una base vieja se fusionan la próxima vez que se edite alguna de ellas. El cálculo de horarios en `SolicitudServicioServiceImpl` (Persona 5) no se tocó.
 
 ## Pendientes y coordinación
+- **Persona 5:** `SolicitudServicioForm` recibe `proveedorInicialId` y `servicioInicialId` (botón de reservar desde la ficha, #56).
 - **Persona 5:** `SolicitudServicioServiceImpl.listarProveedoresDisponibles` ahora filtra proveedores sin servicios activos, zonas u horarios (#12).
 
 ## Pasos de prueba en el navegador

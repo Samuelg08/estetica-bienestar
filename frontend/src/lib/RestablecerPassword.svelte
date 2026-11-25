@@ -5,6 +5,9 @@
   import { transicionEntradaVista, transicionSuave } from '../lib/motion';
   import InputContrasena from '../components/InputContrasena.svelte';
   import { MENSAJE_CONTRASENA, esContrasenaValida } from './validacion';
+  import { notificarSesionExpirada } from './http';
+
+  const MENSAJE_ENLACE_EXPIRADO = 'Este enlace de recuperación ya expiró. Solicita uno nuevo.';
 
   let token = $state('');
   let nuevaPassword = $state('');
@@ -14,16 +17,37 @@
   let cargando = $state(false);
   let exito = $state(false);
 
-  onMount(() => {
-    const hash = window.location.hash;
-    if (hash.includes('?')) {
-      const params = new URLSearchParams(hash.split('?')[1]);
-      token = params.get('token') || '';
+  function tokenExpirado(valor: string): boolean {
+    const partes = valor.split('.');
+    if (partes.length !== 3) return true;
+    try {
+      const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+      const datos: unknown = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+      if (typeof datos !== 'object' || datos === null || !('exp' in datos) || typeof datos.exp !== 'number') return false;
+      return datos.exp * 1000 <= Date.now();
+    } catch {
+      return true;
     }
+  }
 
+  function leerTokenDelEnlace(): void {
+    const hash = window.location.hash;
+    token = hash.includes('?') ? new URLSearchParams(hash.split('?')[1]).get('token') ?? '' : '';
+    mensaje = '';
+    exito = false;
     if (!token) {
       error = 'No se encontró un token válido en el enlace. Por favor, solicita una nueva recuperación.';
+    } else if (tokenExpirado(token)) {
+      error = MENSAJE_ENLACE_EXPIRADO;
+    } else {
+      error = '';
     }
+  }
+
+  onMount(() => {
+    leerTokenDelEnlace();
+    window.addEventListener('hashchange', leerTokenDelEnlace);
+    return () => window.removeEventListener('hashchange', leerTokenDelEnlace);
   });
 
   function validar(): string | null {
@@ -41,6 +65,10 @@
       error = 'El token de recuperación es requerido.';
       return;
     }
+    if (tokenExpirado(token)) {
+      error = MENSAJE_ENLACE_EXPIRADO;
+      return;
+    }
 
     const problema = validar();
     if (problema) {
@@ -52,6 +80,7 @@
     try {
       mensaje = await restablecerPassword(token, nuevaPassword);
       exito = true;
+      notificarSesionExpirada('Tu contraseña cambió. Inicia sesión con la nueva contraseña.');
       nuevaPassword = '';
       confirmarPassword = '';
     } catch (err) {
@@ -85,7 +114,7 @@
         href="#/"
         class="motion-btn inline-block mt-2 px-4 py-2.5 bg-[#8060FF] hover:bg-[#6f4ef2] text-[#F7F5FC] text-xs font-bold rounded-xl no-underline"
       >
-        Ir al Catálogo / Inicio
+        Ir a iniciar sesión
       </a>
     </div>
   {:else}

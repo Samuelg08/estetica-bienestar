@@ -933,10 +933,33 @@ class SolicitudServicioServiceTests {
         List<com.bienestar.backend.dto.SlotHorarioDTO> slots =
                 service.consultarSlotsContrapropuesta(solicitudId, proveedorId, fecha);
 
-        assertTrue(slots.stream().anyMatch(slot -> slot.getHoraInicio().equals("09:00") && slot.getHoraFin().equals("09:50")));
+        assertTrue(slots.stream().anyMatch(slot -> slot.getHoraInicio().equals("08:30") && slot.getHoraFin().equals("09:20")));
+        assertTrue(slots.stream().noneMatch(slot -> slot.getHoraInicio().equals("09:00")));
         assertTrue(slots.stream().allMatch(slot -> slot.getHoraInicio().endsWith(":00") || slot.getHoraInicio().endsWith(":30")));
         verify(solicitudServicioRepository).findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
                 eq(proveedorId), eq(Set.of("Aceptada")), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59)));
+
+        LocalDate otraFecha = fecha.plusDays(1);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(
+                proveedorId, "D", obtenerCodigoDiaSemana(otraFecha.getDayOfWeek().getValue())))
+                .thenReturn(List.of(Disponibilidad.builder()
+                        .horaInicio(LocalTime.of(8, 0))
+                        .horaFin(LocalTime.of(10, 30))
+                        .tipo("D")
+                        .build()));
+
+        List<com.bienestar.backend.dto.SlotHorarioDTO> slotsOtroDia =
+                service.consultarSlotsContrapropuesta(solicitudId, proveedorId, otraFecha);
+        assertTrue(slotsOtroDia.stream().anyMatch(slot -> slot.getHoraInicio().equals("09:00") && slot.getHoraFin().equals("09:50")));
+
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(Disponibilidad.builder()
+                        .horaInicio(LocalTime.of(9, 0))
+                        .horaFin(LocalTime.of(9, 50))
+                        .tipo("D")
+                        .build()));
+        assertTrue(service.consultarSlotsContrapropuesta(solicitudId, proveedorId, fecha).isEmpty());
+        assertTrue(service.consultarFechasDisponiblesContrapropuesta(solicitudId, proveedorId, fecha, fecha).isEmpty());
     }
 
     @Test

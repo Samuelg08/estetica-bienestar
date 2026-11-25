@@ -236,13 +236,20 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new EstadoSolicitudInvalidoException("Solo se pueden consultar horarios para solicitudes pendientes");
         }
 
+        return calcularSlotsContrapropuesta(solicitud, fecha);
+    }
+
+    private List<SlotHorarioDTO> calcularSlotsContrapropuesta(SolicitudServicio solicitud, LocalDate fecha) {
         return calcularSlotsDisponibles(
-                proveedorId,
+                solicitud.getProveedorId(),
                 solicitud.getServicioDuracionMinutos(),
                 fecha,
                 solicitud.getId(),
                 ESTADOS_RESERVA_CONFIRMADA
-        );
+        ).stream()
+                .filter(slot -> !LocalDateTime.of(fecha, LocalTime.parse(slot.getHoraInicio(), FORMATO_HORA))
+                        .equals(solicitud.getFechaHoraInicio()))
+                .toList();
     }
 
     @Override
@@ -270,13 +277,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
         List<LocalDate> fechasDisponibles = new ArrayList<>();
         for (LocalDate fecha = desde; !fecha.isAfter(hasta); fecha = fecha.plusDays(1)) {
-            List<SlotHorarioDTO> slots = calcularSlotsDisponibles(
-                    proveedorId,
-                    solicitud.getServicioDuracionMinutos(),
-                    fecha,
-                    solicitud.getId(),
-                    ESTADOS_RESERVA_CONFIRMADA
-            );
+            List<SlotHorarioDTO> slots = calcularSlotsContrapropuesta(solicitud, fecha);
             if (!slots.isEmpty()) {
                 fechasDisponibles.add(fecha);
             }

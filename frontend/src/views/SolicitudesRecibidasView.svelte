@@ -72,6 +72,16 @@
 
   const admiteCancelacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
   const admiteFinalizacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
+  const propuestaValida = $derived(
+    detalle?.estado === 'Pendiente'
+    && Boolean(fechaDiaPropuesta)
+    && Boolean(horaPropuesta)
+    && !cargandoFechasPropuesta
+    && !cargandoSlotsPropuesta
+    && fechasDisponiblesPropuesta.includes(fechaDiaPropuesta)
+    && slotsContrapropuesta.some((slot) => slot.horaInicio === horaPropuesta)
+    && `${fechaDiaPropuesta}T${horaPropuesta}` !== detalle.fechaHoraInicio.slice(0, 16)
+  );
 
   const formatoFechaHora = new Intl.DateTimeFormat('es-CO', {
     dateStyle: 'medium',
@@ -177,13 +187,19 @@
   }
 
   async function cargarSlotsContrapropuesta(): Promise<void> {
-    if (!detalle || !fechaDiaPropuesta || detalle.estado !== 'Pendiente') return;
-    const solicitudId = detalle.id;
-    const fechaConsultada = fechaDiaPropuesta;
     const consultaActual = ++idConsultaSlots;
     horaPropuesta = '';
     slotsContrapropuesta = [];
     errorPropuesta = null;
+    errorAccion = null;
+    cargandoSlotsPropuesta = false;
+    if (!detalle || !fechaDiaPropuesta || detalle.estado !== 'Pendiente') return;
+    if (fechaDiaPropuesta < fechaActualBogota()) {
+      errorPropuesta = 'Selecciona una fecha de hoy en adelante.';
+      return;
+    }
+    const solicitudId = detalle.id;
+    const fechaConsultada = fechaDiaPropuesta;
     cargandoSlotsPropuesta = true;
     try {
       const slots = await obtenerSlotsContrapropuesta(solicitudId, fechaConsultada, accessToken);
@@ -249,7 +265,15 @@
   async function ejecutarRespuesta(
     accion: 'aceptar' | 'rechazar' | 'proponer'
   ): Promise<void> {
-    if (!detalle) return;
+    if (!detalle || guardando) return;
+    if (accion === 'rechazar' && !motivoRechazo.trim()) {
+      errorAccion = 'El motivo de rechazo es obligatorio.';
+      return;
+    }
+    if (accion === 'proponer' && !propuestaValida) {
+      errorAccion = 'Selecciona una fecha y un horario disponible diferente del solicitado.';
+      return;
+    }
     const solicitudId = detalle.id;
     guardando = true;
     errorAccion = null;
@@ -611,15 +635,21 @@
                     Aceptar horario solicitado
                   </button>
                   <label class="grid gap-1.5 text-xs font-bold uppercase tracking-wider text-[#A5A1B3]">
-                    Motivo para rechazar
+                    Motivo para rechazar *
                     <textarea
                       bind:value={motivoRechazo}
+                      required
+                      aria-required="true"
+                      aria-describedby="ayuda-motivo-rechazo"
                       maxlength="255"
                       rows="2"
                       class="rounded-xl border border-[#34313F] bg-[#20202B] px-3 py-2 text-sm font-normal normal-case tracking-normal text-[#F7F5FC]"
                       placeholder="Explica brevemente el motivo"
                     ></textarea>
                   </label>
+                  <p id="ayuda-motivo-rechazo" class="text-xs text-[#A5A1B3]" aria-live="polite">
+                    {motivoRechazo.trim() ? 'Máximo 255 caracteres.' : 'El motivo de rechazo es obligatorio.'}
+                  </p>
                   <button
                     type="button"
                     onclick={() => ejecutarRespuesta('rechazar')}
@@ -686,18 +716,16 @@
                   <p class="text-xs text-[#A5A1B3]">
                     Los días habilitados tienen al menos un bloque de 30 minutos disponible y respetan el horario del proveedor, sus bloqueos, las reservas aceptadas, el margen entre servicios y la duración guardada de esta solicitud.
                   </p>
-                  {#if cargandoSlotsPropuesta}
-                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">Consultando horarios disponibles...</p>
-                  {:else if errorPropuesta}
+                  {#if errorPropuesta}
                     <div role="alert" class="rounded-xl border border-[#FF5597]/50 bg-[#20202B] px-3 py-2 text-sm text-[#FF5597]">
                       {errorPropuesta}
                     </div>
-                  {:else if fechaDiaPropuesta && slotsContrapropuesta.length === 0}
-                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">No hay bloques disponibles en esta fecha. Elige otro día habilitado.</p>
-                  {:else if fechaDiaPropuesta}
-                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">Elige una fecha habilitada para ver sus bloques.</p>
-                  {:else}
+                  {:else if cargandoSlotsPropuesta}
+                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">Consultando horarios disponibles...</p>
+                  {:else if !fechaDiaPropuesta}
                     <p class="text-sm text-[#A5A1B3]" aria-live="polite">Selecciona un día habilitado en el calendario para consultar los bloques.</p>
+                  {:else if slotsContrapropuesta.length === 0}
+                    <p class="text-sm text-[#A5A1B3]" aria-live="polite">No hay bloques disponibles en esta fecha. Elige otro día habilitado.</p>
                   {/if}
                   {#if !cargandoSlotsPropuesta && !errorPropuesta && slotsContrapropuesta.length > 0}
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Bloques disponibles">
@@ -726,7 +754,7 @@
                   <button
                     type="button"
                     onclick={() => ejecutarRespuesta('proponer')}
-                    disabled={guardando || !horaPropuesta || cargandoSlotsPropuesta}
+                    disabled={guardando || !propuestaValida}
                     class="motion-btn rounded-xl border border-[#35D6D0]/60 px-4 py-2.5 text-sm font-bold text-[#35D6D0] hover:bg-[#35D6D0]/10 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Enviar propuesta

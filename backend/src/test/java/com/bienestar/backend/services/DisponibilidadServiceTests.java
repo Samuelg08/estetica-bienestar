@@ -5,10 +5,13 @@ import com.bienestar.backend.dto.DisponibilidadRequestDTO;
 import com.bienestar.backend.dto.DisponibilidadResponseDTO;
 import com.bienestar.backend.dto.TipoDisponibilidadDTO;
 import com.bienestar.backend.entities.Disponibilidad;
+import com.bienestar.backend.entities.SolicitudServicio;
 import com.bienestar.backend.entities.Proveedor;
 import com.bienestar.backend.repositories.DisponibilidadRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.SolicitudServicioRepository;
+import com.bienestar.backend.entities.Usuario;
+import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.impl.DisponibilidadServiceImpl;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -38,6 +42,7 @@ class DisponibilidadServiceTests {
     private DisponibilidadRepository disponibilidadRepository;
     private ProveedorRepository proveedorRepository;
     private SolicitudServicioRepository solicitudServicioRepository;
+    private UsuarioRepository usuarioRepository;
     private IDisponibilidadService service;
 
     private static final String PROVEEDOR_ID = "prov-uuid-123";
@@ -47,11 +52,13 @@ class DisponibilidadServiceTests {
         disponibilidadRepository = mock(DisponibilidadRepository.class);
         proveedorRepository = mock(ProveedorRepository.class);
         solicitudServicioRepository = mock(SolicitudServicioRepository.class);
-        service = new DisponibilidadServiceImpl(disponibilidadRepository, proveedorRepository, solicitudServicioRepository);
+        usuarioRepository = mock(UsuarioRepository.class);
+        service = new DisponibilidadServiceImpl(disponibilidadRepository, proveedorRepository, solicitudServicioRepository, usuarioRepository);
 
         Proveedor mockProveedor = new Proveedor();
         mockProveedor.setUsuarioId(PROVEEDOR_ID);
-        when(proveedorRepository.bloquearPorId(PROVEEDOR_ID)).thenReturn(Optional.of(mockProveedor));
+        when(usuarioRepository.findByIdForUpdate(PROVEEDOR_ID)).thenReturn(Optional.of(new Usuario()));
+        when(proveedorRepository.existsById(PROVEEDOR_ID)).thenReturn(true);
         when(proveedorRepository.existsById(PROVEEDOR_ID)).thenReturn(true);
     }
 
@@ -179,7 +186,7 @@ class DisponibilidadServiceTests {
 
     @Test
     void rechazaOperacionCuandoProveedorNoExiste() {
-        when(proveedorRepository.bloquearPorId("prov-inexistente")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByIdForUpdate("prov-inexistente")).thenReturn(Optional.empty());
         when(proveedorRepository.existsById("prov-inexistente")).thenReturn(false);
 
         DisponibilidadRequestDTO request = new DisponibilidadRequestDTO(
@@ -264,8 +271,8 @@ class DisponibilidadServiceTests {
         existente.setId("disp-n-1");
         existente.setProveedorId(PROVEEDOR_ID);
         existente.setTipo("N");
-        existente.setFechaInicio(LocalDate.of(2026, 7, 10));
-        existente.setFechaFin(LocalDate.of(2026, 7, 20));
+        existente.setFechaInicio(LocalDate.now().plusDays(10));
+        existente.setFechaFin(LocalDate.now().plusDays(20));
 
         when(disponibilidadRepository.findByProveedorId(PROVEEDOR_ID)).thenReturn(List.of(existente));
 
@@ -274,8 +281,8 @@ class DisponibilidadServiceTests {
                 null,
                 null,
                 null,
-                LocalDate.of(2026, 7, 15),
-                LocalDate.of(2026, 7, 25)
+                LocalDate.now().plusDays(15),
+                LocalDate.now().plusDays(25)
         );
 
         IllegalArgumentException exception = assertThrows(
@@ -290,7 +297,7 @@ class DisponibilidadServiceTests {
         when(disponibilidadRepository.findByProveedorId(PROVEEDOR_ID)).thenReturn(Collections.emptyList());
         when(solicitudServicioRepository.existsByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
                 eq(PROVEEDOR_ID),
-                eq(List.of("Aceptada")),
+                eq(List.of("Aceptada", "Pendiente", "Sugerida")),
                 any(LocalDateTime.class),
                 any(LocalDateTime.class)
         )).thenReturn(true);
@@ -300,15 +307,15 @@ class DisponibilidadServiceTests {
                 null,
                 null,
                 null,
-                LocalDate.of(2026, 8, 1),
-                LocalDate.of(2026, 8, 5)
+                LocalDate.now().plusDays(30),
+                LocalDate.now().plusDays(35)
         );
 
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
                 () -> service.crear(PROVEEDOR_ID, requestConCitas)
         );
-        assertEquals("No es posible registrar el periodo de no disponibilidad porque existen citas aceptadas en ese horario. Debe cancelarlas o reprogramarlas primero.", exception.getMessage());
+        assertTrue(exception.getMessage().startsWith("No es posible registrar el periodo no disponible"));
         verify(disponibilidadRepository, never()).save(any());
     }
 
@@ -398,5 +405,65 @@ class DisponibilidadServiceTests {
         assertNull(disponibilidad.getId());
         disponibilidad.setId("b6088ce7-13c2-4977-be18-91577037eeaf");
         return disponibilidad;
+    }
+
+    @Test
+    void rechazaHorasFueraDeBloquesDe30FranjasCortasYPeriodosPasadosOLejanos() {
+        when(disponibilidadRepository.findByProveedorId(PROVEEDOR_ID)).thenReturn(Collections.emptyList());
+
+        IllegalArgumentException minutos = assertThrows(IllegalArgumentException.class, () -> service.crear(PROVEEDOR_ID,
+                new DisponibilidadRequestDTO(TipoDisponibilidadDTO.DISPONIBLE, DiaSemanaDTO.LUNES, LocalTime.of(8, 7), LocalTime.of(11, 53), null, null)));
+        assertTrue(minutos.getMessage().contains("bloques de 30 minutos"));
+
+        IllegalArgumentException corta = assertThrows(IllegalArgumentException.class, () -> service.crear(PROVEEDOR_ID,
+                new DisponibilidadRequestDTO(TipoDisponibilidadDTO.DISPONIBLE, DiaSemanaDTO.LUNES, LocalTime.of(9, 0), LocalTime.of(9, 5), null, null)));
+        assertTrue(corta.getMessage().contains("bloques de 30 minutos"));
+
+        IllegalArgumentException pasado = assertThrows(IllegalArgumentException.class, () -> service.crear(PROVEEDOR_ID,
+                new DisponibilidadRequestDTO(TipoDisponibilidadDTO.NO_DISPONIBLE, null, null, null, LocalDate.of(2020, 1, 1), LocalDate.now().plusDays(3))));
+        assertTrue(pasado.getMessage().contains("fecha pasada"));
+
+        IllegalArgumentException lejano = assertThrows(IllegalArgumentException.class, () -> service.crear(PROVEEDOR_ID,
+                new DisponibilidadRequestDTO(TipoDisponibilidadDTO.NO_DISPONIBLE, null, null, null, LocalDate.now().plusDays(1), LocalDate.of(2099, 1, 1))));
+        assertTrue(lejano.getMessage().contains("como máximo"));
+    }
+
+    @Test
+    void noPermiteCambiarElTipoDeUnRegistroExistente() {
+        Disponibilidad franja = new Disponibilidad();
+        franja.setId("disp-d-1");
+        franja.setProveedorId(PROVEEDOR_ID);
+        franja.setTipo("D");
+        franja.setDiaSemana("L");
+        franja.setHoraInicio(LocalTime.of(8, 0));
+        franja.setHoraFin(LocalTime.of(12, 0));
+        when(disponibilidadRepository.findByIdAndProveedorId("disp-d-1", PROVEEDOR_ID)).thenReturn(Optional.of(franja));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> service.actualizar(PROVEEDOR_ID, "disp-d-1",
+                new DisponibilidadRequestDTO(TipoDisponibilidadDTO.NO_DISPONIBLE, null, null, null, LocalDate.now().plusDays(1), LocalDate.now().plusDays(2))));
+        assertTrue(error.getMessage().contains("Elimina el registro"));
+    }
+
+    @Test
+    void noPermiteEliminarUnaFranjaQueDejaUnaCitaAceptadaSinCobertura() {
+        LocalDateTime proximoLunes = LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY)).atTime(10, 0);
+        Disponibilidad franja = new Disponibilidad();
+        franja.setId("disp-d-1");
+        franja.setProveedorId(PROVEEDOR_ID);
+        franja.setTipo("D");
+        franja.setDiaSemana("L");
+        franja.setHoraInicio(LocalTime.of(8, 0));
+        franja.setHoraFin(LocalTime.of(12, 0));
+        when(disponibilidadRepository.findByIdAndProveedorId("disp-d-1", PROVEEDOR_ID)).thenReturn(Optional.of(franja));
+        when(disponibilidadRepository.findByProveedorIdAndTipo(PROVEEDOR_ID, "D")).thenReturn(List.of(franja));
+        SolicitudServicio cita = SolicitudServicio.builder()
+                .id("sol-1").proveedorId(PROVEEDOR_ID).estado("Aceptada")
+                .fechaHoraInicio(proximoLunes).fechaHoraFin(proximoLunes.plusHours(1)).build();
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
+                eq(PROVEEDOR_ID), any(), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(List.of(cita));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> service.eliminar(PROVEEDOR_ID, "disp-d-1"));
+        assertTrue(error.getMessage().contains("quedaría fuera de tu horario"));
+        verify(disponibilidadRepository, never()).delete(any(Disponibilidad.class));
     }
 }

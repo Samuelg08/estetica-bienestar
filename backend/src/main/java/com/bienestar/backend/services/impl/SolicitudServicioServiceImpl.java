@@ -449,46 +449,6 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
     }
 
-    @Override
-    @Transactional
-    public DisponibilidadDTO registrarDisponibilidad(DisponibilidadDTO dto, String proveedorId) {
-        String tipo = dto.getTipo() != null ? dto.getTipo().trim().toUpperCase() : "D";
-        if (!"D".equals(tipo) && !"N".equals(tipo)) {
-            throw new IllegalArgumentException("El tipo debe ser 'D' o 'N'");
-        }
-
-        if ("D".equals(tipo)) {
-            if (dto.getHoraInicio() == null || dto.getHoraFin() == null) {
-                throw new IllegalArgumentException("Las horas de inicio y fin son obligatorias para disponibilidad de tipo 'D'");
-            }
-            if (!dto.getHoraInicio().isBefore(dto.getHoraFin())) {
-                throw new IllegalArgumentException("La hora de inicio debe ser anterior a la hora de fin");
-            }
-            if (dto.getDiaSemana() == null || !List.of("L", "M", "W", "J", "V", "S", "D").contains(dto.getDiaSemana().trim().toUpperCase())) {
-                throw new IllegalArgumentException("El día de la semana debe ser uno de: L, M, W, J, V, S, D");
-            }
-        } else {
-            if (dto.getFechaInicio() == null || dto.getFechaFin() == null) {
-                throw new IllegalArgumentException("Las fechas de inicio y fin son obligatorias para periodos de tipo 'N'");
-            }
-            if (dto.getFechaInicio().isAfter(dto.getFechaFin())) {
-                throw new IllegalArgumentException("La fecha de inicio debe ser anterior o igual a la fecha de fin");
-            }
-        }
-
-        Disponibilidad disponibilidad = Disponibilidad.builder()
-                .proveedorId(proveedorId)
-                .diaSemana(dto.getDiaSemana() != null ? dto.getDiaSemana().trim().toUpperCase() : null)
-                .horaInicio(dto.getHoraInicio())
-                .horaFin(dto.getHoraFin())
-                .fechaInicio(dto.getFechaInicio())
-                .fechaFin(dto.getFechaFin())
-                .tipo(tipo)
-                .build();
-
-        Disponibilidad guardada = disponibilidadRepository.saveAndFlush(disponibilidad);
-        return mapearADisponibilidadDTO(guardada);
-    }
 
     @Override
     @Transactional

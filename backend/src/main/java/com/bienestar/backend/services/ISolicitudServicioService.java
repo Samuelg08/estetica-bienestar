@@ -26,7 +26,6 @@ public interface ISolicitudServicioService {
     List<LocalDate> consultarFechasDisponiblesContrapropuesta(String solicitudId, String proveedorId, LocalDate desde, LocalDate hasta);
     PaginaResponseDTO<SolicitudServicioResponseDTO> consultarSolicitudesCliente(String clienteId, FiltroSolicitudClienteDTO filtro);
     SolicitudServicioResponseDTO consultarDetalleSolicitud(String solicitudId, String clienteId);
-    DisponibilidadDTO registrarDisponibilidad(DisponibilidadDTO dto, String proveedorId);
     SolicitudServicioResponseDTO aceptarSolicitud(String solicitudId, String usuarioAutenticadoId, AceptarSolicitudDTO request);
     SolicitudServicioResponseDTO rechazarSolicitud(String solicitudId, String usuarioAutenticadoId, RechazarSolicitudDTO request);
     SolicitudServicioResponseDTO proponerContrapropuesta(String solicitudId, String usuarioAutenticadoId, ContrapropuestaSolicitudDTO request);

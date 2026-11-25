@@ -93,8 +93,19 @@ npm --prefix frontend run check
 
 | # | Estado | Qué se hizo |
 |---|---|---|
+| #20 | Hecho | Eliminado el endpoint viejo `POST /api/solicitudes/disponibilidad` (y su método en `SolicitudServicioServiceImpl`); el frontend no lo usaba. La disponibilidad solo se crea por `/api/providers/availability`, que sí valida todo. |
+| #21 | Backend listo | Las franjas `DISPONIBLE` solo aceptan horas en punto o y media (`08:00`, `08:30`), sin segundos. |
+| #22 | Backend listo | Duración mínima de una franja: 30 minutos (`09:00–09:05` se rechaza). |
+| #23 | Backend listo | Al crear o editar una franja que toca a otra del mismo día (`08:00–10:00` + `10:00–12:00`) se fusionan en un solo registro (`08:00–12:00`), así el cálculo de horarios ya ve el bloque completo. |
+| #24 | Backend listo | No se puede editar ni eliminar una franja si deja fuera de horario una cita `Aceptada` o una solicitud `Pendiente`/`Sugerida` futura (se fusionan franjas contiguas al revisar la cobertura). |
+| #25 | Backend listo | `NO_DISPONIBLE`: no puede empezar en el pasado ni pasar de 1 año desde hoy; tampoco se puede crear si hay citas `Aceptada` **o solicitudes `Pendiente`/`Sugerida`** en esas fechas. |
+| #26 | Hecho | `DisponibilidadServiceImpl` bloquea la fila de `usuarios` (`findByIdForUpdate`), igual que `SolicitudServicioServiceImpl`, para que aceptar una cita y crear un bloqueo no se crucen. |
+| #27 | Hecho | Un `PUT` no puede cambiar el tipo (horario semanal ↔ periodo no disponible); hay que eliminar y crear. |
 
 ## Decisiones tomadas
+- **Franja mínima (#22):** 30 minutos (igual que la duración mínima de un servicio).
+- **Horizonte de bloqueos (#25):** máximo 1 año desde hoy. Al editar un periodo que ya empezó se permite conservar su fecha inicial.
+- **Fusión (#23):** se hace al guardar. Las franjas contiguas que ya existían en una base vieja se fusionan la próxima vez que se edite alguna de ellas. El cálculo de horarios en `SolicitudServicioServiceImpl` (Persona 5) no se tocó.
 
 ## Pendientes y coordinación
 

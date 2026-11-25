@@ -95,9 +95,13 @@ npm --prefix frontend run check
 |---|---|---|
 | #04 | Backend listo | El teléfono del proveedor ya no viaja en el perfil público ni en la ficha del servicio (`telefono: null`), salvo para el cliente que tiene una cita **Aceptada** con ese proveedor. |
 | #12 | Backend listo | Catálogo, lista de especialistas y lista del formulario de reserva solo muestran proveedores con servicios activos, al menos una zona y al menos un horario `DISPONIBLE`. |
-| #42 | Backend listo | Cada servicio del catálogo trae `imagenPortadaUrl` (la primera foto según el orden del proveedor). |
-| #48 | Backend listo | Categorías centralizadas en `CategoriasServicio.java` y nuevo `GET /api/catalog/categories` (para cualquier usuario con sesión). La búsqueda por categoría ignora mayúsculas y tildes (`cuidado facial` funciona) y una categoría que no existe responde 400 en vez de `[]`. |
-| #57 | Backend listo | `%` y `_` en la búsqueda se buscan como texto (ya no traen todo el catálogo). |
+| #42 | Hecho | Las tarjetas del catálogo muestran la foto de portada (si no carga, se oculta). Cada servicio del catálogo trae `imagenPortadaUrl` (la primera foto según el orden del proveedor). |
+| #48 | Hecho | El catálogo carga las categorías desde la API. |
+| #48 (backend) | Hecho | Categorías centralizadas en `CategoriasServicio.java` y nuevo `GET /api/catalog/categories` (para cualquier usuario con sesión). La búsqueda por categoría ignora mayúsculas y tildes (`cuidado facial` funciona) y una categoría que no existe responde 400 en vez de `[]`. |
+| #57 | Hecho | Las búsquedas anteriores se cancelan con `AbortController` (una respuesta lenta ya no pisa la nueva). El contador muestra "N resultados de M en catálogo". |
+| #57 (backend) | Hecho | `%` y `_` en la búsqueda se buscan como texto (ya no traen todo el catálogo). |
+| #56 | Parcial | Catálogo: filtro por zona, precio máximo y paginación de 9 en 9 (en el navegador). Ver ficha: botón de reservar (siguiente commit). |
+| #58 | Parcial | La tarjeta ya no repite el nombre del proveedor: arriba muestra su título profesional y la duración; abajo "Ofrecido por …". |
 | #20 | Hecho | Eliminado el endpoint viejo `POST /api/solicitudes/disponibilidad` (y su método en `SolicitudServicioServiceImpl`); el frontend no lo usaba. La disponibilidad solo se crea por `/api/providers/availability`, que sí valida todo. |
 | #21 | Backend listo | Las franjas `DISPONIBLE` solo aceptan horas en punto o y media (`08:00`, `08:30`), sin segundos. |
 | #22 | Backend listo | Duración mínima de una franja: 30 minutos (`09:00–09:05` se rechaza). |
@@ -108,6 +112,8 @@ npm --prefix frontend run check
 | #27 | Hecho | Un `PUT` no puede cambiar el tipo (horario semanal ↔ periodo no disponible); hay que eliminar y crear. |
 
 ## Decisiones tomadas
+- **Paginación y filtros (#56):** se hacen en el navegador sobre los resultados de la búsqueda (el catálogo es pequeño); no se cambió la API a páginas.
+- **Categorías en el formulario del proveedor (#48):** `ServiceForm` mantiene la lista tipada en TypeScript (es el mismo conjunto que `CategoriasServicio.java`); el catálogo del cliente la pide a `GET /api/catalog/categories`.
 - **Franja mínima (#22):** 30 minutos (igual que la duración mínima de un servicio).
 - **Horizonte de bloqueos (#25):** máximo 1 año desde hoy. Al editar un periodo que ya empezó se permite conservar su fecha inicial.
 - **Fusión (#23):** se hace al guardar. Las franjas contiguas que ya existían en una base vieja se fusionan la próxima vez que se edite alguna de ellas. El cálculo de horarios en `SolicitudServicioServiceImpl` (Persona 5) no se tocó.

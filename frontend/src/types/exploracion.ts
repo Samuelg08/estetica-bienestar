@@ -16,5 +16,6 @@ export interface ServicioExploracion {
     proveedorId: string;
     proveedorNombre: string;
     proveedorTitulo: string;
+    imagenPortadaUrl: string | null;
     zonasCobertura: string[];
 }

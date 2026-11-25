@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { fade, fly } from 'svelte/transition';
-    import { buscarServicios, listarProveedoresDisponibles } from '../services/exploracion';
+    import { buscarServicios, listarCategorias, listarProveedoresDisponibles } from '../services/exploracion';
     import type { ProveedorDisponible, ServicioExploracion } from '../types/exploracion';
     import { transicionEntradaVista, transicionSuave, transicionTarjetaEscalonada } from '../lib/motion';
 
@@ -26,18 +26,32 @@
     let errorProveedores = $state<string | null>(null);
     let errorBusqueda = $state<string | null>(null);
 
-    const categorias = [
+    const SERVICIOS_POR_PAGINA = 9;
+    let categorias = $state<string[]>([
         'Masajes Corporales',
         'Cuidado Facial',
         'Manicura & Pedicura',
         'Depilación',
         'Terapias Holísticas'
-    ];
+    ]);
+    let totalCatalogo = $state<number | null>(null);
+    let imagenesFallidas = $state<Record<string, boolean>>({});
+    let filtroZona = $state('');
+    let precioMaximo = $state<number | null>(null);
+    let pagina = $state(1);
+    let controladorBusqueda: AbortController | null = null;
+    let zonasDisponibles = $derived([...new Set(servicios.flatMap((servicio) => servicio.zonasCobertura ?? []))].sort((a, b) => a.localeCompare(b, 'es')));
+    let serviciosFiltrados = $derived(servicios.filter((servicio) =>
+        (!filtroZona || (servicio.zonasCobertura ?? []).includes(filtroZona))
+        && (precioMaximo === null || precioMaximo <= 0 || servicio.precio <= precioMaximo)
+    ));
+    let totalPaginas = $derived(Math.max(1, Math.ceil(serviciosFiltrados.length / SERVICIOS_POR_PAGINA)));
+    let serviciosPagina = $derived(serviciosFiltrados.slice((Math.min(pagina, totalPaginas) - 1) * SERVICIOS_POR_PAGINA, Math.min(pagina, totalPaginas) * SERVICIOS_POR_PAGINA));
 
     const formatoPrecio = new Intl.NumberFormat('es-CO', {
         style: 'currency',
         currency: 'COP',
-        maximumFractionDigits: 2
+        maximumFractionDigits: 0
     });
 
     const esqueletosCatalogo = [0, 1, 2, 3, 4, 5];
@@ -46,6 +60,9 @@
     onMount(() => {
         void cargarProveedores();
         void buscar();
+        void listarCategorias(accessToken).then((lista) => {
+            if (lista.length > 0) categorias = lista;
+        }).catch(() => undefined);
     });
 
     async function cargarProveedores(): Promise<void> {
@@ -62,15 +79,23 @@
 
     async function buscar(event?: SubmitEvent): Promise<void> {
         event?.preventDefault();
+        controladorBusqueda?.abort();
+        const controlador = new AbortController();
+        controladorBusqueda = controlador;
         buscando = true;
         errorBusqueda = null;
         try {
-            servicios = await buscarServicios(accessToken, { nombre, categoria });
+            const resultado = await buscarServicios(accessToken, { nombre, categoria }, controlador.signal);
+            if (controlador.signal.aborted) return;
+            servicios = resultado;
+            pagina = 1;
+            if (!nombre.trim() && !categoria) totalCatalogo = resultado.length;
         } catch (e) {
+            if (controlador.signal.aborted) return;
             servicios = [];
             errorBusqueda = e instanceof Error ? e.message : 'Error';
         } finally {
-            buscando = false;
+            if (controladorBusqueda === controlador) buscando = false;
         }
     }
 
@@ -158,7 +183,7 @@
 
             <div class="flex items-center gap-3">
                 <div class="px-3.5 py-2 rounded-xl bg-[#20202B] border border-[#34313F] text-xs text-[#A5A1B3]">
-                    <span class="font-bold text-[#F7F5FC]">{buscando ? '…' : servicios.length}</span> servicios en catálogo
+                    <span class="font-bold text-[#F7F5FC]">{buscando ? '…' : serviciosFiltrados.length}</span> {serviciosFiltrados.length === 1 ? 'resultado' : 'resultados'}{#if totalCatalogo !== null} de <span class="font-bold text-[#F7F5FC]">{totalCatalogo}</span> en catálogo{/if}
                 </div>
                 <div class="px-3.5 py-2 rounded-xl bg-[#20202B] border border-[#34313F] text-xs text-[#A5A1B3]">
                     <span class="font-bold text-[#35D6D0]">{cargandoProveedores ? '…' : proveedores.length}</span> especialistas activos
@@ -355,8 +380,30 @@
                 {/if}
             </div>
         {:else}
+            <div class="flex flex-wrap items-end gap-3 mt-6">
+                <div>
+                    <label for="filtro-zona" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Zona</label>
+                    <select id="filtro-zona" bind:value={filtroZona} onchange={() => (pagina = 1)} class="px-3 py-2 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] cursor-pointer">
+                        <option value="">Todas las zonas</option>
+                        {#each zonasDisponibles as zona (zona)}
+                            <option value={zona}>{zona}</option>
+                        {/each}
+                    </select>
+                </div>
+                <div>
+                    <label for="filtro-precio" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Precio máximo (COP)</label>
+                    <input id="filtro-precio" type="number" min="0" step="10000" bind:value={precioMaximo} oninput={() => (pagina = 1)} placeholder="Sin límite" class="w-40 px-3 py-2 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF]" />
+                </div>
+                {#if totalPaginas > 1}
+                    <nav class="flex items-center gap-2 ml-auto" aria-label="Páginas del catálogo">
+                        <button type="button" onclick={() => (pagina = Math.max(1, pagina - 1))} disabled={pagina <= 1} class="motion-btn px-3 py-2 rounded-xl border border-[#34313F] text-xs font-bold text-[#A5A1B3] hover:text-[#F7F5FC] disabled:opacity-50 cursor-pointer">← Anterior</button>
+                        <span class="text-xs text-[#A5A1B3]">Página {Math.min(pagina, totalPaginas)} de {totalPaginas}</span>
+                        <button type="button" onclick={() => (pagina = Math.min(totalPaginas, pagina + 1))} disabled={pagina >= totalPaginas} class="motion-btn px-3 py-2 rounded-xl border border-[#34313F] text-xs font-bold text-[#A5A1B3] hover:text-[#F7F5FC] disabled:opacity-50 cursor-pointer">Siguiente →</button>
+                    </nav>
+                {/if}
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mt-6">
-                {#each servicios as servicio, indice (servicio.id)}
+                {#each serviciosPagina as servicio, indice (servicio.id)}
                     {@const acento = estiloAcentoCategoria(servicio.categoria)}
                     {@const activo = servicioActivoId === servicio.id}
                     <article
@@ -378,7 +425,7 @@
                                             {servicio.categoria}
                                         </span>
                                         <p class="text-[11px] text-[#A5A1B3] font-medium pl-1">
-                                            Especialista: <span class="text-[#F7F5FC] font-semibold">{servicio.proveedorNombre}</span>
+                                            {servicio.proveedorTitulo?.trim() || 'Perfil profesional sin completar'} · {servicio.duracionMinutos} min
                                         </p>
                                     </div>
                                     <div class={`w-11 h-11 rounded-2xl bg-[#101017]/60 border border-[#34313F] group-hover:border-[#8060FF]/60 flex items-center justify-center transition-colors ${acento.icono}`}>
@@ -388,6 +435,9 @@
                                     </div>
                                 </div>
                             </div>
+                            {#if servicio.imagenPortadaUrl && !imagenesFallidas[servicio.id]}
+                                <img src={servicio.imagenPortadaUrl} alt={`Foto de ${servicio.nombre}`} loading="lazy" class="w-full h-36 object-cover border-b border-[#34313F]" onerror={() => { imagenesFallidas = { ...imagenesFallidas, [servicio.id]: true }; }} />
+                            {/if}
 
                             <div class="p-5">
                                 <div class="flex justify-between items-start gap-3">

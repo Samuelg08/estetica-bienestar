@@ -4,6 +4,7 @@
     import type { AuthResponse } from '../types/auth';
     import { transicionEntradaVista, transicionSuave } from '../lib/motion';
     import InputContrasena from '../components/InputContrasena.svelte';
+    import { MENSAJE_CORREO, PATRON_CORREO } from '../lib/validacion';
 
     let { onSuccess } = $props<{ onSuccess: (session: AuthResponse) => void }>();
 
@@ -20,9 +21,7 @@
 
         const correoLimpio = correo.trim();
         if (!correoLimpio) errores.correo = 'Ingresa tu correo electrónico.';
-        else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)) {
-            errores.correo = 'Ingresa un correo electrónico válido.';
-        }
+        else if (!PATRON_CORREO.test(correoLimpio)) errores.correo = MENSAJE_CORREO;
         if (!contrasena) errores.contrasena = 'Ingresa tu contraseña.';
         if (Object.keys(errores).length > 0) return;
 

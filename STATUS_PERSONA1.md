@@ -19,7 +19,7 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 | #78 | Hecho | Registro: al cambiar el rol se limpian errores y mensajes; al escribir en un campo se borra su error; los campos con error se marcan con borde magenta `#FF5597`; tras registrarse aparece el botón **Ir a iniciar sesión**. |
 | #79 | Hecho | El desplegable de zonas se cierra al salir del campo (clic o Tab fuera), en Registro y en Perfil del proveedor. |
 | #81 | Backend listo | Login y `/api/auth/me` devuelven `nombre` y `apellido`. `JwtConfig` rechaza tokens sin `sub`. Eliminados `IUsuarioRepository` y `Rol.java` (sin uso) y el `PUT /api/providers/profile/{id}` duplicado (el frontend usa `PUT /api/providers/profile`). |
-| #77 | Hecho | Correo con dominio y punto (`prueba@localhost` se rechaza) en registro, login y recuperación. |
+| #77 | Hecho | Correo con dominio y punto (`prueba@localhost` se rechaza) en registro, login y recuperación, con la misma regla en el frontend. "Recuperar contraseña" valida el formato y bloquea el reenvío durante 60 segundos. |
 
 ## Decisiones tomadas
 - **Contraseña (#76):** además de prohibir espacios, se exige mayúscula + minúscula + número para que `1234567a` deje de ser válida. Las cuentas existentes siguen entrando: la política solo se aplica al crear o cambiar contraseña.

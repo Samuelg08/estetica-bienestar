@@ -1,21 +1,49 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { solicitarRecuperacion } from '../services/auth';
   import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+  import { MENSAJE_CORREO, PATRON_CORREO } from './validacion';
+
+  const ESPERA_REENVIO_SEGUNDOS = 60;
 
   let correo = $state('');
   let mensaje = $state('');
   let error = $state('');
   let cargando = $state(false);
+  let segundosEspera = $state(0);
+  let temporizador: ReturnType<typeof setInterval> | null = null;
+
+  function iniciarEspera(): void {
+    segundosEspera = ESPERA_REENVIO_SEGUNDOS;
+    if (temporizador) clearInterval(temporizador);
+    temporizador = setInterval(() => {
+      segundosEspera -= 1;
+      if (segundosEspera <= 0 && temporizador) {
+        clearInterval(temporizador);
+        temporizador = null;
+      }
+    }, 1000);
+  }
+
+  onDestroy(() => {
+    if (temporizador) clearInterval(temporizador);
+  });
 
   async function handleSolicitar(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     mensaje = '';
     error = '';
+    if (segundosEspera > 0) return;
+    if (!PATRON_CORREO.test(correo)) {
+      error = MENSAJE_CORREO;
+      return;
+    }
     cargando = true;
 
     try {
       mensaje = await solicitarRecuperacion(correo.trim());
+      iniciarEspera();
     } catch (err) {
       if (err instanceof TypeError) {
         error = 'No se pudo conectar con el servidor backend.';
@@ -39,7 +67,7 @@
     <p class="text-xs text-[#A5A1B3] mt-1">Ingresa tu correo registrado para enviarte las instrucciones de acceso.</p>
   </div>
 
-  <form onsubmit={handleSolicitar} class="space-y-4">
+  <form onsubmit={handleSolicitar} class="space-y-4" novalidate>
     <div>
       <label for="correo" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
         Correo Electrónico
@@ -48,6 +76,7 @@
         id="correo"
         type="email"
         bind:value={correo}
+        maxlength="50"
         placeholder="ejemplo@correo.com"
         required
         class="w-full px-4 py-2.5 text-sm bg-[#20202B] border border-[#34313F] rounded-xl text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors"
@@ -68,10 +97,10 @@
 
     <button
       type="submit"
-      disabled={cargando}
+      disabled={cargando || segundosEspera > 0}
       class="motion-btn w-full py-3 px-4 bg-[#8060FF] hover:bg-[#6f4ef2] text-[#F7F5FC] text-xs font-bold tracking-wider uppercase rounded-xl disabled:opacity-50 cursor-pointer"
     >
-      {cargando ? 'Enviando...' : 'Enviar Enlace de Recuperación'}
+      {cargando ? 'Enviando...' : segundosEspera > 0 ? `Puedes reenviar en ${segundosEspera} s` : 'Enviar Enlace de Recuperación'}
     </button>
   </form>
 

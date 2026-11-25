@@ -24,6 +24,8 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
     List<SolicitudServicio> findByClienteId(String clienteId);
 
     boolean existsByClienteIdAndServicioId(String clienteId, String servicioId);
+
+    boolean existsByClienteIdAndProveedorIdAndEstado(String clienteId, String proveedorId, String estado);
     List<SolicitudServicio> findByProveedorId(String proveedorId);
     Page<SolicitudServicio> findByClienteId(String clienteId, Pageable pageable);
     Page<SolicitudServicio> findByClienteIdAndEstado(String clienteId, String estado, Pageable pageable);

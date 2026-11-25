@@ -658,6 +658,7 @@ class SolicitudServicioServiceTests {
         when(proveedorRepository.findAll()).thenReturn(List.of(proveedor));
         when(servicioRepository.findByProveedorId(proveedorId)).thenReturn(List.of(servicio));
         when(perfilProveedorRepository.findById(proveedorId)).thenReturn(Optional.of(perfil));
+        when(disponibilidadRepository.existsByProveedorIdAndTipo(proveedorId, "D")).thenReturn(true);
 
         List<ProveedorResumenDTO> lista = service.listarProveedoresDisponibles();
 

@@ -6,10 +6,13 @@ import com.bienestar.backend.dto.InsumoResponseDTO;
 import com.bienestar.backend.dto.MultimediaResponseDTO;
 import com.bienestar.backend.dto.ProveedorDisponibleResponseDTO;
 import com.bienestar.backend.dto.ServicioExploracionResponseDTO;
+import com.bienestar.backend.dto.CategoriasServicio;
+import com.bienestar.backend.exceptions.ValidacionNegocioException;
 import com.bienestar.backend.entities.PerfilProveedor;
 import com.bienestar.backend.entities.Proveedor;
 import com.bienestar.backend.entities.Servicio;
 import com.bienestar.backend.entities.ZonaAtencion;
+import com.bienestar.backend.repositories.DisponibilidadRepository;
 import com.bienestar.backend.repositories.InsumoRepository;
 import com.bienestar.backend.repositories.MultimediaRepository;
 import com.bienestar.backend.repositories.PerfilProveedorRepository;
@@ -37,6 +40,7 @@ public class ExploracionServiceImpl implements IExploracionService {
     private final MultimediaRepository multimediaRepository;
     private final InsumoRepository insumoRepository;
     private final SolicitudServicioRepository solicitudServicioRepository;
+    private final DisponibilidadRepository disponibilidadRepository;
 
     public ExploracionServiceImpl(
             ServicioRepository servicioRepository,
@@ -44,8 +48,10 @@ public class ExploracionServiceImpl implements IExploracionService {
             PerfilProveedorRepository perfilProveedorRepository,
             MultimediaRepository multimediaRepository,
             InsumoRepository insumoRepository,
-            SolicitudServicioRepository solicitudServicioRepository
+            SolicitudServicioRepository solicitudServicioRepository,
+            DisponibilidadRepository disponibilidadRepository
     ) {
+        this.disponibilidadRepository = disponibilidadRepository;
         this.solicitudServicioRepository = solicitudServicioRepository;
         this.servicioRepository = servicioRepository;
         this.proveedorRepository = proveedorRepository;
@@ -60,7 +66,10 @@ public class ExploracionServiceImpl implements IExploracionService {
         List<Servicio> serviciosActivos = servicioRepository.buscarActivos(null, null);
         Map<String, Long> cantidad = serviciosActivos.stream()
                 .collect(Collectors.groupingBy(Servicio::getProveedorId, Collectors.counting()));
+        Map<String, PerfilProveedor> perfiles = perfilProveedorRepository.findAllById(cantidad.keySet()).stream()
+                .collect(Collectors.toMap(PerfilProveedor::getProveedorId, Function.identity()));
         return proveedorRepository.findAllById(cantidad.keySet()).stream()
+                .filter(p -> proveedorAtiende(perfiles.get(p.getUsuarioId()), p.getUsuarioId()))
                 .sorted(Comparator.comparing(Proveedor::getNombreCompleto, String.CASE_INSENSITIVE_ORDER))
                 .map(p -> new ProveedorDisponibleResponseDTO(
                         p.getUsuarioId(),
@@ -75,7 +84,13 @@ public class ExploracionServiceImpl implements IExploracionService {
     @Override
     @Transactional(readOnly = true)
     public List<ServicioExploracionResponseDTO> buscarServicios(String nombre, String categoria) {
-        List<Servicio> servicios = servicioRepository.buscarActivos(normalizar(nombre), normalizar(categoria));
+        String categoriaFiltro = null;
+        if (normalizar(categoria) != null) {
+            categoriaFiltro = CategoriasServicio.canonica(categoria).orElseThrow(() -> new ValidacionNegocioException(
+                    "La categoría no existe",
+                    Map.of("categoria", "Usa una de estas categorías: " + String.join(", ", CategoriasServicio.TODAS))));
+        }
+        List<Servicio> servicios = servicioRepository.buscarActivos(escaparComodines(normalizar(nombre)), categoriaFiltro);
         Set<String> proveedorIds = servicios.stream()
                 .map(Servicio::getProveedorId)
                 .collect(Collectors.toSet());
@@ -84,7 +99,11 @@ public class ExploracionServiceImpl implements IExploracionService {
         Map<String, PerfilProveedor> perfiles = perfilProveedorRepository.findAllById(proveedorIds).stream()
                 .collect(Collectors.toMap(PerfilProveedor::getProveedorId, Function.identity()));
 
-        return servicios.stream().map(s -> {
+        Set<String> proveedoresQueAtienden = proveedorIds.stream()
+                .filter(id -> proveedorAtiende(perfiles.get(id), id))
+                .collect(Collectors.toSet());
+
+        return servicios.stream().filter(s -> proveedoresQueAtienden.contains(s.getProveedorId())).map(s -> {
             Proveedor p = proveedores.get(s.getProveedorId());
             PerfilProveedor perfil = perfiles.get(s.getProveedorId());
             List<String> zonas = resolverZonasProveedor(perfil, p);
@@ -98,6 +117,7 @@ public class ExploracionServiceImpl implements IExploracionService {
                     s.getProveedorId(),
                     p == null ? "Proveedor" : p.getNombreCompleto(),
                     p == null ? "" : p.getTituloProfesional(),
+                    imagenPortada(s.getId()),
                     zonas
             );
         }).toList();
@@ -105,7 +125,7 @@ public class ExploracionServiceImpl implements IExploracionService {
 
     @Override
     @Transactional(readOnly = true)
-    public DetalleProveedorPublicoDTO obtenerPerfilProveedor(String proveedorId) {
+    public DetalleProveedorPublicoDTO obtenerPerfilProveedor(String proveedorId, String clienteId) {
         String idLimpio = normalizar(proveedorId);
         if (idLimpio == null) {
             throw new EntityNotFoundException("El proveedor solicitado no fue encontrado.");
@@ -130,6 +150,7 @@ public class ExploracionServiceImpl implements IExploracionService {
                         proveedor.getUsuarioId(),
                         proveedor.getNombreCompleto(),
                         proveedor.getTituloProfesional(),
+                        imagenPortada(s.getId()),
                         zonas
                 ))
                 .toList();
@@ -140,7 +161,7 @@ public class ExploracionServiceImpl implements IExploracionService {
                 proveedor.getNombreCompleto(),
                 proveedor.getTituloProfesional(),
                 proveedor.getAniosExperiencia(),
-                proveedor.getTelefono(),
+                telefonoVisible(clienteId, proveedor),
                 descripcionProf,
                 perfil != null ? perfil.getEspecialidades() : null,
                 zonas,
@@ -185,13 +206,44 @@ public class ExploracionServiceImpl implements IExploracionService {
                 proveedor.getNombreCompleto(),
                 proveedor.getTituloProfesional(),
                 proveedor.getAniosExperiencia(),
-                proveedor.getTelefono(),
+                telefonoVisible(clienteId, proveedor),
                 descripcionProf,
                 perfil != null ? perfil.getEspecialidades() : null,
                 zonas,
                 multimedia,
                 insumos
         );
+    }
+
+    @Override
+    public List<String> listarCategorias() {
+        return CategoriasServicio.TODAS;
+    }
+
+    private boolean proveedorAtiende(PerfilProveedor perfil, String proveedorId) {
+        boolean tieneZonas = perfil != null && perfil.getZonasAtencion() != null && !perfil.getZonasAtencion().isEmpty();
+        return tieneZonas && disponibilidadRepository.existsByProveedorIdAndTipo(proveedorId, "D");
+    }
+
+    private String escaparComodines(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    private String imagenPortada(String servicioId) {
+        return multimediaRepository.findByServicioIdOrderByOrdenAscNombreAsc(servicioId).stream()
+                .filter(recurso -> "F".equals(recurso.getTipo()))
+                .map(recurso -> recurso.getUrl())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String telefonoVisible(String clienteId, Proveedor proveedor) {
+        boolean tieneCitaAceptada = clienteId != null
+                && solicitudServicioRepository.existsByClienteIdAndProveedorIdAndEstado(clienteId, proveedor.getUsuarioId(), "Aceptada");
+        return tieneCitaAceptada ? proveedor.getTelefono() : null;
     }
 
     private boolean clienteTieneSolicitud(String clienteId, String servicioId) {

@@ -31,7 +31,7 @@ public class ServicioRequestDTO {
 
     @NotBlank(message = "La categoría es obligatoria")
     @Pattern(
-            regexp = "Masajes Corporales|Cuidado Facial|Manicura & Pedicura|Depilación|Terapias Holísticas",
+            regexp = CategoriasServicio.REGEX,
             message = "La categoría debe corresponder a una opción permitida de estética y bienestar"
     )
     private String categoria;

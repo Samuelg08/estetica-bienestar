@@ -11,6 +11,8 @@ import java.util.List;
 public interface DisponibilidadRepository extends JpaRepository<Disponibilidad, String> {
     List<Disponibilidad> findByProveedorId(String proveedorId);
     List<Disponibilidad> findByProveedorIdAndTipo(String proveedorId, String tipo);
+
+    boolean existsByProveedorIdAndTipo(String proveedorId, String tipo);
     List<Disponibilidad> findByProveedorIdAndTipoAndDiaSemana(String proveedorId, String tipo, String diaSemana);
     boolean existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
             String proveedorId, String tipo, LocalDate fechaFin, LocalDate fechaInicio);

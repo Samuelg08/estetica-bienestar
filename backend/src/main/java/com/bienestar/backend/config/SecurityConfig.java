@@ -45,6 +45,7 @@ public class SecurityConfig {
                                 "/api/providers/availability",
                                 "/api/providers/availability/**"
                         ).hasRole("PROVEEDOR")
+                        .requestMatchers(HttpMethod.GET, "/api/catalog/categories").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/providers", "/api/providers/*", "/api/services", "/api/catalog/**").hasRole("CLIENTE")
                         .requestMatchers(HttpMethod.PATCH, "/api/solicitudes/*/completar").hasRole("PROVEEDOR")
                         .requestMatchers(HttpMethod.GET, "/api/solicitudes/*/slots-contrapropuesta").hasRole("PROVEEDOR")

@@ -184,7 +184,10 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                     .descripcionPerfil(obtenerDescripcionProveedor(proveedor.getId()))
                     .servicios(serviciosActivos)
                     .build();
-        }).toList();
+        }).filter(resumen -> !resumen.getServicios().isEmpty()
+                && resumen.getZonasAtencion() != null && !resumen.getZonasAtencion().isEmpty()
+                && disponibilidadRepository.existsByProveedorIdAndTipo(resumen.getId(), "D"))
+                .toList();
     }
 
     @Override

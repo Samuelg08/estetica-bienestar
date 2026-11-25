@@ -93,6 +93,11 @@ npm --prefix frontend run check
 
 | # | Estado | Qué se hizo |
 |---|---|---|
+| #04 | Backend listo | El teléfono del proveedor ya no viaja en el perfil público ni en la ficha del servicio (`telefono: null`), salvo para el cliente que tiene una cita **Aceptada** con ese proveedor. |
+| #12 | Backend listo | Catálogo, lista de especialistas y lista del formulario de reserva solo muestran proveedores con servicios activos, al menos una zona y al menos un horario `DISPONIBLE`. |
+| #42 | Backend listo | Cada servicio del catálogo trae `imagenPortadaUrl` (la primera foto según el orden del proveedor). |
+| #48 | Backend listo | Categorías centralizadas en `CategoriasServicio.java` y nuevo `GET /api/catalog/categories` (para cualquier usuario con sesión). La búsqueda por categoría ignora mayúsculas y tildes (`cuidado facial` funciona) y una categoría que no existe responde 400 en vez de `[]`. |
+| #57 | Backend listo | `%` y `_` en la búsqueda se buscan como texto (ya no traen todo el catálogo). |
 | #20 | Hecho | Eliminado el endpoint viejo `POST /api/solicitudes/disponibilidad` (y su método en `SolicitudServicioServiceImpl`); el frontend no lo usaba. La disponibilidad solo se crea por `/api/providers/availability`, que sí valida todo. |
 | #21 | Backend listo | Las franjas `DISPONIBLE` solo aceptan horas en punto o y media (`08:00`, `08:30`), sin segundos. |
 | #22 | Backend listo | Duración mínima de una franja: 30 minutos (`09:00–09:05` se rechaza). |
@@ -108,5 +113,6 @@ npm --prefix frontend run check
 - **Fusión (#23):** se hace al guardar. Las franjas contiguas que ya existían en una base vieja se fusionan la próxima vez que se edite alguna de ellas. El cálculo de horarios en `SolicitudServicioServiceImpl` (Persona 5) no se tocó.
 
 ## Pendientes y coordinación
+- **Persona 5:** `SolicitudServicioServiceImpl.listarProveedoresDisponibles` ahora filtra proveedores sin servicios activos, zonas u horarios (#12).
 
 ## Pasos de prueba en el navegador

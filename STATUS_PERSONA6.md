@@ -93,21 +93,25 @@ npm --prefix frontend run check
 
 | # | Estado | Qué se hizo |
 |---|---|---|
-| #01 | Backend listo | Solicitudes recibidas y agenda traen `clienteNombre` siempre y `clienteTelefono` cuando la cita está `Aceptada` o `Completada`. |
+| #01 | Hecho | "Solicitudes recibidas" muestra "Cliente: …" en la lista y, en el detalle, nombre y teléfono (este solo tras aceptar). Backend: Solicitudes recibidas y agenda traen `clienteNombre` siempre y `clienteTelefono` cuando la cita está `Aceptada` o `Completada`. |
 | #02 | Hecho | "Mis Solicitudes" muestra "con {especialista}" en la lista y, en el detalle, nombre, título y teléfono (este solo con cita aceptada). Backend: "Mis solicitudes" trae `proveedorNombre` y `proveedorTitulo`; `proveedorTelefono` solo cuando la cita está `Aceptada` o `Completada`. |
 | #93 | Hecho | Se quitó el filtro muerto "Contrapropuesta"; tras cancelar se recarga la lista (respeta el filtro activo); el botón "Aceptar horario propuesto" se desactiva si la propuesta expiró; el detalle muestra información complementaria, observaciones, fecha de completada y nota de cierre. |
 | #03 | Backend listo | La agenda incluye `informacionComplementaria` (torre/apto), `observaciones` del cliente y `servicioPrecio`. |
+| #35 | Ya estaba en `main` | La contrapropuesta ya muestra un calendario con las fechas y horarios libres del proveedor (`/fechas-disponibles-contrapropuesta` y `/slots-contrapropuesta`, permitidos al proveedor dueño), sin `datetime-local` a ciegas. |
+| #92 | Hecho | Filtro por estado con conteos y paginación de 10 en 10 (en el navegador); **Actualizar** también refresca el detalle abierto; si falla abrir otra solicitud se limpia el detalle anterior. Los errores de las acciones ya salían junto a los botones. |
 | #15 | Hecho | Una contrapropuesta `Sugerida` vigente reserva su horario: no aparece en los horarios libres, no se puede crear otra solicitud ni otra contrapropuesta encima (con el margen de 30 min). Si ya existían dos ofertas cruzadas (datos viejos), gana la primera que se acepte. |
 | #16 | Hecho | Solo se puede marcar `Completada` a partir de la hora de inicio de la cita. |
 | #17 | Hecho | Nueva columna `solicitudes_servicio.observaciones_cierre` (migración `009`): la nota del proveedor al completar va ahí y ya no pisa las `observaciones` del cliente. |
 | #18 | Hecho | Cancelar usa bloqueo (`SELECT … FOR UPDATE`) y no permite cancelar una cita `Aceptada` que ya inició o pasó. |
 | #19 | Ya estaba en `main` | El proveedor solo puede cancelar citas `Aceptada` (HU-17). Se quitaron los comentarios que quedaban en ese método. |
-| #36 | Backend listo | El proveedor puede **ajustar** su contrapropuesta mientras siga `Sugerida`. Una propuesta cuya hora ya pasó se considera expirada: no se puede aceptar (solo rechazar/cancelar) y deja de reservar el horario. |
+| #36 | Parcial | **Falta la pantalla** para que el proveedor ajuste una propuesta `Sugerida` (hoy solo por API: `PATCH /api/solicitudes/{id}/contrapropuesta`). Backend: El proveedor puede **ajustar** su contrapropuesta mientras siga `Sugerida`. Una propuesta cuya hora ya pasó se considera expirada: no se puede aceptar (solo rechazar/cancelar) y deja de reservar el horario. |
 | #37 | Hecho | Se retiró el campo muerto `observaciones` de `AceptarSolicitudDTO` (nunca se guardaba). |
 | #38 | Hecho | `PATCH /rechazar` sobre una `Sugerida` hecha por el cliente aplica exactamente las mismas reglas que `/contrapropuesta/rechazar`: bloqueo y motivo opcional. |
 | #39 | Hecho | `GET /api/solicitudes?estado=` (vacío) ya no da 400. |
 
 ## Decisiones tomadas
+- **Filtros y paginación del proveedor (#92):** se hacen en el navegador; `GET /api/proveedor/solicitudes` sigue devolviendo la lista completa (la usa también el badge de pendientes).
+- **Teléfonos (#01 #02):** solo se comparten con cita `Aceptada` o `Completada`, igual que en la ficha pública (#04).
 
 ## Pendientes y coordinación
 

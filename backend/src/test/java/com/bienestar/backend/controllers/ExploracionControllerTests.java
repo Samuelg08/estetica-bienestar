@@ -210,8 +210,8 @@ class ExploracionControllerTests {
                 List.of(new InsumoResponseDTO("i1", "Aceite 3"))
         );
 
-        when(exploracionService.obtenerDetalleServicio("serv-e4")).thenReturn(detalle);
-        when(exploracionService.obtenerDetalleServicio("id-inexistente"))
+        when(exploracionService.obtenerDetalleServicio(org.mockito.ArgumentMatchers.eq("serv-e4"), org.mockito.ArgumentMatchers.any())).thenReturn(detalle);
+        when(exploracionService.obtenerDetalleServicio(org.mockito.ArgumentMatchers.eq("id-inexistente"), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new EntityNotFoundException("El servicio solicitado no fue encontrado."));
 
         mockMvc.perform(get("/api/catalog/services/serv-e4")

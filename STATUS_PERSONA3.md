@@ -98,6 +98,7 @@ npm --prefix frontend run check
 | #08 | Backend listo | Precio entre **$10.000 y $5.000.000 COP**, entero (sin centavos). |
 | #09 | Backend listo | Nombre del servicio hasta **80** caracteres (también `solicitudes_servicio.servicio_nombre`). Se recortan y colapsan espacios **antes** de validar. |
 | #11 | Backend listo | No se puede guardar ni activar un servicio `ACTIVO` si falta título profesional, zonas de atención o al menos un horario de disponibilidad; el mensaje dice qué falta y sugiere guardarlo `INACTIVO`. |
+| #14 | Hecho (backend) | Si el servicio está `INACTIVO`, el proveedor ya no puede **aceptar** ni **proponer otro horario** para sus solicitudes (409 con mensaje que sugiere rechazarla). El cliente que tiene una solicitud de ese servicio sí puede seguir viendo su ficha en el catálogo (antes daba 404). |
 | #28 | Backend listo | Duración entre 30 y 360 minutos y múltiplo de 30. |
 | #41 | Backend listo | Un proveedor no puede tener dos servicios con el mismo nombre (sin importar mayúsculas, tildes ni espacios) → 409. Constraint `uk_servicios_proveedor_nombre` en BD. |
 | #46 | Backend listo (servicio) | Nombre del servicio mínimo 3 caracteres y con letras. |
@@ -111,6 +112,7 @@ npm --prefix frontend run check
 - **Descripción (#47):** mínimo 20 caracteres. Los servicios viejos sin descripción siguen visibles, pero al editarlos hay que escribir una.
 - **Perfil completo (#11):** "completo" = título profesional + al menos una zona + al menos un horario disponible (`tipo = D`).
 - **Términos médicos (#06):** lista fija en `ReglasCatalogo.java` (backend). Es una lista negra: puede haber términos no cubiertos; se puede ampliar fácilmente.
+- **Inactivar con solicitudes (#14):** se permite inactivar un servicio aunque tenga solicitudes; las pendientes ya no se pueden aceptar (el proveedor las rechaza) y las aceptadas se mantienen. Toca `SolicitudServicioServiceImpl` (Persona 5/6) y `ExploracionServiceImpl` (Persona 4).
 - **Commits combinados:** las críticas de servicios en backend comparten DTO y servicio, así que van en un commit.
 
 ## Pendientes y coordinación

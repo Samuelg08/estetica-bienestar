@@ -13,6 +13,7 @@ import com.bienestar.backend.repositories.MultimediaRepository;
 import com.bienestar.backend.repositories.PerfilProveedorRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
+import com.bienestar.backend.repositories.SolicitudServicioRepository;
 import com.bienestar.backend.services.impl.ExploracionServiceImpl;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,7 @@ class ExploracionServiceTests {
     private PerfilProveedorRepository perfilProveedorRepository;
     private MultimediaRepository multimediaRepository;
     private InsumoRepository insumoRepository;
+    private SolicitudServicioRepository solicitudServicioRepository;
     private ExploracionServiceImpl exploracionService;
 
     @BeforeEach
@@ -46,12 +48,14 @@ class ExploracionServiceTests {
         perfilProveedorRepository = mock(PerfilProveedorRepository.class);
         multimediaRepository = mock(MultimediaRepository.class);
         insumoRepository = mock(InsumoRepository.class);
+        solicitudServicioRepository = mock(SolicitudServicioRepository.class);
         exploracionService = new ExploracionServiceImpl(
                 servicioRepository,
                 proveedorRepository,
                 perfilProveedorRepository,
                 multimediaRepository,
-                insumoRepository
+                insumoRepository,
+                solicitudServicioRepository
         );
     }
 
@@ -281,6 +285,28 @@ class ExploracionServiceTests {
 
         assertTrue(detalle.multimedia().isEmpty());
         assertTrue(detalle.insumos().isEmpty());
+    }
+
+    @Test
+    void clienteConSolicitudPuedeVerLaFichaDeUnServicioInactivo() {
+        Servicio inactivo = Servicio.builder()
+                .id("serv-historico")
+                .nombre("Masaje antiguo")
+                .categoria("Masajes Corporales")
+                .descripcion("Servicio que el proveedor ya desactivó")
+                .duracionMinutos(60)
+                .precio(new java.math.BigDecimal("60000"))
+                .estado("INACTIVO")
+                .proveedorId("prov-1")
+                .build();
+        when(servicioRepository.findById("serv-historico")).thenReturn(java.util.Optional.of(inactivo));
+        when(proveedorRepository.findById("prov-1")).thenReturn(java.util.Optional.of(
+                com.bienestar.backend.entities.Proveedor.builder().usuarioId("prov-1").nombreCompleto("Laura").build()));
+        when(solicitudServicioRepository.existsByClienteIdAndServicioId("cliente-1", "serv-historico")).thenReturn(true);
+
+        assertEquals("Masaje antiguo", exploracionService.obtenerDetalleServicio("serv-historico", "cliente-1").nombre());
+        assertThrows(EntityNotFoundException.class,
+                () -> exploracionService.obtenerDetalleServicio("serv-historico", "otro-cliente"));
     }
 
     @Test

@@ -33,6 +33,7 @@ import com.bienestar.backend.repositories.SolicitudServicioRepository;
 import com.bienestar.backend.repositories.UsuarioRepository;
 import com.bienestar.backend.services.ISolicitudServicioService;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -40,9 +41,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -52,6 +55,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Service
 public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
@@ -64,6 +70,13 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     private static final int TAMANO_MAXIMO_PAGINA = 50;
     private static final int PASO_SLOT_MINUTOS = 30;
     private static final int MARGEN_TRANSICION_MINUTOS = 30;
+    private static final int ANTELACION_MINIMA_MINUTOS = 60;
+    private static final int HORIZONTE_MAXIMO_DIAS = 90;
+    private static final int MAX_SOLICITUDES_PENDIENTES_CLIENTE = 5;
+    private static final ZoneId ZONA_COLOMBIA = ZoneId.of("America/Bogota");
+    private static final Set<String> ESTADOS_SERVICIO_ACTIVO = Set.of("A", "ACTIVO");
+    private static final Pattern PATRON_DIRECCION_LEGIBLE = Pattern.compile("^(?=.*[\\p{L}])[\\p{L}\\p{N}\\s#.,\\-/º°]+$");
+    private static final Pattern PATRON_BARRIO_LEGIBLE = Pattern.compile("^(?=.*[\\p{L}])[\\p{L}\\p{N}\\s.,\\-/()]+$");
     private static final DateTimeFormatter FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     private final SolicitudServicioRepository solicitudServicioRepository;
@@ -72,6 +85,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     private final ServicioRepository servicioRepository;
     private final UsuarioRepository usuarioRepository;
     private final PerfilProveedorRepository perfilProveedorRepository;
+    private final Clock clock;
 
     public SolicitudServicioServiceImpl(
             SolicitudServicioRepository solicitudServicioRepository,
@@ -81,12 +95,34 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             UsuarioRepository usuarioRepository,
             PerfilProveedorRepository perfilProveedorRepository
     ) {
+        this(
+                solicitudServicioRepository,
+                disponibilidadRepository,
+                proveedorRepository,
+                servicioRepository,
+                usuarioRepository,
+                perfilProveedorRepository,
+                Clock.system(ZONA_COLOMBIA)
+        );
+    }
+
+    @Autowired
+    public SolicitudServicioServiceImpl(
+            SolicitudServicioRepository solicitudServicioRepository,
+            DisponibilidadRepository disponibilidadRepository,
+            ProveedorRepository proveedorRepository,
+            ServicioRepository servicioRepository,
+            UsuarioRepository usuarioRepository,
+            PerfilProveedorRepository perfilProveedorRepository,
+            Clock clock
+    ) {
         this.solicitudServicioRepository = solicitudServicioRepository;
         this.disponibilidadRepository = disponibilidadRepository;
         this.proveedorRepository = proveedorRepository;
         this.servicioRepository = servicioRepository;
         this.usuarioRepository = usuarioRepository;
         this.perfilProveedorRepository = perfilProveedorRepository;
+        this.clock = clock != null ? clock : Clock.system(ZONA_COLOMBIA);
     }
 
     @Override
@@ -103,6 +139,23 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new AccesoDenegadoException("No está autorizado para crear solicitudes en nombre de otro cliente");
         }
 
+        String direccionLimpia = validarTextoUbicacion(
+                request.getDireccion(),
+                5,
+                100,
+                PATRON_DIRECCION_LEGIBLE,
+                "La dirección debe tener entre 5 y 100 caracteres",
+                "La dirección debe contener caracteres alfabéticos legibles (ej. Calle 5 # 38 - 25)"
+        );
+        String barrioLimpio = validarTextoUbicacion(
+                request.getBarrio(),
+                3,
+                50,
+                PATRON_BARRIO_LEGIBLE,
+                "El barrio o sector debe tener entre 3 y 50 caracteres",
+                "El barrio o sector debe contener un nombre legible"
+        );
+
         Proveedor proveedor = proveedorRepository.findById(request.getProveedorId())
                 .orElseThrow(() -> new EntityNotFoundException("El proveedor especificado no existe"));
 
@@ -113,18 +166,41 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new IllegalArgumentException("El servicio seleccionado no pertenece al proveedor especificado");
         }
 
-        if (!"A".equalsIgnoreCase(servicio.getEstado()) && !"ACTIVO".equalsIgnoreCase(servicio.getEstado())) {
+        if (!esServicioActivo(servicio)) {
             throw new IllegalArgumentException("El servicio seleccionado no se encuentra activo");
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
         LocalDateTime fechaHoraInicio = request.getFechaHora();
-        if (fechaHoraInicio == null || fechaHoraInicio.isBefore(ahora) || fechaHoraInicio.isEqual(ahora)) {
+        if (fechaHoraInicio == null || !fechaHoraInicio.isAfter(ahora)) {
             throw new IllegalArgumentException("La fecha de la cita debe ser futura");
+        }
+        if (fechaHoraInicio.toLocalDate().isAfter(ahora.toLocalDate().plusDays(HORIZONTE_MAXIMO_DIAS))) {
+            throw new IllegalArgumentException("No es posible agendar citas con más de 90 días de anticipación");
+        }
+        if (fechaHoraInicio.isBefore(ahora.plusMinutes(ANTELACION_MINIMA_MINUTOS))) {
+            throw new HorarioNoDisponibleException("Las solicitudes deben realizarse con al menos 60 minutos de antelación");
         }
 
         Integer duracionMinutos = servicio.getDuracionMinutos();
         LocalDateTime fechaHoraFin = fechaHoraInicio.plusMinutes(duracionMinutos);
+
+        bloquearUsuariosEnOrden(usuarioAutenticadoId, proveedor.getId());
+
+        if (solicitudServicioRepository.countByClienteIdAndEstado(usuarioAutenticadoId, "Pendiente") >= MAX_SOLICITUDES_PENDIENTES_CLIENTE) {
+            throw new IllegalArgumentException("Has alcanzado el límite máximo de 5 solicitudes pendientes simultáneas. Espera respuesta o cancela alguna antes de crear una nueva.");
+        }
+
+        boolean clienteConCruce = solicitudServicioRepository
+                .existsByClienteIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                        usuarioAutenticadoId,
+                        ESTADOS_RESERVA_ACTIVA,
+                        fechaHoraFin,
+                        fechaHoraInicio
+                );
+        if (clienteConCruce) {
+            throw new HorarioNoDisponibleException("Ya tienes una solicitud o reserva activa en ese mismo horario.");
+        }
 
         validarDisponibilidadProveedor(proveedor.getId(), fechaHoraInicio, fechaHoraFin);
 
@@ -139,8 +215,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .servicioDuracionMinutos(duracionMinutos)
                 .fechaHoraInicio(fechaHoraInicio)
                 .fechaHoraFin(fechaHoraFin)
-                .direccionAtencion(request.getDireccion().trim())
-                .barrio(request.getBarrio().trim())
+                .direccionAtencion(direccionLimpia)
+                .barrio(barrioLimpio)
                 .informacionComplementaria(textoOpcional(request.getInformacionComplementaria()))
                 .observaciones(textoOpcional(request.getObservaciones()))
                 .estado("Pendiente")
@@ -155,35 +231,59 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     @Override
     @Transactional(readOnly = true)
     public List<ProveedorResumenDTO> listarProveedoresDisponibles() {
-        return proveedorRepository.findAll().stream().map(proveedor -> {
-            Usuario usuario = proveedor.getUsuario();
-            String nombreCompleto = usuario != null ? usuario.getNombre() + " " + usuario.getApellido() : "Proveedor";
-            List<ServicioResponseDTO> serviciosActivos = servicioRepository.findByProveedorId(proveedor.getId()).stream()
-                    .filter(s -> "A".equalsIgnoreCase(s.getEstado()) || "ACTIVO".equalsIgnoreCase(s.getEstado()))
-                    .map(s -> new ServicioResponseDTO(
-                            s.getId(),
-                            s.getNombre(),
-                            s.getCategoria(),
-                            s.getDescripcion(),
-                            s.getDuracionMinutos(),
-                            s.getPrecio(),
-                            s.getEstado(),
-                            s.getProveedorId()
-                    ))
-                    .toList();
+        List<Proveedor> proveedores = proveedorRepository.findAllConUsuario();
+        if (proveedores == null || proveedores.isEmpty()) {
+            return List.of();
+        }
 
-            List<String> zonas = obtenerZonasOrientativasProveedor(proveedor.getId(), proveedor);
-            String zonaTexto = !zonas.isEmpty() ? String.join(", ", zonas) : null;
+        List<String> proveedorIds = proveedores.stream()
+                .map(Proveedor::getId)
+                .filter(id -> id != null && !id.isBlank())
+                .distinct()
+                .toList();
 
-            return ProveedorResumenDTO.builder()
-                    .id(proveedor.getId())
-                    .nombreCompleto(nombreCompleto)
-                    .zonaAtencion(zonaTexto)
-                    .zonasAtencion(zonas)
-                    .descripcionPerfil(proveedor.getDescripcionPerfil())
-                    .servicios(serviciosActivos)
-                    .build();
-        }).toList();
+        Map<String, List<Servicio>> serviciosPorProveedor = proveedorIds.isEmpty()
+                ? Map.of()
+                : servicioRepository.findByProveedorIdInAndEstadoIn(proveedorIds, ESTADOS_SERVICIO_ACTIVO).stream()
+                        .collect(Collectors.groupingBy(Servicio::getProveedorId));
+
+        Map<String, PerfilProveedor> perfilesPorProveedor = (perfilProveedorRepository == null || proveedorIds.isEmpty())
+                ? Map.of()
+                : perfilProveedorRepository.findAllWithZonasByProveedorIdIn(proveedorIds).stream()
+                        .collect(Collectors.toMap(PerfilProveedor::getProveedorId, Function.identity(), (a, b) -> a));
+
+        return proveedores.stream()
+                .map(proveedor -> {
+                    List<ServicioResponseDTO> serviciosActivos = serviciosPorProveedor
+                            .getOrDefault(proveedor.getId(), List.of())
+                            .stream()
+                            .filter(this::esServicioActivo)
+                            .map(s -> new ServicioResponseDTO(
+                                    s.getId(),
+                                    s.getNombre(),
+                                    s.getCategoria(),
+                                    s.getDescripcion(),
+                                    s.getDuracionMinutos(),
+                                    s.getPrecio(),
+                                    s.getEstado(),
+                                    s.getProveedorId()
+                            ))
+                            .toList();
+
+                    List<String> zonas = extraerZonasOrientativas(perfilesPorProveedor.get(proveedor.getId()), proveedor);
+                    String zonaTexto = !zonas.isEmpty() ? String.join(", ", zonas) : null;
+
+                    return ProveedorResumenDTO.builder()
+                            .id(proveedor.getId())
+                            .nombreCompleto(proveedor.getNombreCompleto())
+                            .zonaAtencion(zonaTexto)
+                            .zonasAtencion(zonas)
+                            .descripcionPerfil(proveedor.getDescripcionPerfil())
+                            .servicios(serviciosActivos)
+                            .build();
+                })
+                .filter(resumen -> !resumen.getServicios().isEmpty())
+                .toList();
     }
 
     @Override
@@ -217,8 +317,12 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new IllegalArgumentException("El servicio seleccionado no pertenece al proveedor especificado");
         }
 
-        LocalDate hoy = LocalDate.now();
-        if (fecha.isBefore(hoy)) {
+        if (!esServicioActivo(servicio)) {
+            throw new IllegalArgumentException("El servicio seleccionado no se encuentra activo");
+        }
+
+        LocalDate hoy = LocalDate.now(clock);
+        if (fecha.isBefore(hoy) || fecha.isAfter(hoy.plusDays(HORIZONTE_MAXIMO_DIAS))) {
             return List.of();
         }
 
@@ -236,19 +340,22 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             return List.of();
         }
 
+        LocalDateTime inicioVentana = fecha.atStartOfDay().minusMinutes(MARGEN_TRANSICION_MINUTOS);
+        LocalDateTime finVentana = fecha.plusDays(1).atStartOfDay().plusMinutes(MARGEN_TRANSICION_MINUTOS);
         List<SolicitudServicio> reservasActivas = solicitudServicioRepository
-                .findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
+                .findByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
                         proveedorId,
                         ESTADOS_RESERVA_ACTIVA,
-                        fecha.atStartOfDay(),
-                        fecha.atTime(23, 59, 59)
+                        finVentana,
+                        inicioVentana
                 );
         if (reservasActivas == null) {
             reservasActivas = List.of();
         }
 
         int duracionMinutos = servicio.getDuracionMinutos();
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
+        LocalDateTime limiteMinimoInicio = ahora.plusMinutes(ANTELACION_MINIMA_MINUTOS);
         Map<String, SlotHorarioDTO> slotsUnicos = new LinkedHashMap<>();
 
         List<Disponibilidad> franjasOrdenadas = new ArrayList<>(franjas);
@@ -267,7 +374,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
             while (!cursor.plusMinutes(duracionMinutos).isAfter(franjaFin)) {
                 LocalDateTime finPropuesto = cursor.plusMinutes(duracionMinutos);
-                if (finPropuesto.toLocalDate().equals(fecha) && cursor.isAfter(ahora)) {
+                if (finPropuesto.toLocalDate().equals(fecha) && !cursor.isBefore(limiteMinimoInicio)) {
                     LocalDateTime inicioConMargen = cursor.minusMinutes(MARGEN_TRANSICION_MINUTOS);
                     LocalDateTime finConMargen = finPropuesto.plusMinutes(MARGEN_TRANSICION_MINUTOS);
 
@@ -294,6 +401,43 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
 
         return new ArrayList<>(slotsUnicos.values());
+    }
+
+    private boolean esServicioActivo(Servicio servicio) {
+        return "A".equalsIgnoreCase(servicio.getEstado()) || "ACTIVO".equalsIgnoreCase(servicio.getEstado());
+    }
+
+    private String validarTextoUbicacion(
+            String valor,
+            int longitudMinima,
+            int longitudMaxima,
+            Pattern patron,
+            String mensajeLongitud,
+            String mensajeFormato
+    ) {
+        String limpio = valor == null ? "" : valor.trim();
+        if (limpio.length() < longitudMinima || limpio.length() > longitudMaxima) {
+            throw new IllegalArgumentException(mensajeLongitud);
+        }
+        if (!patron.matcher(limpio).matches()) {
+            throw new IllegalArgumentException(mensajeFormato);
+        }
+        return limpio;
+    }
+
+    private void bloquearUsuariosEnOrden(String primerUsuarioId, String segundoUsuarioId) {
+        if (primerUsuarioId == null || segundoUsuarioId == null) {
+            return;
+        }
+        if (primerUsuarioId.compareTo(segundoUsuarioId) <= 0) {
+            usuarioRepository.findByIdForUpdate(primerUsuarioId);
+            if (!primerUsuarioId.equals(segundoUsuarioId)) {
+                usuarioRepository.findByIdForUpdate(segundoUsuarioId);
+            }
+        } else {
+            usuarioRepository.findByIdForUpdate(segundoUsuarioId);
+            usuarioRepository.findByIdForUpdate(primerUsuarioId);
+        }
     }
 
     private static LocalDateTime alinearASlotDiscreto(LocalDateTime fechaHora) {
@@ -738,7 +882,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
     private void validarFranjaDisponibilidadProveedor(String proveedorId, LocalDateTime inicio, LocalDateTime fin) {
         LocalDate fecha = inicio.toLocalDate();
-        if (!inicio.isAfter(LocalDateTime.now())) {
+        if (!inicio.isAfter(LocalDateTime.now(clock))) {
             throw new HorarioNoDisponibleException("El horario solicitado debe ser futuro");
         }
         if (!fin.toLocalDate().equals(fecha) || !fin.isAfter(inicio)) {
@@ -794,17 +938,21 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     }
 
     private List<String> obtenerZonasOrientativasProveedor(String proveedorId, Proveedor proveedor) {
-        if (perfilProveedorRepository != null) {
-            PerfilProveedor perfil = perfilProveedorRepository.findById(proveedorId).orElse(null);
-            if (perfil != null) {
-                if (perfil.getZonasAtencion() == null || perfil.getZonasAtencion().isEmpty()) {
-                    return List.of();
-                }
-                return perfil.getZonasAtencion().stream()
-                        .map(ZonaAtencion::getNombre)
-                        .sorted(String.CASE_INSENSITIVE_ORDER)
-                        .toList();
+        PerfilProveedor perfil = perfilProveedorRepository != null
+                ? perfilProveedorRepository.findById(proveedorId).orElse(null)
+                : null;
+        return extraerZonasOrientativas(perfil, proveedor);
+    }
+
+    private List<String> extraerZonasOrientativas(PerfilProveedor perfil, Proveedor proveedor) {
+        if (perfil != null) {
+            if (perfil.getZonasAtencion() == null || perfil.getZonasAtencion().isEmpty()) {
+                return List.of();
             }
+            return perfil.getZonasAtencion().stream()
+                    .map(ZonaAtencion::getNombre)
+                    .sorted(String.CASE_INSENSITIVE_ORDER)
+                    .toList();
         }
         if (proveedor != null && proveedor.getZonaAtencion() != null && !proveedor.getZonaAtencion().isBlank()) {
             return List.of(proveedor.getZonaAtencion().trim());
@@ -843,7 +991,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                 .fechaCancelacion(s.getFechaCancelacion())
                 .fechaCompletada(s.getFechaCompletada())
                 .zonasAtencionProveedor(zonasOrientativas)
-                .notaOrientativaZona("Zonas de atención generales registradas por el especialista de carácter orientativo. No se calcula distancia ni se valida automáticamente cobertura geográfica.")
+                .notaOrientativaZona("Zonas de atención generales registradas por el especialista de carácter orientativo. No se calcula distancia ni se valida automáticamente cobertura geográfica; los horarios incluyen un margen estándar de 30 minutos entre citas en Santiago de Cali.")
                 .fechaCreacion(s.getFechaCreacion())
                 .fechaUltimaActualizacion(s.getFechaUltimaActualizacion())
                 .version(s.getVersion())

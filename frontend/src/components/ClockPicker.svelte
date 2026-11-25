@@ -9,7 +9,8 @@
     horaFinEstimada = null,
     slotsDisponibles = [],
     cargandoSlots = false,
-    requiereSeleccionPrevia = false
+    requiereSeleccionPrevia = false,
+    errorSlots = null
   } = $props<{
     value: string;
     disabled?: boolean;
@@ -18,6 +19,7 @@
     slotsDisponibles?: SlotHorario[];
     cargandoSlots?: boolean;
     requiereSeleccionPrevia?: boolean;
+    errorSlots?: string | null;
   }>();
 
   let abierto = $state(false);
@@ -60,7 +62,7 @@
 </script>
 
 <div class="relative" bind:this={contenedorRef}>
-  <label for="hora-input-btn" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+  <label for="hora-input-btn" class="block text-xs font-bold uppercase tracking-wider text-[#A5A1B3] mb-2">
     {label}
   </label>
 
@@ -71,27 +73,29 @@
     onclick={() => {
       abierto = !abierto;
     }}
-    class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-left flex items-center justify-between text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed hover:bg-white"
+    class="motion-btn w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-left flex items-center justify-between text-[#F7F5FC] focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed hover:border-[#8060FF]/60"
     aria-haspopup="dialog"
     aria-expanded={abierto}
   >
     <div class="flex items-center gap-2.5 truncate">
-      <svg class="w-4 h-4 text-[#B8785E] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg class="w-4 h-4 text-[#35D6D0] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
       {#if cargandoSlots}
-        <span class="text-[#657082]">Calculando bloques disponibles…</span>
+        <span class="text-[#A5A1B3]">Calculando bloques disponibles…</span>
       {:else if requiereSeleccionPrevia}
-        <span class="text-[#657082]">Selecciona proveedor, servicio y fecha…</span>
+        <span class="text-[#A5A1B3]">Selecciona proveedor, servicio y fecha…</span>
+      {:else if errorSlots}
+        <span class="text-[#FF5597] font-medium truncate">Error al consultar horarios</span>
       {:else if textoHoraFormateada}
-        <span class="font-medium text-[#0B1528] truncate">{textoHoraFormateada}</span>
+        <span class="font-medium text-[#F7F5FC] truncate">{textoHoraFormateada}</span>
       {:else if slotsDisponibles.length === 0}
-        <span class="text-red-700 font-medium">Sin bloques disponibles en esta fecha</span>
+        <span class="text-[#FF5597] font-medium">Sin bloques disponibles en esta fecha</span>
       {:else}
-        <span class="text-[#657082]">Elige un bloque horario ({slotsDisponibles.length} disponibles)…</span>
+        <span class="text-[#A5A1B3]">Elige un bloque ({slotsDisponibles.length} disponibles)…</span>
       {/if}
     </div>
-    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E6DED8] text-[#0B1528] shrink-0">
+    <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#1C1B26] border border-[#34313F] text-[#35D6D0] shrink-0">
       Bloques 30m
     </span>
   </button>
@@ -99,39 +103,44 @@
   <input type="hidden" name="hora" {value} required />
 
   {#if horaFinEstimada}
-    <p class="text-[11px] text-[#657082] mt-1.5">
-      Finalización del servicio: <strong>{horaFinEstimada}</strong> <span class="text-[10px] opacity-80">(+30 min margen de traslado entre citas)</span>
+    <p class="text-[11px] text-[#A5A1B3] mt-1.5">
+      Finalización estimada: <strong class="text-[#F7F5FC]">{horaFinEstimada}</strong> <span class="text-[10px]">(+30 min margen estándar de traslado en Cali)</span>
     </p>
   {/if}
 
   {#if abierto}
     <div
-      class="absolute z-50 mt-2 left-0 right-0 sm:w-96 bg-white border border-[#D8CCC3] rounded-3xl shadow-xl p-5 animate-in fade-in zoom-in-95 duration-150"
+      class="absolute z-50 mt-2 left-0 right-0 sm:w-96 bg-[#1C1B26] border border-[#34313F] rounded-2xl shadow-2xl p-5"
       role="dialog"
       aria-label="Selector de bloques horarios disponibles"
     >
-      <div class="pb-3 border-b border-[#E6DED8] mb-3 flex items-center justify-between">
+      <div class="pb-3 border-b border-[#34313F] mb-3 flex items-center justify-between gap-2">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-[#0B1528] block">
+          <span class="text-xs font-bold uppercase tracking-wider text-[#F7F5FC] block">
             Horarios Disponibles
           </span>
-          <span class="text-[11px] text-[#657082]">
-            Intervalos optimizados con margen de 30 min entre citas
+          <span class="text-[11px] text-[#A5A1B3]">
+            Margen estándar de 30 min entre citas y 60 min mínimos de antelación hoy
           </span>
         </div>
         <button
           type="button"
           onclick={() => (abierto = false)}
-          class="text-xs font-bold text-[#657082] hover:text-[#0B1528] px-2 py-1 cursor-pointer"
+          class="text-xs font-bold text-[#A5A1B3] hover:text-[#F7F5FC] px-2 py-1 cursor-pointer shrink-0"
         >
           Cerrar
         </button>
       </div>
 
-      {#if slotsDisponibles.length === 0}
-        <div class="py-6 text-center text-xs text-[#657082] space-y-1.5">
-          <p class="font-bold text-[#0B1528]">No hay bloques horarios libres para este día</p>
-          <p>Por favor selecciona otra fecha en el calendario o verifica las franjas del proveedor.</p>
+      {#if errorSlots}
+        <div class="py-4 px-3 rounded-xl bg-[#20202B] border border-[#FF5597]/50 text-center text-xs text-[#FF5597] space-y-1">
+          <p class="font-bold">No se pudieron cargar los horarios</p>
+          <p class="text-[#A5A1B3]">{errorSlots}</p>
+        </div>
+      {:else if slotsDisponibles.length === 0}
+        <div class="py-6 text-center text-xs text-[#A5A1B3] space-y-1.5">
+          <p class="font-bold text-[#F7F5FC]">No hay bloques horarios libres para este día</p>
+          <p>Selecciona otra fecha en el calendario o revisa las franjas habilitadas del especialista.</p>
         </div>
       {:else}
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
@@ -140,13 +149,13 @@
             <button
               type="button"
               onclick={() => seleccionarSlot(slot.horaInicio)}
-              class="px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-center
+              class="motion-btn px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-center
                 {seleccionado
-                  ? 'bg-[#0B1528] text-white border-[#0B1528] shadow-xs'
-                  : 'bg-[#FAF8F5] text-[#0B1528] border-[#D8CCC3] hover:border-[#B8785E] hover:bg-white'}"
+                  ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
+                  : 'bg-[#20202B] text-[#F7F5FC] border-[#34313F] hover:border-[#8060FF]/60'}"
             >
               <span class="text-xs font-bold font-mono">{formatearHora12(slot.horaInicio)}</span>
-              <span class="text-[10px] {seleccionado ? 'text-[#E6DED8]' : 'text-[#657082]'}">
+              <span class="text-[10px] {seleccionado ? 'text-[#F7F5FC]/90' : 'text-[#A5A1B3]'}">
                 {slot.horaInicio} – {slot.horaFin}
               </span>
             </button>
@@ -156,4 +165,3 @@
     </div>
   {/if}
 </div>
-

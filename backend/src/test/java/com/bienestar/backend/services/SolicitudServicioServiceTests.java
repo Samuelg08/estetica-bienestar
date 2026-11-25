@@ -35,9 +35,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -657,19 +661,22 @@ class SolicitudServicioServiceTests {
                 ))
                 .build();
 
-        when(proveedorRepository.findAll()).thenReturn(List.of(proveedor));
-        when(servicioRepository.findByProveedorId(proveedorId)).thenReturn(List.of(servicio));
-        when(perfilProveedorRepository.findById(proveedorId)).thenReturn(Optional.of(perfil));
+        when(proveedorRepository.findAllConUsuario()).thenReturn(List.of(proveedor));
+        when(servicioRepository.findByProveedorIdInAndEstadoIn(eq(List.of(proveedorId)), any())).thenReturn(List.of(servicio));
+        when(perfilProveedorRepository.findAllWithZonasByProveedorIdIn(eq(List.of(proveedorId)))).thenReturn(List.of(perfil));
 
         List<ProveedorResumenDTO> lista = service.listarProveedoresDisponibles();
 
         assertNotNull(lista);
         assertEquals(1, lista.size());
         ProveedorResumenDTO resumen = lista.get(0);
+        assertEquals("Carlos Gómez", resumen.getNombreCompleto());
         assertNotNull(resumen.getZonasAtencion());
         assertEquals(2, resumen.getZonasAtencion().size());
         assertTrue(resumen.getZonasAtencion().contains("Granada"));
         assertTrue(resumen.getZonasAtencion().contains("San Fernando"));
+        verify(servicioRepository, never()).findByProveedorId(any());
+        verify(perfilProveedorRepository, never()).findById(any());
     }
 
     private void simularUsuario(String id, RolUsuario rol) {
@@ -882,8 +889,11 @@ class SolicitudServicioServiceTests {
                 .fechaHoraFin(fecha.atTime(11, 0))
                 .estado("Aceptada")
                 .build();
-        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioBetween(
-                eq(proveedorId), any(), eq(fecha.atStartOfDay()), eq(fecha.atTime(23, 59, 59))))
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq(proveedorId),
+                any(),
+                eq(fecha.plusDays(1).atStartOfDay().plusMinutes(30)),
+                eq(fecha.atStartOfDay().minusMinutes(30))))
                 .thenReturn(List.of(citaDiezAM));
 
         var slots = service.consultarSlotsDisponibles(proveedorId, servicioId, fecha);
@@ -895,5 +905,219 @@ class SolicitudServicioServiceTests {
         assertFalse(horasInicio.contains("10:00"));
         assertFalse(horasInicio.contains("10:30"));
         assertFalse(horasInicio.contains("11:00"));
+    }
+
+    private ISolicitudServicioService crearServicioConRelojFijo(LocalDateTime fechaHoraColombia) {
+        ZoneId zonaColombia = ZoneId.of("America/Bogota");
+        Instant instante = fechaHoraColombia.atZone(zonaColombia).toInstant();
+        return new SolicitudServicioServiceImpl(
+                solicitudServicioRepository,
+                disponibilidadRepository,
+                proveedorRepository,
+                servicioRepository,
+                usuarioRepository,
+                perfilProveedorRepository,
+                Clock.fixed(instante, zonaColombia)
+        );
+    }
+
+    @Test
+    void rechazaDireccionYBarrioIlegiblesSinCaracteresAlfabeticosEnDtoYServicio() {
+        SolicitudServicioRequestDTO requestBasura = SolicitudServicioRequestDTO.builder()
+                .proveedorId("prov-1")
+                .servicioId("serv-1")
+                .fechaHora(LocalDateTime.now().plusDays(5).withHour(10).withMinute(0))
+                .direccion("12345")
+                .barrio("@@@")
+                .build();
+
+        var violaciones = validator.validate(requestBasura);
+        assertTrue(violaciones.stream().anyMatch(v -> v.getPropertyPath().toString().equals("direccion")));
+        assertTrue(violaciones.stream().anyMatch(v -> v.getPropertyPath().toString().equals("barrio")));
+
+        simularUsuario("cli-1", RolUsuario.CLIENTE);
+        assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(requestBasura, "cli-1"));
+    }
+
+    @Test
+    void crearSolicitudAdquiereLocksPesimistasSobreClienteYProveedorEnOrden() {
+        String clienteId = "usuario-z";
+        String proveedorId = "usuario-a";
+        String servicioId = "serv-lock";
+
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).nombreCompleto("Ana").build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).nombre("Facial").duracionMinutos(60).precio(new BigDecimal("80000")).estado("ACTIVO").build()
+        ));
+
+        LocalDateTime fechaHora = LocalDate.now(ZoneId.of("America/Bogota")).plusDays(3).atTime(10, 0);
+        String dia = obtenerCodigoDiaSemana(fechaHora.getDayOfWeek().getValue());
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", dia))
+                .thenReturn(List.of(Disponibilidad.builder().id("d1").proveedorId(proveedorId).diaSemana(dia)
+                        .horaInicio(LocalTime.of(8, 0)).horaFin(LocalTime.of(18, 0)).tipo("D").build()));
+        when(solicitudServicioRepository.saveAndFlush(any(SolicitudServicio.class))).thenAnswer(i -> i.getArgument(0));
+
+        SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(fechaHora)
+                .direccion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .build();
+
+        service.crearSolicitud(request, clienteId);
+
+        var orden = org.mockito.Mockito.inOrder(usuarioRepository);
+        orden.verify(usuarioRepository).findByIdForUpdate(proveedorId);
+        orden.verify(usuarioRepository).findByIdForUpdate(clienteId);
+    }
+
+    @Test
+    void rechazaCreacionCuandoClienteSuperaLimitePendientesOTieneCrucePropio() {
+        String clienteId = "cli-1";
+        String proveedorId = "prov-1";
+        String servicioId = "serv-1";
+        LocalDateTime fechaHora = LocalDate.now(ZoneId.of("America/Bogota")).plusDays(4).atTime(14, 0);
+
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("90000")).estado("ACTIVO").build()
+        ));
+
+        SolicitudServicioRequestDTO request = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(fechaHora)
+                .direccion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .build();
+
+        when(solicitudServicioRepository.countByClienteIdAndEstado(clienteId, "Pendiente")).thenReturn(5L);
+        assertThrows(IllegalArgumentException.class, () -> service.crearSolicitud(request, clienteId));
+
+        when(solicitudServicioRepository.countByClienteIdAndEstado(clienteId, "Pendiente")).thenReturn(1L);
+        when(solicitudServicioRepository.existsByClienteIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq(clienteId), any(), eq(fechaHora.plusMinutes(60)), eq(fechaHora))).thenReturn(true);
+        assertThrows(HorarioNoDisponibleException.class, () -> service.crearSolicitud(request, clienteId));
+    }
+
+    @Test
+    void consultarSlotsExigeServicioActivoYAplicaAntelacionMinimaConHoraDeColombia() {
+        String proveedorId = "prov-cali";
+        String servicioId = "serv-cali";
+        LocalDateTime ahoraColombia = LocalDateTime.of(2026, 11, 24, 20, 15);
+        LocalDate hoyColombia = ahoraColombia.toLocalDate();
+        String diaCodigo = obtenerCodigoDiaSemana(hoyColombia.getDayOfWeek().getValue());
+        ISolicitudServicioService servicioFijo = crearServicioConRelojFijo(ahoraColombia);
+
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
+        Servicio servicioInactivo = Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).estado("INACTIVO").build();
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(servicioInactivo));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> servicioFijo.consultarSlotsDisponibles(proveedorId, servicioId, hoyColombia));
+
+        Servicio servicioActivo = Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).estado("ACTIVO").build();
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(servicioActivo));
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                proveedorId, "N", hoyColombia, hoyColombia)).thenReturn(false);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(Disponibilidad.builder().id("d1").proveedorId(proveedorId).diaSemana(diaCodigo)
+                        .horaInicio(LocalTime.of(20, 0)).horaFin(LocalTime.of(23, 0)).tipo("D").build()));
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq(proveedorId), any(), any(), any())).thenReturn(List.of());
+
+        var slots = servicioFijo.consultarSlotsDisponibles(proveedorId, servicioId, hoyColombia);
+        List<String> horasInicio = slots.stream().map(com.bienestar.backend.dto.SlotHorarioDTO::getHoraInicio).toList();
+
+        assertEquals(List.of("21:30", "22:00"), horasInicio);
+        assertFalse(horasInicio.contains("20:30"));
+        assertFalse(horasInicio.contains("21:00"));
+    }
+
+    @Test
+    void consultarSlotsConsideraMargenQueCruzaMedianocheDesdeDiaAnterior() {
+        String proveedorId = "prov-noc";
+        String servicioId = "serv-noc";
+        LocalDate fecha = LocalDate.of(2026, 11, 25);
+        LocalDateTime ahoraColombia = LocalDateTime.of(2026, 11, 24, 10, 0);
+        String diaCodigo = obtenerCodigoDiaSemana(fecha.getDayOfWeek().getValue());
+        ISolicitudServicioService servicioFijo = crearServicioConRelojFijo(ahoraColombia);
+
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).estado("ACTIVO").build()
+        ));
+        when(disponibilidadRepository.existsByProveedorIdAndTipoAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(
+                proveedorId, "N", fecha, fecha)).thenReturn(false);
+        when(disponibilidadRepository.findByProveedorIdAndTipoAndDiaSemana(proveedorId, "D", diaCodigo))
+                .thenReturn(List.of(Disponibilidad.builder().id("d1").proveedorId(proveedorId).diaSemana(diaCodigo)
+                        .horaInicio(LocalTime.of(0, 0)).horaFin(LocalTime.of(3, 0)).tipo("D").build()));
+
+        SolicitudServicio citaNocturnaAyer = SolicitudServicio.builder()
+                .id("cita-ayer")
+                .proveedorId(proveedorId)
+                .fechaHoraInicio(LocalDateTime.of(2026, 11, 24, 23, 0))
+                .fechaHoraFin(LocalDateTime.of(2026, 11, 24, 23, 50))
+                .estado("Aceptada")
+                .build();
+        when(solicitudServicioRepository.findByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+                eq(proveedorId), any(), eq(fecha.plusDays(1).atStartOfDay().plusMinutes(30)), eq(fecha.atStartOfDay().minusMinutes(30))))
+                .thenReturn(List.of(citaNocturnaAyer));
+
+        var slots = servicioFijo.consultarSlotsDisponibles(proveedorId, servicioId, fecha);
+        List<String> horasInicio = slots.stream().map(com.bienestar.backend.dto.SlotHorarioDTO::getHoraInicio).toList();
+
+        assertFalse(horasInicio.contains("00:00"));
+        assertTrue(horasInicio.contains("00:30"));
+    }
+
+    @Test
+    void rechazaReservaYRetornaSlotsVaciosFueraDelHorizonteDe90Dias() {
+        String clienteId = "cli-horizonte";
+        String proveedorId = "prov-horizonte";
+        String servicioId = "serv-horizonte";
+        LocalDateTime ahoraColombia = LocalDateTime.of(2026, 11, 24, 9, 0);
+        ISolicitudServicioService servicioFijo = crearServicioConRelojFijo(ahoraColombia);
+
+        when(usuarioRepository.findById(clienteId)).thenReturn(Optional.of(Usuario.builder().id(clienteId).rol(RolUsuario.CLIENTE).build()));
+        when(proveedorRepository.findById(proveedorId)).thenReturn(Optional.of(Proveedor.builder().id(proveedorId).build()));
+        when(servicioRepository.findById(servicioId)).thenReturn(Optional.of(
+                Servicio.builder().id(servicioId).proveedorId(proveedorId).duracionMinutos(60).precio(new BigDecimal("95000")).estado("ACTIVO").build()
+        ));
+
+        LocalDate fechaLejana = ahoraColombia.toLocalDate().plusDays(91);
+        assertTrue(servicioFijo.consultarSlotsDisponibles(proveedorId, servicioId, fechaLejana).isEmpty());
+
+        SolicitudServicioRequestDTO requestLejano = SolicitudServicioRequestDTO.builder()
+                .proveedorId(proveedorId)
+                .servicioId(servicioId)
+                .fechaHora(fechaLejana.atTime(10, 0))
+                .direccion("Calle 5 # 38 - 25")
+                .barrio("Tequendama")
+                .build();
+
+        assertThrows(IllegalArgumentException.class, () -> servicioFijo.crearSolicitud(requestLejano, clienteId));
+    }
+
+    @Test
+    void listarProveedoresDisponiblesOmiteProveedoresSinServiciosActivosYUsaNombreDelPerfil() {
+        Proveedor conServicio = Proveedor.builder().id("p1").usuarioId("p1").nombreCompleto("Sofía Herrera").build();
+        Proveedor sinServicio = Proveedor.builder().id("p2").usuarioId("p2").nombreCompleto("Pedro Sin Servicios").build();
+        Servicio servicioActivo = Servicio.builder()
+                .id("s1").proveedorId("p1").nombre("Drenaje").categoria("Masajes Corporales")
+                .duracionMinutos(60).precio(new BigDecimal("100000")).estado("ACTIVO").build();
+
+        when(proveedorRepository.findAllConUsuario()).thenReturn(List.of(conServicio, sinServicio));
+        when(servicioRepository.findByProveedorIdInAndEstadoIn(eq(List.of("p1", "p2")), any())).thenReturn(List.of(servicioActivo));
+        when(perfilProveedorRepository.findAllWithZonasByProveedorIdIn(eq(List.of("p1", "p2")))).thenReturn(List.of());
+
+        List<ProveedorResumenDTO> lista = service.listarProveedoresDisponibles();
+
+        assertEquals(1, lista.size());
+        assertEquals("p1", lista.get(0).getId());
+        assertEquals("Sofía Herrera", lista.get(0).getNombreCompleto());
     }
 }

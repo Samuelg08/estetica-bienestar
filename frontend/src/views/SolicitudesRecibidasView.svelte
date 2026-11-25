@@ -12,6 +12,7 @@
   import { cancelarSolicitud } from '../services/solicitud';
   import type { SolicitudProveedorResponse } from '../types/solicitud';
   import { transicionEntradaVista, transicionSuave, transicionTarjetaEscalonada } from '../lib/motion';
+  import { formatearFechaHoraCali } from '../lib/fecha';
 
   let { accessToken } = $props<{ accessToken: string }>();
 
@@ -39,7 +40,6 @@
   const admiteCancelacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
   const admiteFinalizacion = $derived(detalle !== null && detalle.estado === 'Aceptada');
 
-  const formatoFechaHora = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
   const formatoPrecio = new Intl.NumberFormat('es-CO', {
     style: 'currency',
     currency: 'COP',
@@ -47,14 +47,7 @@
   });
 
   function fechaHora(valor: string | null | undefined): string {
-    if (!valor) {
-      return '';
-    }
-    const fecha = new Date(valor);
-    if (Number.isNaN(fecha.getTime())) {
-      return valor;
-    }
-    return formatoFechaHora.format(fecha);
+    return formatearFechaHoraCali(valor);
   }
 
   function claseEstado(estado: string): string {
@@ -272,7 +265,7 @@
 <section class="max-w-7xl mx-auto" in:fly={transicionEntradaVista()}>
   <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
     <div>
-      <h2 class="text-xl font-bold text-[#F7F5FC]">Solicitudes recibidas</h2>
+      <h1 class="text-xl font-bold text-[#F7F5FC]">Solicitudes recibidas</h1>
       <p class="text-sm text-[#A5A1B3]">Solicitudes de servicio dirigidas a tu cuenta.</p>
     </div>
     <button

@@ -55,4 +55,20 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
             LocalDateTime inicioDia,
             LocalDateTime finDia
     );
+
+    long countByClienteIdAndEstado(String clienteId, String estado);
+
+    boolean existsByClienteIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+            String clienteId,
+            Collection<String> estados,
+            LocalDateTime fechaHoraFin,
+            LocalDateTime fechaHoraInicio
+    );
+
+    List<SolicitudServicio> findByProveedorIdAndEstadoInAndFechaHoraInicioLessThanAndFechaHoraFinGreaterThan(
+            String proveedorId,
+            Collection<String> estados,
+            LocalDateTime finVentana,
+            LocalDateTime inicioVentana
+    );
 }

@@ -1,22 +1,65 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { fechaActualCaliISO } from '../lib/fecha';
+
+  interface PeriodoNoDisponible {
+    fechaInicio: string;
+    fechaFin: string;
+  }
+
+  interface CeldaCalendario {
+    dia: number;
+    fechaStr: string;
+    enMesActual: boolean;
+    esFueraDeRango: boolean;
+    esBloqueado: boolean;
+    esDeshabilitado: boolean;
+    esHoy: boolean;
+    esSeleccionado: boolean;
+    esDiaAtencion: boolean;
+  }
 
   let {
     value = $bindable(''),
     minDate = '',
+    maxDate = '',
     disabled = false,
     label = 'Fecha de Atención *',
-    diasDisponibles = []
+    diasDisponibles = [],
+    periodosNoDisponibles = [],
+    proveedorSeleccionado = false
   } = $props<{
     value: string;
     minDate?: string;
+    maxDate?: string;
     disabled?: boolean;
     label?: string;
     diasDisponibles?: string[];
+    periodosNoDisponibles?: PeriodoNoDisponible[];
+    proveedorSeleccionado?: boolean;
   }>();
 
+  function parsearFechaISO(iso: string): Date | null {
+    const partes = iso.split('-').map(Number);
+    if (partes.length !== 3 || partes.some((n) => Number.isNaN(n))) {
+      return null;
+    }
+    return new Date(partes[0], partes[1] - 1, partes[2]);
+  }
+
+  function crearInicioMes(fecha: Date): Date {
+    return new Date(fecha.getFullYear(), fecha.getMonth(), 1);
+  }
+
+  function formatearFechaISO(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
   let abierto = $state(false);
-  let fechaVisual = $state(new Date());
+  let fechaVisual = $state(crearInicioMes(parsearFechaISO(fechaActualCaliISO()) ?? new Date()));
 
   const meses = [
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -35,10 +78,60 @@
     0: 'D'
   };
 
+  $effect(() => {
+    if (value) {
+      const parsed = parsearFechaISO(value);
+      if (parsed) {
+        fechaVisual = crearInicioMes(parsed);
+      }
+      return;
+    }
+    const base = parsearFechaISO(minDate || fechaActualCaliISO()) ?? new Date();
+    fechaVisual = crearInicioMes(base);
+  });
+
   const anioVisual = $derived(fechaVisual.getFullYear());
   const mesVisual = $derived(fechaVisual.getMonth());
+  const hoyISO = $derived(fechaActualCaliISO());
+  const limiteMinStr = $derived(minDate || hoyISO);
 
-  const diasMatriz = $derived.by(() => {
+  function estaEnPeriodoNoDisponible(fechaStr: string): boolean {
+    return periodosNoDisponibles.some(
+      (periodo: PeriodoNoDisponible) =>
+        Boolean(
+          periodo.fechaInicio &&
+            periodo.fechaFin &&
+            fechaStr >= periodo.fechaInicio &&
+            fechaStr <= periodo.fechaFin
+        )
+    );
+  }
+
+  const puedeRetrocederMes = $derived.by(() => {
+    const minObj = parsearFechaISO(limiteMinStr);
+    if (!minObj) return true;
+    return anioVisual > minObj.getFullYear() || (anioVisual === minObj.getFullYear() && mesVisual > minObj.getMonth());
+  });
+
+  const puedeAvanzarMes = $derived.by(() => {
+    if (!maxDate) return true;
+    const maxObj = parsearFechaISO(maxDate);
+    if (!maxObj) return true;
+    return anioVisual < maxObj.getFullYear() || (anioVisual === maxObj.getFullYear() && mesVisual < maxObj.getMonth());
+  });
+
+  const hoyHabilitado = $derived.by(() => {
+    if (hoyISO < limiteMinStr) return false;
+    if (maxDate && hoyISO > maxDate) return false;
+    if (estaEnPeriodoNoDisponible(hoyISO)) return false;
+    if (!proveedorSeleccionado) return true;
+    const hoyObj = parsearFechaISO(hoyISO);
+    if (!hoyObj) return false;
+    const codigoHoy = mapaCodigoDia[hoyObj.getDay()] || '';
+    return diasDisponibles.length > 0 && diasDisponibles.includes(codigoHoy);
+  });
+
+  const diasMatriz = $derived.by<CeldaCalendario[]>(() => {
     const primerDiaMes = new Date(anioVisual, mesVisual, 1);
     const ultimoDiaMes = new Date(anioVisual, mesVisual + 1, 0);
 
@@ -46,19 +139,7 @@
     if (offsetInicio === -1) offsetInicio = 6;
 
     const totalDias = ultimoDiaMes.getDate();
-    const celdas: Array<{
-      dia: number;
-      fechaStr: string;
-      enMesActual: boolean;
-      esPasado: boolean;
-      esHoy: boolean;
-      esSeleccionado: boolean;
-      esDiaAtencion: boolean;
-    }> = [];
-
-    const hoy = new Date();
-    const hoyStr = formatearFechaISO(hoy);
-    const limiteMinStr = minDate || hoyStr;
+    const celdas: CeldaCalendario[] = [];
 
     const mesAnteriorUltimoDia = new Date(anioVisual, mesVisual, 0).getDate();
     for (let i = offsetInicio - 1; i >= 0; i--) {
@@ -69,8 +150,10 @@
         dia: d,
         fechaStr: str,
         enMesActual: false,
-        esPasado: str < limiteMinStr,
-        esHoy: str === hoyStr,
+        esFueraDeRango: true,
+        esBloqueado: false,
+        esDeshabilitado: true,
+        esHoy: str === hoyISO,
         esSeleccionado: str === value,
         esDiaAtencion: false
       });
@@ -80,14 +163,26 @@
       const fechaObj = new Date(anioVisual, mesVisual, d);
       const str = formatearFechaISO(fechaObj);
       const codigoDia = mapaCodigoDia[fechaObj.getDay()] || '';
-      const esDiaAtencion = diasDisponibles.length === 0 || diasDisponibles.includes(codigoDia);
+      const esFueraDeRango = str < limiteMinStr || (maxDate !== '' && str > maxDate);
+      const esBloqueado = estaEnPeriodoNoDisponible(str);
+      const esDiaAtencion =
+        !esFueraDeRango &&
+        !esBloqueado &&
+        diasDisponibles.length > 0 &&
+        diasDisponibles.includes(codigoDia);
+      const esDeshabilitado =
+        esFueraDeRango ||
+        esBloqueado ||
+        (proveedorSeleccionado && !esDiaAtencion);
 
       celdas.push({
         dia: d,
         fechaStr: str,
         enMesActual: true,
-        esPasado: str < limiteMinStr,
-        esHoy: str === hoyStr,
+        esFueraDeRango,
+        esBloqueado,
+        esDeshabilitado,
+        esHoy: str === hoyISO,
         esSeleccionado: str === value,
         esDiaAtencion
       });
@@ -101,8 +196,10 @@
         dia: d,
         fechaStr: str,
         enMesActual: false,
-        esPasado: str < limiteMinStr,
-        esHoy: str === hoyStr,
+        esFueraDeRango: true,
+        esBloqueado: false,
+        esDeshabilitado: true,
+        esHoy: str === hoyISO,
         esSeleccionado: str === value,
         esDiaAtencion: false
       });
@@ -113,40 +210,32 @@
 
   const textoFechaSeleccionada = $derived.by(() => {
     if (!value) return '';
-    const partes = value.split('-');
-    if (partes.length !== 3) return value;
-    const anio = parseInt(partes[0], 10);
-    const mes = parseInt(partes[1], 10) - 1;
-    const dia = parseInt(partes[2], 10);
-    const d = new Date(anio, mes, dia);
+    const d = parsearFechaISO(value);
+    if (!d) return value;
     const diasNombres = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-    return `${diasNombres[d.getDay()]}, ${dia} de ${meses[mes]} de ${anio}`;
+    return `${diasNombres[d.getDay()]}, ${d.getDate()} de ${meses[d.getMonth()]} de ${d.getFullYear()}`;
   });
 
-  function formatearFechaISO(d: Date): string {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
-
   function mesAnterior() {
+    if (!puedeRetrocederMes) return;
     fechaVisual = new Date(anioVisual, mesVisual - 1, 1);
   }
 
   function mesSiguiente() {
+    if (!puedeAvanzarMes) return;
     fechaVisual = new Date(anioVisual, mesVisual + 1, 1);
   }
 
   function irAHoy() {
-    const hoy = new Date();
-    fechaVisual = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-    value = formatearFechaISO(hoy);
+    if (!hoyHabilitado || disabled) return;
+    const hoyObj = parsearFechaISO(hoyISO) ?? new Date();
+    fechaVisual = crearInicioMes(hoyObj);
+    value = hoyISO;
     abierto = false;
   }
 
-  function seleccionarDia(celda: typeof diasMatriz[0]) {
-    if (celda.esPasado || disabled) return;
+  function seleccionarDia(celda: CeldaCalendario) {
+    if (celda.esDeshabilitado || !celda.enMesActual || disabled) return;
     value = celda.fechaStr;
     abierto = false;
   }
@@ -168,7 +257,7 @@
 </script>
 
 <div class="relative" bind:this={contenedorRef}>
-  <label for="fecha-input-btn" class="block text-xs font-bold uppercase tracking-wider text-[#0B1528] mb-2">
+  <label for="fecha-input-btn" class="block text-xs font-bold uppercase tracking-wider text-[#A5A1B3] mb-2">
     {label}
   </label>
 
@@ -177,21 +266,21 @@
     type="button"
     {disabled}
     onclick={() => (abierto = !abierto)}
-    class="w-full px-4 py-3 bg-[#FAF8F5] border border-[#D8CCC3] rounded-2xl text-sm text-left flex items-center justify-between text-[#0B1528] focus:outline-none focus:border-[#B8785E] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed hover:bg-white"
+    class="motion-btn w-full px-4 py-3 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-left flex items-center justify-between text-[#F7F5FC] focus:outline-none focus:border-[#8060FF] focus:ring-2 focus:ring-[#8060FF]/30 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed hover:border-[#8060FF]/60"
     aria-haspopup="dialog"
     aria-expanded={abierto}
   >
     <div class="flex items-center gap-2.5 truncate">
-      <svg class="w-4 h-4 text-[#B8785E] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <svg class="w-4 h-4 text-[#8060FF] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
       </svg>
       {#if textoFechaSeleccionada}
-        <span class="font-medium text-[#0B1528] truncate">{textoFechaSeleccionada}</span>
+        <span class="font-medium text-[#F7F5FC] truncate">{textoFechaSeleccionada}</span>
       {:else}
-        <span class="text-[#657082]">Elige el día de atención…</span>
+        <span class="text-[#A5A1B3]">Elige el día de atención…</span>
       {/if}
     </div>
-    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E6DED8] text-[#0B1528]">
+    <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#1C1B26] border border-[#34313F] text-[#35D6D0] shrink-0">
       Calendario
     </span>
   </button>
@@ -200,15 +289,16 @@
 
   {#if abierto}
     <div
-      class="absolute z-50 mt-2 left-0 sm:left-auto right-0 sm:right-auto w-full sm:w-80 bg-white border border-[#D8CCC3] rounded-3xl shadow-xl p-4 animate-in fade-in zoom-in-95 duration-150"
+      class="absolute z-50 mt-2 left-0 sm:left-auto right-0 sm:right-auto w-full sm:w-80 bg-[#1C1B26] border border-[#34313F] rounded-2xl shadow-2xl p-4"
       role="dialog"
       aria-label="Calendario de atención"
     >
-      <div class="flex items-center justify-between mb-3 pb-2 border-b border-[#E6DED8]">
+      <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-[#34313F]">
         <button
           type="button"
           onclick={mesAnterior}
-          class="p-1.5 rounded-full hover:bg-[#FAF8F5] text-[#0B1528] transition-colors cursor-pointer"
+          disabled={!puedeRetrocederMes}
+          class="motion-btn p-1.5 rounded-xl bg-[#20202B] border border-[#34313F] text-[#F7F5FC] hover:border-[#8060FF]/60 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
           aria-label="Mes anterior"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -216,14 +306,15 @@
           </svg>
         </button>
 
-        <span class="font-bold text-sm text-[#0B1528] capitalize">
+        <span class="font-bold text-sm text-[#F7F5FC] capitalize">
           {meses[mesVisual]} {anioVisual}
         </span>
 
         <button
           type="button"
           onclick={mesSiguiente}
-          class="p-1.5 rounded-full hover:bg-[#FAF8F5] text-[#0B1528] transition-colors cursor-pointer"
+          disabled={!puedeAvanzarMes}
+          class="motion-btn p-1.5 rounded-xl bg-[#20202B] border border-[#34313F] text-[#F7F5FC] hover:border-[#8060FF]/60 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
           aria-label="Mes siguiente"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -234,7 +325,7 @@
 
       <div class="grid grid-cols-7 gap-1 text-center mb-1.5">
         {#each diasSemana as d}
-          <span class="text-[10px] font-bold text-[#657082] uppercase tracking-wider py-1">
+          <span class="text-[10px] font-bold text-[#A5A1B3] uppercase tracking-wider py-1">
             {d}
           </span>
         {/each}
@@ -244,39 +335,54 @@
         {#each diasMatriz as celda}
           <button
             type="button"
-            disabled={celda.esPasado}
+            disabled={celda.esDeshabilitado}
             onclick={() => seleccionarDia(celda)}
-            class="h-8 w-8 mx-auto rounded-full flex flex-col items-center justify-center text-xs font-medium transition-all relative
-              {celda.esSeleccionado ? 'bg-[#0B1528] text-white font-bold shadow-sm' : ''}
-              {!celda.esSeleccionado && celda.enMesActual && !celda.esPasado ? 'text-[#0B1528] hover:bg-[#FAF8F5]' : ''}
-              {!celda.enMesActual ? 'text-[#A5A1B3] opacity-40' : ''}
-              {celda.esPasado ? 'text-[#D8CCC3] cursor-not-allowed opacity-40' : 'cursor-pointer'}
-              {celda.esHoy && !celda.esSeleccionado ? 'border border-[#B8785E] text-[#B8785E]' : ''}
+            title={celda.esBloqueado ? 'Fecha marcada como no disponible por el especialista' : undefined}
+            class="h-8 w-8 mx-auto rounded-full flex flex-col items-center justify-center text-xs font-medium transition-colors relative
+              {celda.esSeleccionado ? 'bg-[#8060FF] text-[#F7F5FC] font-bold' : ''}
+              {!celda.esSeleccionado && celda.enMesActual && !celda.esDeshabilitado ? 'text-[#F7F5FC] hover:bg-[#20202B] cursor-pointer' : ''}
+              {!celda.enMesActual ? 'text-[#A5A1B3] opacity-25 cursor-not-allowed' : ''}
+              {celda.enMesActual && celda.esBloqueado ? 'text-[#FF5597]/70 line-through cursor-not-allowed opacity-70' : ''}
+              {celda.enMesActual && !celda.esBloqueado && celda.esDeshabilitado ? 'text-[#A5A1B3] opacity-35 cursor-not-allowed' : ''}
+              {celda.esHoy && !celda.esSeleccionado && !celda.esDeshabilitado ? 'border border-[#35D6D0] text-[#35D6D0]' : ''}
             "
           >
             <span>{celda.dia}</span>
-            {#if celda.esDiaAtencion && celda.enMesActual && !celda.esPasado && !celda.esSeleccionado}
-              <span class="w-1 h-1 rounded-full bg-emerald-500 absolute bottom-1"></span>
+            {#if celda.esDiaAtencion && celda.enMesActual && !celda.esDeshabilitado && !celda.esSeleccionado}
+              <span class="w-1 h-1 rounded-full bg-[#35D6D0] absolute bottom-1"></span>
             {/if}
           </button>
         {/each}
       </div>
 
-      <div class="mt-3 pt-2.5 border-t border-[#E6DED8] flex items-center justify-between text-xs">
-        <button
-          type="button"
-          onclick={irAHoy}
-          class="font-bold text-[#B8785E] hover:underline cursor-pointer text-[11px]"
-        >
-          Hoy
-        </button>
-        <button
-          type="button"
-          onclick={() => (abierto = false)}
-          class="text-[#657082] hover:text-[#0B1528] cursor-pointer text-[11px]"
-        >
-          Cerrar
-        </button>
+      <div class="mt-3 pt-2.5 border-t border-[#34313F] flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+        <div class="flex items-center gap-3 text-[#A5A1B3]">
+          <span class="inline-flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#35D6D0]"></span>
+            Disponible
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#FF5597]"></span>
+            Bloqueado
+          </span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            onclick={irAHoy}
+            disabled={!hoyHabilitado}
+            class="font-bold text-[#35D6D0] hover:underline disabled:opacity-35 disabled:no-underline disabled:cursor-not-allowed cursor-pointer text-[11px]"
+          >
+            Hoy
+          </button>
+          <button
+            type="button"
+            onclick={() => (abierto = false)}
+            class="text-[#A5A1B3] hover:text-[#F7F5FC] cursor-pointer text-[11px]"
+          >
+            Cerrar
+          </button>
+        </div>
       </div>
     </div>
   {/if}

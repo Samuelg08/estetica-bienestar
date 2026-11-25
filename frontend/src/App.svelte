@@ -17,6 +17,8 @@
   import SolicitudServicioForm from './views/SolicitudServicioForm.svelte';
   import MisSolicitudesView from './views/MisSolicitudesView.svelte';
   import { cerrarSesion, consultarSesion } from './services/auth';
+  import { obtenerMisSolicitudes } from './services/solicitud';
+  import { obtenerSolicitudesRecibidas } from './services/solicitud-proveedor';
   import type { AuthResponse, SesionActiva } from './types/auth';
   import { transicionEntradaVista, transicionSuave } from './lib/motion';
   import { theme } from './lib/theme.svelte';
@@ -32,6 +34,42 @@
   let origenDetalle = $state<'catalogo' | 'proveedor' | 'directo'>('directo');
   let proveedorSeleccionadoId = $state<string | null>(null);
   let servicioSeleccionadoId = $state<string | null>(null);
+  let pendientesProveedor = $state(0);
+  let contrapropuestasCliente = $state(0);
+
+  $effect(() => {
+    const sesionActual = sesion;
+    const vistaActual = vista;
+    const vistaClienteActual = vistaCliente;
+    if (!sesionActual) {
+      pendientesProveedor = 0;
+      contrapropuestasCliente = 0;
+      return;
+    }
+
+    let cancelado = false;
+    if (sesionActual.usuario.rol === 'PROVEEDOR') {
+      void vistaActual;
+      void obtenerSolicitudesRecibidas(sesionActual.accessToken)
+        .then((lista) => {
+          if (cancelado) return;
+          pendientesProveedor = lista.filter((item) => item.estado === 'Pendiente').length;
+        })
+        .catch(() => {});
+    } else {
+      void vistaClienteActual;
+      void obtenerMisSolicitudes(sesionActual.accessToken, { estado: 'Sugerida', pagina: 0, tamano: 1 })
+        .then((pagina) => {
+          if (cancelado) return;
+          contrapropuestasCliente = pagina.totalElementos;
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      cancelado = true;
+    };
+  });
 
   function decodificarSeguro(valor: string): string {
     try {
@@ -357,7 +395,7 @@
     <div class="max-w-7xl mx-auto flex items-center justify-center sm:justify-start gap-2">
       <span class="inline-block w-2 h-2 rounded-full bg-[#35D6D0] animate-pulse"></span>
       <span class="text-[11px] sm:text-xs tracking-wide">
-        Cobertura activa en <strong class="text-[#F7F5FC]">Santiago de Cali</strong>: Zonas Sur, Norte, Oeste y Tequendama
+        Cobertura activa a domicilio en las comunas y sectores de <strong class="text-[#F7F5FC]">Santiago de Cali</strong>
       </span>
     </div>
   </div>
@@ -377,13 +415,14 @@
       </a>
 
       {#if sesion}
-        <div class="flex flex-wrap items-center justify-center gap-2">
+        <nav class="flex flex-wrap items-center justify-center gap-2" aria-label="Navegación principal">
           <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 bg-[#20202B] text-[#35D6D0] border border-[#35D6D0]/40 rounded-full">
             {sesion.usuario.rol === 'CLIENTE' ? 'Cliente' : 'Proveedor'}
           </span>
           {#if sesion.usuario.rol === 'PROVEEDOR'}
             <button
               type="button"
+              aria-current={vista === 'perfil' ? 'page' : undefined}
               onclick={() => { vista = 'perfil'; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'perfil'
@@ -395,6 +434,7 @@
             </button>
             <button
               type="button"
+              aria-current={vista === 'catalogo' ? 'page' : undefined}
               onclick={() => { vista = 'catalogo'; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'catalogo'
@@ -406,6 +446,7 @@
             </button>
             <button
               type="button"
+              aria-current={vista === 'disponibilidad' ? 'page' : undefined}
               onclick={() => { vista = 'disponibilidad'; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'disponibilidad'
@@ -417,19 +458,33 @@
             </button>
             <button
               type="button"
+              aria-current={vista === 'solicitudes' ? 'page' : undefined}
               onclick={() => { vista = 'solicitudes'; actualizarUrlHash('#/'); }}
-              class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
+              class={`motion-btn inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vista === 'solicitudes'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
                   : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
               }`}
             >
-              Solicitudes
+              <span>Solicitudes</span>
+              {#if pendientesProveedor > 0}
+                <span class="px-1.5 py-0.5 text-[10px] leading-none rounded-full bg-[#FF5597] text-[#101017] font-extrabold">
+                  {pendientesProveedor}
+                </span>
+              {/if}
             </button>
-            <button type="button" onclick={() => { vista = 'agenda'; actualizarUrlHash('#/'); }} class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${vista === 'agenda' ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]' : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'}`}>Agenda</button>
+            <button
+              type="button"
+              aria-current={vista === 'agenda' ? 'page' : undefined}
+              onclick={() => { vista = 'agenda'; actualizarUrlHash('#/'); }}
+              class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${vista === 'agenda' ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]' : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'}`}
+            >
+              Agenda
+            </button>
           {:else}
             <button
               type="button"
+              aria-current={vistaCliente === 'catalogo' || vistaCliente === 'detalle' || vistaCliente === 'proveedor' ? 'page' : undefined}
               onclick={irACatalogoCliente}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'catalogo' || vistaCliente === 'detalle' || vistaCliente === 'proveedor'
@@ -441,6 +496,7 @@
             </button>
             <button
               type="button"
+              aria-current={vistaCliente === 'solicitar' ? 'page' : undefined}
               onclick={() => { vistaCliente = 'solicitar'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'solicitar'
@@ -452,17 +508,24 @@
             </button>
             <button
               type="button"
+              aria-current={vistaCliente === 'solicitudes' ? 'page' : undefined}
               onclick={() => { vistaCliente = 'solicitudes'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
-              class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
+              class={`motion-btn inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'solicitudes'
                   ? 'bg-[#8060FF] text-[#F7F5FC] border-[#8060FF]'
                   : 'bg-[#20202B] text-[#A5A1B3] border-[#34313F] hover:text-[#F7F5FC] hover:border-[#8060FF]/60'
               }`}
             >
-              Mis Solicitudes
+              <span>Mis Solicitudes</span>
+              {#if contrapropuestasCliente > 0}
+                <span class="px-1.5 py-0.5 text-[10px] leading-none rounded-full bg-[#35D6D0] text-[#101017] font-extrabold">
+                  {contrapropuestasCliente}
+                </span>
+              {/if}
             </button>
             <button
               type="button"
+              aria-current={vistaCliente === 'perfil' ? 'page' : undefined}
               onclick={() => { vistaCliente = 'perfil'; origenDetalle = 'directo'; proveedorSeleccionadoId = null; servicioSeleccionadoId = null; actualizarUrlHash('#/'); }}
               class={`motion-btn text-xs font-bold uppercase tracking-wider px-3.5 py-1.5 rounded-xl border cursor-pointer ${
                 vistaCliente === 'perfil'
@@ -502,7 +565,7 @@
           >
             {cerrandoSesion ? 'Cerrando…' : 'Cerrar sesión'}
           </button>
-        </div>
+        </nav>
       {:else}
         <nav class="flex flex-wrap items-center gap-2" aria-label="Acceso a la cuenta">
           <button
@@ -624,7 +687,10 @@
           {:else if vistaCliente === 'solicitar'}
             {#key 'cliente-solicitar'}
               <div in:fly={transicionEntradaVista()}>
-                <SolicitudServicioForm accessToken={sesion.accessToken} />
+                <SolicitudServicioForm
+                  accessToken={sesion.accessToken}
+                  onVerDetalleServicio={irADetalleServicioDesdeCatalogo}
+                />
               </div>
             {/key}
           {:else if vistaCliente === 'solicitudes'}

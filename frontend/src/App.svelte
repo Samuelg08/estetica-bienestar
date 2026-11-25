@@ -20,7 +20,7 @@
   import type { AuthResponse, SesionActiva } from './types/auth';
   import { transicionEntradaVista, transicionSuave } from './lib/motion';
   import { theme } from './lib/theme.svelte';
-  import { EVENTO_SESION_EXPIRADA, MENSAJE_SESION_EXPIRADA } from './lib/http';
+  import { EVENTO_SESION_EXPIRADA, EVENTO_TOKEN_ACTUALIZADO, MENSAJE_SESION_EXPIRADA } from './lib/http';
 
   const TOKEN_KEY = 'aura.accessToken';
 
@@ -319,8 +319,16 @@
     };
     window.addEventListener('hashchange', actualizarRuta);
     window.addEventListener('popstate', actualizarRuta);
+    const alActualizarToken = (event: Event) => {
+      if (!(event instanceof CustomEvent) || !sesion) return;
+      const auth: AuthResponse = event.detail;
+      guardarToken(auth.accessToken);
+      sesion = { ...sesion, accessToken: auth.accessToken };
+    };
     window.addEventListener(EVENTO_SESION_EXPIRADA, alExpirarSesion);
+    window.addEventListener(EVENTO_TOKEN_ACTUALIZADO, alActualizarToken);
     return () => {
+      window.removeEventListener(EVENTO_TOKEN_ACTUALIZADO, alActualizarToken);
       window.removeEventListener('hashchange', actualizarRuta);
       window.removeEventListener('popstate', actualizarRuta);
       window.removeEventListener(EVENTO_SESION_EXPIRADA, alExpirarSesion);

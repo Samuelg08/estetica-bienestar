@@ -3,6 +3,7 @@
   import type { PerfilProveedor, PerfilProveedorRequest, ZonaAtencion } from '../types/provider-profile';
   import { actualizarPerfilProveedor, consultarPerfilProveedor, consultarZonasAtencion } from '../services/provider-profile';
   import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+  import CambiarContrasena from '../components/CambiarContrasena.svelte';
   import { MENSAJE_CON_LETRAS, MENSAJE_NOMBRE, MENSAJE_TELEFONO, PATRON_CON_LETRAS, PATRON_NOMBRE, PATRON_TELEFONO } from '../lib/validacion';
 
   let { accessToken, providerId } = $props<{ accessToken: string; providerId: string }>();
@@ -240,6 +241,8 @@
           {guardando ? 'Guardando…' : 'Guardar perfil'}
         </button>
       </form>
+
+      <CambiarContrasena {accessToken} />
     {/if}
   </div>
 </section>

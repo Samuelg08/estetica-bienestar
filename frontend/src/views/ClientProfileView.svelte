@@ -4,6 +4,7 @@
     import { actualizarPerfil, consultarPerfil } from '../services/client';
     import type { ClientProfileRequest, ClientProfileResponse } from '../types/client';
     import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+    import CambiarContrasena from '../components/CambiarContrasena.svelte';
     import {
         MENSAJE_CON_LETRAS, MENSAJE_NOMBRE, MENSAJE_TELEFONO,
         PATRON_CON_LETRAS, PATRON_NOMBRE, PATRON_TELEFONO
@@ -249,6 +250,8 @@
                     </button>
                 </div>
             </form>
+
+            <CambiarContrasena {accessToken} />
         {/if}
     </div>
 </div>

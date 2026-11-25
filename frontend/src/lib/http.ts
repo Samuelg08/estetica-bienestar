@@ -1,4 +1,11 @@
+import type { AuthResponse } from '../types/auth';
+
 export const EVENTO_SESION_EXPIRADA = 'aura:sesion-expirada';
+export const EVENTO_TOKEN_ACTUALIZADO = 'aura:token-actualizado';
+
+export function notificarTokenActualizado(auth: AuthResponse): void {
+    window.dispatchEvent(new CustomEvent<AuthResponse>(EVENTO_TOKEN_ACTUALIZADO, { detail: auth }));
+}
 export const MENSAJE_SESION_EXPIRADA = 'Tu sesión expiró o fue cerrada. Inicia sesión nuevamente para continuar.';
 
 export function notificarSesionExpirada(mensaje: string = MENSAJE_SESION_EXPIRADA): void {

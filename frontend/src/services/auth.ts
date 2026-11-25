@@ -119,3 +119,19 @@ function esUsuarioAutenticado(value: unknown): value is UsuarioAutenticado {
         && (!('nombre' in value) || value.nombre === null || typeof value.nombre === 'string')
         && (!('apellido' in value) || value.apellido === null || typeof value.apellido === 'string');
 }
+
+export async function cambiarContrasena(accessToken: string, contrasenaActual: string, nuevaContrasena: string): Promise<AuthResponse> {
+    const response = await fetch(`${AUTH_URL}/password`, {
+        method: 'PATCH',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({ contrasenaActual, nuevaContrasena })
+    });
+    const payload: unknown = await response.json().catch(() => null);
+
+    if (!response.ok) throw new Error(mensajeDeError(payload, response.status));
+    if (!esAuthResponse(payload)) throw new Error('El servidor devolvió una respuesta inválida.');
+    return payload;
+}

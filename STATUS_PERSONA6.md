@@ -87,12 +87,24 @@ npm --prefix frontend run check
 ```
 
 ### Migraciones de esta rama
-(se completa al avanzar)
+- `009_observaciones_cierre.sql` (columna `solicitudes_servicio.observaciones_cierre`). Bases viejas: corre antes `005`–`008` de las ramas anteriores.
 
 ## Estado por crítica
 
 | # | Estado | Qué se hizo |
 |---|---|---|
+| #01 | Backend listo | Solicitudes recibidas y agenda traen `clienteNombre` siempre y `clienteTelefono` cuando la cita está `Aceptada` o `Completada`. |
+| #02 | Backend listo | "Mis solicitudes" trae `proveedorNombre` y `proveedorTitulo`; `proveedorTelefono` solo cuando la cita está `Aceptada` o `Completada`. |
+| #03 | Backend listo | La agenda incluye `informacionComplementaria` (torre/apto), `observaciones` del cliente y `servicioPrecio`. |
+| #15 | Hecho | Una contrapropuesta `Sugerida` vigente reserva su horario: no aparece en los horarios libres, no se puede crear otra solicitud ni otra contrapropuesta encima (con el margen de 30 min). Si ya existían dos ofertas cruzadas (datos viejos), gana la primera que se acepte. |
+| #16 | Hecho | Solo se puede marcar `Completada` a partir de la hora de inicio de la cita. |
+| #17 | Hecho | Nueva columna `solicitudes_servicio.observaciones_cierre` (migración `009`): la nota del proveedor al completar va ahí y ya no pisa las `observaciones` del cliente. |
+| #18 | Hecho | Cancelar usa bloqueo (`SELECT … FOR UPDATE`) y no permite cancelar una cita `Aceptada` que ya inició o pasó. |
+| #19 | Ya estaba en `main` | El proveedor solo puede cancelar citas `Aceptada` (HU-17). Se quitaron los comentarios que quedaban en ese método. |
+| #36 | Backend listo | El proveedor puede **ajustar** su contrapropuesta mientras siga `Sugerida`. Una propuesta cuya hora ya pasó se considera expirada: no se puede aceptar (solo rechazar/cancelar) y deja de reservar el horario. |
+| #37 | Hecho | Se retiró el campo muerto `observaciones` de `AceptarSolicitudDTO` (nunca se guardaba). |
+| #38 | Hecho | `PATCH /rechazar` sobre una `Sugerida` hecha por el cliente aplica exactamente las mismas reglas que `/contrapropuesta/rechazar`: bloqueo y motivo opcional. |
+| #39 | Hecho | `GET /api/solicitudes?estado=` (vacío) ya no da 400. |
 
 ## Decisiones tomadas
 

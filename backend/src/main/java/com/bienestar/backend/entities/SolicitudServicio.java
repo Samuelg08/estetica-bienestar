@@ -96,6 +96,9 @@ public class SolicitudServicio {
     @Column(name = "fecha_cancelacion")
     private LocalDateTime fechaCancelacion;
 
+    @Column(name = "observaciones_cierre", length = 255)
+    private String observacionesCierre;
+
     @Column(name = "fecha_completada")
     private LocalDateTime fechaCompletada;
 

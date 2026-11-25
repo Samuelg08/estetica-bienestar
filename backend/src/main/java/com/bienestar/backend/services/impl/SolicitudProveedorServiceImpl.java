@@ -75,6 +75,24 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
                 .build();
     }
 
+    private Usuario buscarCliente(String clienteId) {
+        return clienteId == null ? null : usuarioRepository.findById(clienteId).orElse(null);
+    }
+
+    private String nombreCliente(Usuario cliente) {
+        if (cliente == null) {
+            return null;
+        }
+        String nombre = ((cliente.getNombre() == null ? "" : cliente.getNombre()) + " "
+                + (cliente.getApellido() == null ? "" : cliente.getApellido())).trim();
+        return nombre.isEmpty() ? null : nombre;
+    }
+
+    private String telefonoCliente(Usuario cliente, String estado) {
+        boolean citaConfirmada = "Aceptada".equals(estado) || "Completada".equals(estado);
+        return cliente != null && citaConfirmada ? cliente.getTelefono() : null;
+    }
+
     private void validarProveedor(String proveedorId) {
         Usuario usuario = usuarioRepository.findById(proveedorId)
                 .orElseThrow(() -> new EntityNotFoundException("El usuario autenticado no existe"));
@@ -84,9 +102,12 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
     }
 
     private SolicitudProveedorResponseDTO mapearADTO(SolicitudServicio s) {
+        Usuario cliente = buscarCliente(s.getClienteId());
         return SolicitudProveedorResponseDTO.builder()
                 .id(s.getId())
                 .proveedorId(s.getProveedorId())
+                .clienteNombre(nombreCliente(cliente))
+                .clienteTelefono(telefonoCliente(cliente, s.getEstado()))
                 .servicioId(s.getServicioId())
                 .servicioNombre(s.getServicioNombre())
                 .servicioPrecio(s.getServicioPrecio())
@@ -106,17 +127,24 @@ public class SolicitudProveedorServiceImpl implements ISolicitudProveedorService
                 .canceladoPor(s.getCanceladoPor())
                 .fechaCancelacion(s.getFechaCancelacion())
                 .fechaCompletada(s.getFechaCompletada())
+                .observacionesCierre(s.getObservacionesCierre())
                 .fechaCreacion(s.getFechaCreacion())
                 .fechaUltimaActualizacion(s.getFechaUltimaActualizacion())
                 .build();
     }
 
     private SolicitudProveedorResponseDTO mapearAgenda(SolicitudServicio s) {
+        Usuario cliente = buscarCliente(s.getClienteId());
         return SolicitudProveedorResponseDTO.builder()
                 .id(s.getId())
                 .proveedorId(s.getProveedorId())
+                .clienteNombre(nombreCliente(cliente))
+                .clienteTelefono(telefonoCliente(cliente, s.getEstado()))
                 .servicioId(s.getServicioId())
                 .servicioNombre(s.getServicioNombre())
+                .servicioPrecio(s.getServicioPrecio())
+                .informacionComplementaria(s.getInformacionComplementaria())
+                .observaciones(s.getObservaciones())
                 .servicioDuracionMinutos(s.getServicioDuracionMinutos())
                 .fechaHoraInicio(s.getFechaHoraInicio())
                 .fechaHoraFin(s.getFechaHoraInicio().plusMinutes(s.getServicioDuracionMinutos()))

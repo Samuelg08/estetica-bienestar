@@ -22,6 +22,21 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
 
     boolean existsByClienteIdAndServicioId(String clienteId, String servicioId);
 
+    @Query("""
+            SELECT solicitud FROM SolicitudServicio solicitud
+            WHERE solicitud.proveedorId = :proveedorId
+              AND solicitud.estado = 'Sugerida'
+              AND solicitud.fechaContrapropuestaInicio > :ahora
+              AND solicitud.fechaContrapropuestaInicio < :hasta
+              AND solicitud.fechaContrapropuestaFin > :desde
+            """)
+    List<SolicitudServicio> buscarContrapropuestasVigentes(
+            @Param("proveedorId") String proveedorId,
+            @Param("desde") LocalDateTime desde,
+            @Param("hasta") LocalDateTime hasta,
+            @Param("ahora") LocalDateTime ahora
+    );
+
     boolean existsByClienteIdAndProveedorIdAndEstado(String clienteId, String proveedorId, String estado);
     List<SolicitudServicio> findByProveedorId(String proveedorId);
     Page<SolicitudServicio> findByClienteId(String clienteId, Pageable pageable);

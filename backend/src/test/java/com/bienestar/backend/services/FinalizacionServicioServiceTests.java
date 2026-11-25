@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -90,7 +91,8 @@ class FinalizacionServicioServiceTests {
         assertNotNull(respuesta.getFechaCompletada());
         assertNotNull(respuesta.getFechaUltimaActualizacion());
         assertTrue(!respuesta.getFechaUltimaActualizacion().isBefore(actualizacionPrevia));
-        assertEquals("Atención finalizada sin novedades", respuesta.getObservaciones());
+        assertEquals("Atención finalizada sin novedades", respuesta.getObservacionesCierre());
+        assertNotEquals("Atención finalizada sin novedades", respuesta.getObservaciones());
     }
 
     @ParameterizedTest
@@ -173,7 +175,7 @@ class FinalizacionServicioServiceTests {
 
     private SolicitudServicio crearReserva(String id, String clienteId, String proveedorId, String estado) {
         LocalDateTime creacion = LocalDateTime.now().minusDays(1);
-        LocalDateTime inicio = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime inicio = LocalDateTime.now().minusHours(3).withSecond(0).withNano(0);
         return SolicitudServicio.builder()
                 .id(id)
                 .clienteId(clienteId)

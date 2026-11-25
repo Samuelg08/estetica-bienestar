@@ -149,6 +149,7 @@ CREATE TABLE IF NOT EXISTS solicitudes_servicio (
     nota_contrapropuesta VARCHAR(255) NULL,
     cancelado_por VARCHAR(20) NULL,
     fecha_cancelacion DATETIME(6) NULL,
+    observaciones_cierre VARCHAR(255) NULL,
     fecha_completada DATETIME(6) NULL,
     fecha_creacion DATETIME(6) NOT NULL,
     fecha_ultima_actualizacion DATETIME(6) NOT NULL,

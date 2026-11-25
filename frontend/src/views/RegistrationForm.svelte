@@ -5,11 +5,15 @@
     import { registrarUsuario } from '../services/auth';
     import { consultarZonasAtencionPublicas } from '../services/provider-profile';
     import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+    import {
+        MENSAJE_CON_LETRAS, MENSAJE_CONTRASENA, MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_TELEFONO,
+        PATRON_CON_LETRAS, PATRON_CORREO, PATRON_NOMBRE, PATRON_TELEFONO, esContrasenaValida
+    } from '../lib/validacion';
 
     const MAX_CORREO = 50;
-    const MAX_NOMBRE = 30;
+    const MAX_NOMBRE = 50;
     const MAX_TELEFONO = 20;
-    const MAX_DIRECCION = 60;
+    const MAX_DIRECCION = 100;
     const MAX_DESCRIPCION = 500;
 
     let rol = $state<RolUsuario>('CLIENTE');
@@ -65,34 +69,33 @@
 
         if (!correoLimpio) {
             errores.correo = 'El correo electrónico es obligatorio.';
-        } else if (correoLimpio.length > MAX_CORREO || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoLimpio)) {
-            errores.correo = `Ingresa un correo electrónico válido (máximo ${MAX_CORREO} caracteres).`;
+        } else if (correoLimpio.length > MAX_CORREO || !PATRON_CORREO.test(correoLimpio)) {
+            errores.correo = `${MENSAJE_CORREO} Máximo ${MAX_CORREO} caracteres.`;
         }
 
-        const longitudUtf8 = new TextEncoder().encode(contrasena).length;
-        if (contrasena.length < 8 || contrasena.length > 70 || !/[\p{L}]/u.test(contrasena) || !/\d/.test(contrasena)) {
-            errores.contrasena = 'Usa entre 8 y 70 caracteres, con una letra y un número.';
-        } else if (longitudUtf8 > 72) {
-            errores.contrasena = 'La contraseña no puede exceder 72 bytes en UTF-8.';
-        }
+        if (!esContrasenaValida(contrasena)) errores.contrasena = MENSAJE_CONTRASENA;
 
         if (!nombre.trim()) errores.nombre = 'Ingresa tu nombre.';
         else if (nombre.trim().length > MAX_NOMBRE) errores.nombre = `Máximo ${MAX_NOMBRE} caracteres.`;
+        else if (!PATRON_NOMBRE.test(nombre)) errores.nombre = MENSAJE_NOMBRE;
 
         if (!apellido.trim()) errores.apellido = 'Ingresa tu apellido.';
         else if (apellido.trim().length > MAX_NOMBRE) errores.apellido = `Máximo ${MAX_NOMBRE} caracteres.`;
+        else if (!PATRON_NOMBRE.test(apellido)) errores.apellido = MENSAJE_NOMBRE;
+
+        if (!telefono.trim()) errores.telefono = 'Ingresa tu teléfono.';
+        else if (telefono.trim().length > MAX_TELEFONO || !PATRON_TELEFONO.test(telefono)) errores.telefono = MENSAJE_TELEFONO;
 
         if (rol === 'CLIENTE') {
             if (!direccionPrincipal.trim()) errores.direccionPrincipal = 'Ingresa tu dirección principal.';
             else if (direccionPrincipal.trim().length > MAX_DIRECCION) {
                 errores.direccionPrincipal = `Máximo ${MAX_DIRECCION} caracteres.`;
+            } else if (!PATRON_CON_LETRAS.test(direccionPrincipal)) {
+                errores.direccionPrincipal = MENSAJE_CON_LETRAS;
             }
         }
 
         if (rol === 'PROVEEDOR') {
-            if (!telefono.trim()) errores.telefono = 'Ingresa tu teléfono.';
-            else if (telefono.trim().length > MAX_TELEFONO) errores.telefono = `Máximo ${MAX_TELEFONO} caracteres.`;
-
             if (zonasSeleccionadas.length === 0) {
                 const mensaje = 'Selecciona al menos una zona de atención.';
                 errores.zonasAtencionIds = mensaje;
@@ -133,13 +136,13 @@
             contrasena,
             rol,
             nombre: nombre.trim(),
-            apellido: apellido.trim()
+            apellido: apellido.trim(),
+            telefono: telefono.trim()
         };
 
         if (rol === 'CLIENTE') {
             registro.direccionPrincipal = direccionPrincipal.trim();
         } else {
-            registro.telefono = telefono.trim();
             registro.zonasAtencionIds = zonasSeleccionadas.map((zona) => zona.id);
             const descripcion = descripcionPerfil.trim();
             if (descripcion) registro.descripcionPerfil = descripcion;
@@ -212,8 +215,14 @@
                     Contraseña <span class="text-[#FF5597]">*</span>
                 </label>
                 <input id="contrasena" type="password" bind:value={contrasena} minlength="8" maxlength="70" autocomplete="new-password" required aria-invalid={!!errores.contrasena} aria-describedby={errores.contrasena ? 'error-contrasena' : 'ayuda-contrasena'} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" placeholder="Mínimo 8 caracteres" />
-                <span id="ayuda-contrasena" class="text-[10px] text-[#A5A1B3] mt-1 block">Incluye al menos una letra y un número.</span>
+                <span id="ayuda-contrasena" class="text-[10px] text-[#A5A1B3] mt-1 block">Mayúscula, minúscula y número, sin espacios.</span>
                 {#if errores.contrasena}<span id="error-contrasena" class="text-xs text-[#FF5597] mt-1 block">{errores.contrasena}</span>{/if}
+            </div>
+
+            <div>
+                <label for="telefono" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Teléfono <span class="text-[#FF5597]">*</span></label>
+                <input id="telefono" type="tel" bind:value={telefono} maxlength={MAX_TELEFONO} autocomplete="tel" required aria-invalid={!!errores.telefono} aria-describedby={errores.telefono ? 'error-telefono' : undefined} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
+                {#if errores.telefono}<span id="error-telefono" class="text-xs text-[#FF5597] mt-1 block">{errores.telefono}</span>{/if}
             </div>
 
             {#if rol === 'CLIENTE'}
@@ -227,12 +236,7 @@
             {:else}
                 <div class="border-t border-[#34313F] pt-5 space-y-5" in:fade={transicionSuave(140)}>
                     <h2 class="text-base font-bold text-[#F7F5FC]">Información profesional</h2>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="telefono" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Teléfono <span class="text-[#FF5597]">*</span></label>
-                            <input id="telefono" type="tel" bind:value={telefono} maxlength={MAX_TELEFONO} autocomplete="tel" required aria-invalid={!!errores.telefono} aria-describedby={errores.telefono ? 'error-telefono' : undefined} class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors" />
-                            {#if errores.telefono}<span id="error-telefono" class="text-xs text-[#FF5597] mt-1 block">{errores.telefono}</span>{/if}
-                        </div>
+                    <div>
                         <div>
                             <label for="zonaAtencion" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Zona de atención <span class="text-[#FF5597]">*</span></label>
                             <div class="relative rounded-xl border border-[#34313F] bg-[#20202B] p-3 focus-within:border-[#8060FF] focus-within:ring-2 focus-within:ring-[#8060FF]/30 transition-colors">

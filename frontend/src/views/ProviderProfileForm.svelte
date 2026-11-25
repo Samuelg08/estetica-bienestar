@@ -3,9 +3,9 @@
   import type { PerfilProveedor, PerfilProveedorRequest, ZonaAtencion } from '../types/provider-profile';
   import { actualizarPerfilProveedor, consultarPerfilProveedor, consultarZonasAtencion } from '../services/provider-profile';
   import { transicionEntradaVista, transicionSuave } from '../lib/motion';
+  import { MENSAJE_CON_LETRAS, MENSAJE_NOMBRE, MENSAJE_TELEFONO, PATRON_CON_LETRAS, PATRON_NOMBRE, PATRON_TELEFONO } from '../lib/validacion';
 
   let { accessToken, providerId } = $props<{ accessToken: string; providerId: string }>();
-  const TELEFONO_VALIDO = /^[0-9+()\s-]{7,20}$/;
   const MAX_ANIOS_EXPERIENCIA = 50;
   let correo = $state('');
   let nombres = $state('');
@@ -75,10 +75,10 @@
   function validarFormulario(): string[] {
     const errores: string[] = [];
     if (!nombres.trim() || !apellidos.trim()) errores.push('Ingresa tus nombres y apellidos.');
-    if (!TELEFONO_VALIDO.test(telefono.trim())) {
-      errores.push('El teléfono debe tener entre 7 y 20 caracteres y solo puede incluir números, +, espacios, paréntesis y guiones.');
-    }
+    else if (!PATRON_NOMBRE.test(nombres) || !PATRON_NOMBRE.test(apellidos)) errores.push(`Nombres y apellidos: ${MENSAJE_NOMBRE}`);
+    if (!PATRON_TELEFONO.test(telefono)) errores.push(MENSAJE_TELEFONO);
     if (!tituloProfesional.trim()) errores.push('El título profesional es obligatorio.');
+    else if (!PATRON_CON_LETRAS.test(tituloProfesional)) errores.push(`Título profesional: ${MENSAJE_CON_LETRAS}`);
     if (aniosExperiencia === null || !Number.isInteger(aniosExperiencia)
       || aniosExperiencia < 0 || aniosExperiencia > MAX_ANIOS_EXPERIENCIA) {
       errores.push(`Los años de experiencia deben ser un número entero entre 0 y ${MAX_ANIOS_EXPERIENCIA}.`);

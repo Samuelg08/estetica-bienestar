@@ -154,6 +154,7 @@ class ExploracionControllerTests {
                         "prov-1",
                         "Proveedor QA",
                         "Especialista",
+                        5,
                         null,
                         List.of("Granada")
                 ))

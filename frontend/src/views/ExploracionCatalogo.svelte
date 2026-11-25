@@ -425,7 +425,7 @@
                                             {servicio.categoria}
                                         </span>
                                         <p class="text-[11px] text-[#A5A1B3] font-medium pl-1">
-                                            {servicio.proveedorTitulo?.trim() || 'Perfil profesional sin completar'} · {servicio.duracionMinutos} min
+                                            {servicio.proveedorTitulo?.trim() || 'Perfil profesional sin completar'}{#if servicio.proveedorTitulo?.trim()} · {servicio.proveedorAniosExperiencia} {servicio.proveedorAniosExperiencia === 1 ? 'año' : 'años'} exp.{/if} · {servicio.duracionMinutos} min
                                         </p>
                                     </div>
                                     <div class={`w-11 h-11 rounded-2xl bg-[#101017]/60 border border-[#34313F] group-hover:border-[#8060FF]/60 flex items-center justify-center transition-colors ${acento.icono}`}>

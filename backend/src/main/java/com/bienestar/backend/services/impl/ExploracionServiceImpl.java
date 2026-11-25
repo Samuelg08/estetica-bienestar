@@ -117,6 +117,7 @@ public class ExploracionServiceImpl implements IExploracionService {
                     s.getProveedorId(),
                     p == null ? "Proveedor" : p.getNombreCompleto(),
                     p == null ? "" : p.getTituloProfesional(),
+                    p == null ? 0 : p.getAniosExperiencia(),
                     imagenPortada(s.getId()),
                     zonas
             );
@@ -150,6 +151,7 @@ public class ExploracionServiceImpl implements IExploracionService {
                         proveedor.getUsuarioId(),
                         proveedor.getNombreCompleto(),
                         proveedor.getTituloProfesional(),
+                        proveedor.getAniosExperiencia(),
                         imagenPortada(s.getId()),
                         zonas
                 ))

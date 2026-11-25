@@ -37,6 +37,15 @@
     let mensajeExito = $state<string | null>(null);
     let mensajeError = $state<string | null>(null);
     let servicioGuardado = $state<ServicioResponse | null>(null);
+    let mensajeLista = $state<{ id: string; texto: string; error: boolean } | null>(null);
+    let confirmandoDesactivarId = $state<string | null>(null);
+    let filtroTexto = $state('');
+    let filtroEstado = $state<'TODOS' | EstadoServicio>('TODOS');
+    let serviciosFiltrados = $derived(misServicios.filter((servicio) =>
+        (filtroEstado === 'TODOS' || servicio.estado === filtroEstado)
+        && servicio.nombre.toLocaleLowerCase('es').includes(filtroTexto.trim().toLocaleLowerCase('es'))
+    ));
+    let totalActivos = $derived(misServicios.filter((servicio) => servicio.estado === 'ACTIVO').length);
 
     const categorias: CategoriaServicio[] = [
         'Masajes Corporales',
@@ -52,7 +61,7 @@
     const formatoPrecio = new Intl.NumberFormat('es-CO', {
         style: 'currency',
         currency: 'COP',
-        maximumFractionDigits: 2
+        maximumFractionDigits: 0
     });
     const esqueletosMisServicios = [0, 1, 2];
 
@@ -84,6 +93,8 @@
         mensajeError = null;
         servicioGuardado = null;
         cargandoServicioId = id;
+        mensajeLista = null;
+        if (servicioComplementarioId !== id) servicioComplementarioId = null;
 
         try {
             const detalle = await consultarServicioPropio(id, accessToken);
@@ -96,6 +107,8 @@
                 precio: detalle.precio,
                 estado: detalle.estado
             };
+            const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            document.getElementById('form-servicio')?.scrollIntoView({ behavior: reducirMovimiento ? 'auto' : 'smooth', block: 'start' });
         } catch (err) {
             mensajeError = err instanceof Error ? err.message : 'No fue posible cargar la información del servicio.';
         } finally {
@@ -110,9 +123,13 @@
     }
 
     async function alternarEstado(servicio: ServicioResponse): Promise<void> {
-        mensajeExito = null;
-        mensajeError = null;
-        servicioGuardado = null;
+        if (servicio.estado === 'ACTIVO' && confirmandoDesactivarId !== servicio.id) {
+            confirmandoDesactivarId = servicio.id;
+            mensajeLista = null;
+            return;
+        }
+        confirmandoDesactivarId = null;
+        mensajeLista = null;
         cambiandoEstadoId = servicio.id;
         const nuevoEstado: EstadoServicio = servicio.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
 
@@ -122,12 +139,19 @@
             if (servicioEditandoId === actualizado.id) {
                 formData.estado = actualizado.estado;
             }
-            servicioGuardado = actualizado;
-            mensajeExito = actualizado.estado === 'ACTIVO'
-                ? `El servicio "${actualizado.nombre}" fue activado y vuelve a estar disponible para nuevas solicitudes.`
-                : `El servicio "${actualizado.nombre}" fue desactivado y no se presentará como disponible para nuevas solicitudes.`;
+            mensajeLista = {
+                id: actualizado.id,
+                error: false,
+                texto: actualizado.estado === 'ACTIVO'
+                    ? `"${actualizado.nombre}" está activo y disponible para nuevas solicitudes.`
+                    : `"${actualizado.nombre}" fue desactivado; ya no recibe nuevas solicitudes.`
+            };
         } catch (err) {
-            mensajeError = err instanceof Error ? err.message : 'No se pudo cambiar el estado del servicio.';
+            mensajeLista = {
+                id: servicio.id,
+                error: true,
+                texto: err instanceof Error ? err.message : 'No se pudo cambiar el estado del servicio.'
+            };
         } finally {
             cambiandoEstadoId = null;
         }
@@ -139,21 +163,30 @@
         mensajeError = null;
         servicioGuardado = null;
 
-        if (!formData.nombre.trim() || !formData.categoria) {
-            mensajeError = 'Por favor completa todos los campos requeridos (*).';
+        const errores: string[] = [];
+        const nombre = formData.nombre.trim().replace(/\s+/g, ' ');
+        if (!nombre) errores.push('El nombre del servicio es obligatorio.');
+        else if (nombre.length < 3 || nombre.length > 80) errores.push('El nombre debe tener entre 3 y 80 caracteres.');
+        else if (!/\p{L}/u.test(nombre)) errores.push('El nombre debe contener letras.');
+        const descripcion = formData.descripcion?.trim() ?? '';
+        if (!descripcion) errores.push('La descripción es obligatoria.');
+        else if (descripcion.length < 20) errores.push('La descripción debe tener al menos 20 caracteres.');
+        const duracion: number | null = formData.duracionMinutos;
+        if (duracion === null || duracion === undefined || Number.isNaN(duracion)) errores.push('La duración es obligatoria.');
+        else if (!Number.isInteger(duracion) || duracion < 30 || duracion > 360 || duracion % 30 !== 0) {
+            errores.push('La duración debe ser de 30 a 360 minutos, en múltiplos de 30 (30, 60, 90…).');
+        }
+        const precio: number | null = formData.precio;
+        if (precio === null || precio === undefined || Number.isNaN(precio)) errores.push('La tarifa es obligatoria.');
+        else if (!Number.isInteger(precio) || precio < 10000 || precio > 5000000) {
+            errores.push('La tarifa debe ser un valor entero entre $10.000 y $5.000.000 COP.');
+        }
+        if (errores.length > 0) {
+            mensajeError = errores.join('\n');
             return;
         }
-
-        if (!Number.isInteger(formData.duracionMinutos) || formData.duracionMinutos <= 0) {
-            mensajeError = 'La duración debe ser un número entero positivo.';
-            return;
-        }
-
-        if (!Number.isFinite(formData.precio) || formData.precio <= 0 || formData.precio > 99999999.99
-            || Number(formData.precio.toFixed(2)) !== formData.precio) {
-            mensajeError = 'La tarifa debe estar entre 0 y 99.999.999,99 y admitir máximo dos decimales.';
-            return;
-        }
+        formData.nombre = nombre;
+        formData.descripcion = descripcion;
 
         isLoading = true;
 
@@ -169,7 +202,8 @@
                 const creado = await crearServicio(formData, accessToken);
                 sincronizarEnLista(creado);
                 servicioGuardado = creado;
-                mensajeExito = `El servicio "${creado.nombre}" ha sido registrado exitosamente.`;
+                mensajeExito = `El servicio "${creado.nombre}" ha sido registrado. Ahora puedes agregarle insumos y fotos en "Mis Servicios Registrados" (ya lo abrimos para ti).`;
+                servicioComplementarioId = creado.id;
                 formData = estadoFormularioInicial();
             }
         } catch (err) {
@@ -200,31 +234,8 @@
                 </p>
             </header>
 
-            {#if mensajeExito && servicioGuardado}
-                <div class="mb-6 p-4 bg-[#20202B] border border-[#35D6D0]/60 rounded-2xl text-[#F7F5FC]" role="status" in:fade={transicionSuave()}>
-                    <strong class="font-bold block text-[#35D6D0]">Operación realizada con éxito</strong>
-                    <p class="text-sm text-[#A5A1B3] mt-1">{mensajeExito}</p>
-                    <dl class="grid grid-cols-2 gap-x-4 gap-y-2 mt-3 text-xs text-[#F7F5FC]">
-                        <dt class="font-semibold text-[#A5A1B3]">Categoría</dt><dd>{servicioGuardado.categoria}</dd>
-                        <dt class="font-semibold text-[#A5A1B3]">Descripción</dt><dd>{servicioGuardado.descripcion || 'Sin descripción'}</dd>
-                        <dt class="font-semibold text-[#A5A1B3]">Duración</dt><dd>{servicioGuardado.duracionMinutos} minutos</dd>
-                        <dt class="font-semibold text-[#A5A1B3]">Precio</dt><dd class="text-[#35D6D0] font-bold">{formatoPrecio.format(servicioGuardado.precio)}</dd>
-                        <dt class="font-semibold text-[#A5A1B3]">Estado</dt><dd>{servicioGuardado.estado === 'ACTIVO' ? 'Activo' : 'Inactivo'}</dd>
-                    </dl>
-                </div>
-            {/if}
 
-            {#if mensajeError}
-                <div class="mb-6 p-4 bg-[#20202B] border border-[#FF5597]/60 rounded-2xl flex items-start gap-3 text-[#F7F5FC]" role="alert" in:fade={transicionSuave()}>
-                    <div class="w-5 h-5 rounded-full bg-[#FF5597]/20 text-[#FF5597] flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">!</div>
-                    <div class="text-xs sm:text-sm">
-                        <strong class="font-bold block text-[#F7F5FC]">Validación requerida</strong>
-                        <span class="text-[#FF5597]">{mensajeError}</span>
-                    </div>
-                </div>
-            {/if}
-
-            <form onsubmit={handleSubmit} class="space-y-5" novalidate>
+            <form id="form-servicio" onsubmit={handleSubmit} class="space-y-5 scroll-mt-24" novalidate>
                 <div>
                     <label for="nombre" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">
                         Nombre del servicio <span class="text-[#FF5597]">*</span>
@@ -233,11 +244,12 @@
                         id="nombre"
                         type="text"
                         bind:value={formData.nombre}
-                        maxlength="30"
+                        maxlength="80"
                         placeholder="Ej. Masaje relajante"
                         required
                         class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                     />
+                    <span class="text-[10px] text-[#A5A1B3] mt-1 block text-right">{formData.nombre.length}/80</span>
                     <span class="text-[10px] text-[#A5A1B3] mt-1 block">Máximo 30 caracteres.</span>
                 </div>
 
@@ -286,7 +298,7 @@
                         placeholder="Describe la experiencia y los elementos utilizados..."
                         class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors resize-none"
                     ></textarea>
-                    <span class="text-[10px] text-[#A5A1B3] mt-1 block">Máximo 200 caracteres.</span>
+                    <span class="text-[10px] text-[#A5A1B3] mt-1 block">Obligatoria, entre 20 y 200 caracteres · {formData.descripcion?.length ?? 0}/200</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -298,8 +310,9 @@
                             id="duracionMinutos"
                             type="number"
                             bind:value={formData.duracionMinutos}
-                            min="1"
-                            step="1"
+                            min="30"
+                            max="360"
+                            step="30"
                             required
                             class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                         />
@@ -313,9 +326,9 @@
                             id="precio"
                             type="number"
                             bind:value={formData.precio}
-                            min="0.01"
-                            max="99999999.99"
-                            step="0.01"
+                            min="10000"
+                            max="5000000"
+                            step="1000"
                             required
                             class="w-full px-4 py-2.5 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] transition-colors"
                         />
@@ -323,6 +336,29 @@
                 </div>
 
                 <div class="pt-3 flex flex-col sm:flex-row gap-3">
+                {#if mensajeExito && servicioGuardado}
+                    <div class="mb-6 p-4 bg-[#20202B] border border-[#35D6D0]/60 rounded-2xl text-[#F7F5FC]" role="status" in:fade={transicionSuave()}>
+                        <strong class="font-bold block text-[#35D6D0]">Operación realizada con éxito</strong>
+                        <p class="text-sm text-[#A5A1B3] mt-1">{mensajeExito}</p>
+                        <dl class="grid grid-cols-2 gap-x-4 gap-y-2 mt-3 text-xs text-[#F7F5FC]">
+                            <dt class="font-semibold text-[#A5A1B3]">Categoría</dt><dd>{servicioGuardado.categoria}</dd>
+                            <dt class="font-semibold text-[#A5A1B3]">Descripción</dt><dd>{servicioGuardado.descripcion || 'Sin descripción'}</dd>
+                            <dt class="font-semibold text-[#A5A1B3]">Duración</dt><dd>{servicioGuardado.duracionMinutos} minutos</dd>
+                            <dt class="font-semibold text-[#A5A1B3]">Precio</dt><dd class="text-[#35D6D0] font-bold">{formatoPrecio.format(servicioGuardado.precio)}</dd>
+                            <dt class="font-semibold text-[#A5A1B3]">Estado</dt><dd>{servicioGuardado.estado === 'ACTIVO' ? 'Activo' : 'Inactivo'}</dd>
+                        </dl>
+                    </div>
+                {/if}
+
+                {#if mensajeError}
+                    <div class="mb-6 p-4 bg-[#20202B] border border-[#FF5597]/60 rounded-2xl flex items-start gap-3 text-[#F7F5FC]" role="alert" in:fade={transicionSuave()}>
+                        <div class="w-5 h-5 rounded-full bg-[#FF5597]/20 text-[#FF5597] flex items-center justify-center text-xs font-bold mt-0.5 shrink-0">!</div>
+                        <div class="text-xs sm:text-sm">
+                            <strong class="font-bold block text-[#F7F5FC]">Validación requerida</strong>
+                            <span class="text-[#FF5597] whitespace-pre-line">{mensajeError}</span>
+                        </div>
+                    </div>
+                {/if}
                     <button
                         type="submit"
                         disabled={isLoading}
@@ -378,6 +414,22 @@
                     Actualizar
                 </button>
             </header>
+            <div class="flex flex-wrap items-end gap-3 mb-5">
+                <div class="flex-1 min-w-[180px]">
+                    <label for="filtro-servicios" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Buscar</label>
+                    <input id="filtro-servicios" type="search" bind:value={filtroTexto} placeholder="Nombre del servicio" class="w-full px-3 py-2 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] placeholder:text-[#A5A1B3]/60 focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF]" />
+                </div>
+                <div>
+                    <label for="filtro-estado" class="block text-[11px] font-bold uppercase tracking-wider text-[#A5A1B3] mb-1.5">Estado</label>
+                    <select id="filtro-estado" bind:value={filtroEstado} class="px-3 py-2 bg-[#20202B] border border-[#34313F] rounded-xl text-sm text-[#F7F5FC] focus:outline-none focus:ring-2 focus:ring-[#8060FF]/30 focus:border-[#8060FF] cursor-pointer">
+                        <option value="TODOS">Todos</option>
+                        <option value="ACTIVO">Activos</option>
+                        <option value="INACTIVO">Inactivos</option>
+                    </select>
+                </div>
+                <p class="text-xs text-[#A5A1B3] pb-2">{misServicios.length} servicios · {totalActivos} activos · mostrando {serviciosFiltrados.length}</p>
+            </div>
+
 
             {#if cargandoCatalogo}
                 <div class="space-y-4 py-2" role="status" aria-live="polite" aria-busy="true">
@@ -411,7 +463,7 @@
                 </div>
             {:else}
                 <div class="space-y-4">
-                    {#each misServicios as servicio, indice (servicio.id)}
+                    {#each serviciosFiltrados as servicio, indice (servicio.id)}
                         <article
                             in:fly={transicionTarjetaEscalonada(indice)}
                             class={`motion-card-interactive group rounded-2xl p-5 border ${
@@ -472,10 +524,18 @@
                                     >
                                         {#if cambiandoEstadoId === servicio.id}
                                             Actualizando…
+                                        {:else if confirmandoDesactivarId === servicio.id}
+                                            Sí, desactivar
                                         {:else}
                                             {servicio.estado === 'ACTIVO' ? 'Desactivar' : 'Activar'}
                                         {/if}
                                     </button>
+                                    {#if confirmandoDesactivarId === servicio.id}
+                                        <button type="button" onclick={() => (confirmandoDesactivarId = null)} class="motion-btn py-1.5 px-3.5 font-bold rounded-xl text-xs cursor-pointer border border-[#34313F] text-[#A5A1B3] hover:text-[#F7F5FC]">
+                                            Cancelar
+                                        </button>
+                                        <span class="w-full text-xs text-[#FF5597]" role="alert">¿Desactivar "{servicio.nombre}"? Dejará de aparecer en el catálogo y no podrás aceptar sus solicitudes pendientes.</span>
+                                    {/if}
                                     <button
                                         type="button"
                                         onclick={() => servicioComplementarioId = servicioComplementarioId === servicio.id ? null : servicio.id}
@@ -486,6 +546,11 @@
                                     </button>
                                 </div>
                             </div>
+                            {#if mensajeLista && mensajeLista.id === servicio.id}
+                                <p role={mensajeLista.error ? 'alert' : 'status'} class={`mt-3 p-3 rounded-xl border text-xs bg-[#20202B] ${mensajeLista.error ? 'border-[#FF5597]/60 text-[#FF5597]' : 'border-[#35D6D0]/60 text-[#35D6D0]'}`} in:fade={transicionSuave()}>
+                                    {mensajeLista.texto}
+                                </p>
+                            {/if}
                             {#if servicioComplementarioId === servicio.id}
                                 <ServiceComplementaryInfo servicioId={servicio.id} {accessToken} />
                             {/if}

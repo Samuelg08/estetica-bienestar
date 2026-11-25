@@ -96,21 +96,24 @@ npm --prefix frontend run check
 | # | Estado | Qué se hizo |
 |---|---|---|
 | #06 | Backend listo | También se revisan los nombres de insumos y de fotos/videos. Lista de términos médicos/clínicos/invasivos (bótox, toxina, inyección, intravenoso, fisioterapia, clínico, médico, cirugía, anestesia, hialurónico, mesoterapia, etc.). Se revisa nombre y descripción del servicio, sin importar tildes ni mayúsculas → 400 con el campo exacto. |
-| #08 | Backend listo | Precio entre **$10.000 y $5.000.000 COP**, entero (sin centavos). |
-| #09 | Backend listo | Nombre del servicio hasta **80** caracteres (también `solicitudes_servicio.servicio_nombre`). Se recortan y colapsan espacios **antes** de validar. |
+| #08 | Hecho | Precio entre **$10.000 y $5.000.000 COP**, entero (sin centavos). |
+| #09 | Hecho | Nombre del servicio hasta **80** caracteres (también `solicitudes_servicio.servicio_nombre`). Se recortan y colapsan espacios **antes** de validar. |
 | #11 | Backend listo | No se puede guardar ni activar un servicio `ACTIVO` si falta título profesional, zonas de atención o al menos un horario de disponibilidad; el mensaje dice qué falta y sugiere guardarlo `INACTIVO`. |
 | #14 | Hecho (backend) | Si el servicio está `INACTIVO`, el proveedor ya no puede **aceptar** ni **proponer otro horario** para sus solicitudes (409 con mensaje que sugiere rechazarla). El cliente que tiene una solicitud de ese servicio sí puede seguir viendo su ficha en el catálogo (antes daba 404). |
-| #28 | Backend listo | Duración entre 30 y 360 minutos y múltiplo de 30. |
+| #28 | Hecho | Duración entre 30 y 360 minutos y múltiplo de 30. |
 | #41 | Backend listo | Un proveedor no puede tener dos servicios con el mismo nombre (sin importar mayúsculas, tildes ni espacios) → 409. Constraint `uk_servicios_proveedor_nombre` en BD. |
 | #43 | Backend listo | Nueva columna `multimedia.orden`; los recursos se listan en el orden que define el proveedor (también en la ficha pública). Nuevo `PUT /api/services/{id}/multimedia/orden` con la lista de ids. Migración `008`. |
 | #44 | Backend listo | Nuevos `PUT /api/services/{id}/insumos/{insumoId}` y `PUT /api/services/{id}/multimedia/{multimediaId}` con las mismas validaciones que al crear. |
-| #46 | Backend listo | Nombres de servicio, insumo y recurso multimedia: mínimo 3 caracteres y con letras (ya no se aceptan `"."`, `"1"` ni `"?"`). |
-| #47 | Backend listo | Descripción obligatoria, entre 20 y 200 caracteres. |
+| #45 | Parcial | **Desactivar** un servicio pide confirmación en la misma tarjeta ("Sí, desactivar" / "Cancelar"). Falta la confirmación al eliminar insumos/multimedia. |
+| #46 | Hecho (servicio); insumos/multimedia: backend | Nombres de servicio, insumo y recurso multimedia: mínimo 3 caracteres y con letras (ya no se aceptan `"."`, `"1"` ni `"?"`). |
+| #47 | Hecho | Descripción obligatoria, entre 20 y 200 caracteres. |
 | #49 | Backend listo | Los nombres de insumo colapsan espacios internos antes de comparar (`Aceite  esencial` = `Aceite esencial`) y se ignoran tildes y mayúsculas. Máximo 30 insumos por servicio. |
 | #50 | Backend listo | Al comparar URLs se ignoran mayúsculas del dominio, `?parámetros` y `#fragmentos` (`HTTPS://EJEMPLO.COM/foto.jpg?v=1` = `https://ejemplo.com/foto.jpg`). El dominio se guarda en minúscula. Máximo 10 recursos por servicio. |
 | #52 | Hecho en PR #68 | `DataIntegrityViolationException` responde 409 con mensaje limpio, sin nombres de constraints. |
 | #53 | Backend listo | Solo se aceptan enlaces `https://`. Videos: `.mp4 .webm .ogg .ogv .m4v .mov` (iguales a los que reproduce la ficha); fotos: `.jpg .jpeg .png .webp`. |
-| #100 | Backend listo | La respuesta del servicio convierte estados legados `A`/`I` a `ACTIVO`/`INACTIVO`; la migración 007 los corrige en BD y agrega `CHECK` de estado. |
+| #54 | Hecho | "Mis Servicios": buscador por nombre, filtro Todos/Activos/Inactivos y contadores (total, activos, mostrados). Contadores de caracteres en nombre (n/80) y descripción (n/200). El mensaje de Activar/Desactivar aparece **dentro de la tarjeta** del servicio; al pulsar Editar la página sube al formulario. Los mensajes del formulario aparecen junto al botón Publicar/Guardar. |
+| #55 | Hecho | Campos vacíos dicen "es obligatorio" (no "debe ser entero positivo"). Al editar otro servicio se cierra el panel de insumos del anterior. Tras publicar, se abre automáticamente su panel de insumos y fotos y el mensaje lo indica. |
+| #100 | Hecho | La respuesta del servicio convierte estados legados `A`/`I` a `ACTIVO`/`INACTIVO`; la migración 007 los corrige en BD y agrega `CHECK` de estado. |
 
 ## Decisiones tomadas
 - **Precio (#08):** rango $10.000–$5.000.000 COP sin centavos. La BD conserva el `CHECK (precio > 0)` original para no romper datos legados; el rango se valida en DTO y formulario.
@@ -122,6 +125,7 @@ npm --prefix frontend run check
 - **Validar que la URL exista (#50):** no se hace una petición `HEAD` desde el backend (abriría la puerta a que el servidor haga peticiones a direcciones arbitrarias y falla sin internet). En su lugar, el formulario muestra una vista previa y avisa si la foto o el video no cargan.
 - **Límites:** 30 insumos y 10 fotos/videos por servicio.
 - **URLs `http://` existentes:** siguen mostrándose, pero al editarlas hay que cambiarlas a `https://`.
+- **Eliminar servicios (#54):** no se agregó `DELETE`. Un servicio puede tener solicitudes asociadas (las FK lo impiden y se perdería el historial); la forma de retirarlo es **Desactivar**.
 - **Commits combinados:** las críticas de servicios en backend comparten DTO y servicio, así que van en un commit.
 
 ## Pendientes y coordinación

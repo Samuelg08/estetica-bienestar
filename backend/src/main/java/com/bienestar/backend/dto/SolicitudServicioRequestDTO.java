@@ -31,12 +31,12 @@ public class SolicitudServicioRequestDTO {
     private LocalDateTime fechaHora;
 
     @NotBlank(message = "La dirección de atención es obligatoria")
-    @Size(max = 100, message = "La dirección no puede exceder 100 caracteres")
+    @Size(min = 5, max = 100, message = "La dirección debe tener entre 5 y 100 caracteres")
     @Pattern(regexp = ValidationPatterns.TEXTO_CON_LETRAS, message = "La dirección debe contener letras (por ejemplo, Calle 5 # 10-20)")
     private String direccion;
 
     @NotBlank(message = "El barrio o sector es obligatorio")
-    @Size(max = 50, message = "El barrio no puede exceder 50 caracteres")
+    @Size(min = 3, max = 50, message = "El barrio o sector debe tener entre 3 y 50 caracteres")
     @Pattern(regexp = ValidationPatterns.TEXTO_CON_LETRAS, message = "El barrio debe contener letras")
     private String barrio;
 

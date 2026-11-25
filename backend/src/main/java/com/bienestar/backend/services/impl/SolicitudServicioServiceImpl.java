@@ -40,6 +40,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -54,6 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
@@ -78,6 +80,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     private final ServicioRepository servicioRepository;
     private final UsuarioRepository usuarioRepository;
     private final PerfilProveedorRepository perfilProveedorRepository;
+    private final Clock clock;
 
     public SolicitudServicioServiceImpl(
             SolicitudServicioRepository solicitudServicioRepository,
@@ -85,7 +88,8 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             ProveedorRepository proveedorRepository,
             ServicioRepository servicioRepository,
             UsuarioRepository usuarioRepository,
-            PerfilProveedorRepository perfilProveedorRepository
+            PerfilProveedorRepository perfilProveedorRepository,
+            Clock clock
     ) {
         this.solicitudServicioRepository = solicitudServicioRepository;
         this.disponibilidadRepository = disponibilidadRepository;
@@ -93,6 +97,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         this.servicioRepository = servicioRepository;
         this.usuarioRepository = usuarioRepository;
         this.perfilProveedorRepository = perfilProveedorRepository;
+        this.clock = clock;
     }
 
     @Override
@@ -123,7 +128,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new IllegalArgumentException("El servicio seleccionado no se encuentra activo");
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
         LocalDateTime fechaHoraInicio = request.getFechaHora();
         if (fechaHoraInicio == null || fechaHoraInicio.isBefore(ahora) || fechaHoraInicio.isEqual(ahora)) {
             throw new IllegalArgumentException("La fecha de la cita debe ser futura");
@@ -138,8 +143,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         Integer duracionMinutos = servicio.getDuracionMinutos();
         LocalDateTime fechaHoraFin = fechaHoraInicio.plusMinutes(duracionMinutos);
 
-        usuarioRepository.findByIdForUpdate(proveedor.getId())
-                .orElseThrow(() -> new EntityNotFoundException("El proveedor especificado no existe"));
+        bloquearClienteYProveedor(usuarioAutenticadoId, proveedor.getId());
         validarAgendaCliente(usuarioAutenticadoId, fechaHoraInicio, fechaHoraFin, ahora);
 
         validarDisponibilidadProveedor(proveedor.getId(), fechaHoraInicio, fechaHoraFin);
@@ -166,6 +170,15 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
         SolicitudServicio guardada = solicitudServicioRepository.saveAndFlush(solicitud);
         return mapearAResponseDTO(guardada, zonasOrientativas);
+    }
+
+    private void bloquearClienteYProveedor(String clienteId, String proveedorId) {
+        for (String usuarioId : Stream.of(clienteId, proveedorId).distinct().sorted().toList()) {
+            usuarioRepository.findByIdForUpdate(usuarioId)
+                    .orElseThrow(() -> new EntityNotFoundException(usuarioId.equals(proveedorId)
+                            ? "El proveedor especificado no existe"
+                            : "El usuario autenticado no existe"));
+        }
     }
 
     @Override
@@ -325,7 +338,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             Set<String> estadosReserva
     ) {
 
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(clock);
         if (fecha.isBefore(hoy) || fecha.isAfter(hoy.plusDays(HORIZONTE_RESERVA_DIAS))) {
             return List.of();
         }
@@ -359,7 +372,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
                     .filter(reserva -> !solicitudIdExcluida.equals(reserva.getId()))
                     .toList();
         }
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
         List<SolicitudServicio> contrapropuestas = contrapropuestasVigentes(
                 proveedorId, fecha.atStartOfDay().minusHours(24), fecha.plusDays(1).atStartOfDay(), solicitudIdExcluida);
         Map<String, SlotHorarioDTO> slotsUnicos = new LinkedHashMap<>();
@@ -546,7 +559,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (inicioReserva == null) {
             throw new EstadoSolicitudInvalidoException("La solicitud sugerida no tiene un horario propuesto válido");
         }
-        if (!inicioReserva.isAfter(LocalDateTime.now())) {
+        if (!inicioReserva.isAfter(LocalDateTime.now(clock))) {
             throw new EstadoSolicitudInvalidoException("La propuesta de horario ya expiró. Puedes rechazarla o cancelar la solicitud.");
         }
 
@@ -585,7 +598,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new HorarioNoDisponibleException(mensaje);
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
         solicitud.setFechaHoraInicio(inicioReserva);
         solicitud.setFechaHoraFin(finReserva);
         solicitud.setEstado("Aceptada");
@@ -615,7 +628,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
                 throw new AccesoDenegadoException("Solo el proveedor puede rechazar una solicitud en estado 'Pendiente'");
             }
-            LocalDateTime ahora = LocalDateTime.now();
+            LocalDateTime ahora = LocalDateTime.now(clock);
             solicitud.setEstado("Rechazada");
             solicitud.setMotivoRechazo(request.motivoRechazo().trim());
             solicitud.setMotivoCierre(request.motivoRechazo().trim());
@@ -660,7 +673,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (motivo == null) {
             motivo = "Contrapropuesta rechazada por el cliente";
         }
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
         solicitud.setEstado("Cancelada");
         solicitud.setCanceladoPor("CLIENTE");
         solicitud.setMotivoCancelacion(motivo);
@@ -696,7 +709,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         }
 
         LocalDateTime nuevaInicio = request.nuevaFechaHora();
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
         if (!nuevaInicio.isAfter(ahora)) {
             throw new IllegalArgumentException("La fecha de la contrapropuesta debe ser futura");
         }
@@ -757,7 +770,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             }
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
         if ("Aceptada".equals(estadoActual) && !solicitud.getFechaHoraInicio().isAfter(ahora)) {
             throw new EstadoSolicitudInvalidoException("La cita ya inició o pasó; no se puede cancelar. Si se prestó, márcala como completada.");
         }
@@ -785,7 +798,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             throw new EstadoSolicitudInvalidoException("Solo se pueden marcar como completadas reservas en estado 'Aceptada'. Estado actual: " + solicitud.getEstado());
         }
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(clock);
         if (solicitud.getFechaHoraInicio() != null && ahora.isBefore(solicitud.getFechaHoraInicio())) {
             throw new EstadoSolicitudInvalidoException("Solo puedes marcar la cita como completada a partir de su hora de inicio ("
                     + solicitud.getFechaHoraInicio().format(FORMATO_HORA) + " del " + solicitud.getFechaHoraInicio().toLocalDate() + ")");
@@ -865,7 +878,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
 
     private void validarFranjaDisponibilidadProveedor(String proveedorId, LocalDateTime inicio, LocalDateTime fin) {
         LocalDate fecha = inicio.toLocalDate();
-        if (!inicio.isAfter(LocalDateTime.now())) {
+        if (!inicio.isAfter(LocalDateTime.now(clock))) {
             throw new HorarioNoDisponibleException("El horario solicitado debe ser futuro");
         }
         if (!fin.toLocalDate().equals(fecha) || !fin.isAfter(inicio)) {
@@ -973,7 +986,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
     }
 
     private List<SolicitudServicio> contrapropuestasVigentes(String proveedorId, LocalDateTime desde, LocalDateTime hasta, String excluirId) {
-        List<SolicitudServicio> encontradas = solicitudServicioRepository.buscarContrapropuestasVigentes(proveedorId, desde, hasta, LocalDateTime.now());
+        List<SolicitudServicio> encontradas = solicitudServicioRepository.buscarContrapropuestasVigentes(proveedorId, desde, hasta, LocalDateTime.now(clock));
         if (encontradas == null) {
             return List.of();
         }

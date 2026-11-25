@@ -1,4 +1,5 @@
 package com.bienestar.backend.services;
+
 import com.bienestar.backend.dto.AceptarSolicitudDTO;
 import com.bienestar.backend.dto.CancelarSolicitudDTO;
 import com.bienestar.backend.dto.CompletarSolicitudDTO;
@@ -22,9 +23,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -85,7 +88,8 @@ class SolicitudServicioTransicionesTests {
                 proveedorRepository,
                 servicioRepository,
                 usuarioRepository,
-                perfilProveedorRepository
+                perfilProveedorRepository,
+                Clock.system(ZoneId.of("America/Bogota"))
         );
     }
 

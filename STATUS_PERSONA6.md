@@ -120,7 +120,7 @@ Después de `schema.sql` puedes ejecutar `database/seed.sql` (Workbench: *File �
 - **Teléfonos (#01 #02):** solo se comparten con cita `Aceptada` o `Completada`, igual que en la ficha pública (#04).
 
 ## Verificación
-- Backend: 269 pruebas OK (nuevas: completar futura, cancelar pasada, rechazo unificado de `Sugerida`, controlador de disponibilidad).
+- Backend: 270 pruebas OK, incluida la integración de P5 con las ideas de Samuel (nuevas: completar futura, cancelar pasada, rechazo unificado de `Sugerida`, controlador de disponibilidad).
 - Frontend: `npm run check` y `npm run build` sin errores.
 - Postman (`Tests/Api/AURA_API.postman_collection.json`) ejecutada completa sobre una base nueva con un ejecutor propio: **73/73 OK**.
 - `seed.sql`: se ejecuta dos veces sin errores; los 4 usuarios entran con `Demo1234`; catálogo con 3 servicios y foto; agenda y "Mis Solicitudes" con los nombres de la contraparte.

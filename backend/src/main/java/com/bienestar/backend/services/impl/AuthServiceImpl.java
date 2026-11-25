@@ -68,7 +68,7 @@ public class AuthServiceImpl implements IAuthService {
         String token = jwtEncoder.encode(JwtEncoderParameters.from(jwsHeader, claims)).getTokenValue();
 
         return new AuthResponseDTO(token, "Bearer", expirationSeconds,
-                usuario.getId(), usuario.getCorreo(), usuario.getRol());
+                usuario.getId(), usuario.getCorreo(), usuario.getNombre(), usuario.getApellido(), usuario.getRol());
     }
 
     @Override
@@ -76,7 +76,7 @@ public class AuthServiceImpl implements IAuthService {
     public UsuarioAutenticadoResponseDTO consultarSesion(String usuarioId) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(CredencialesInvalidasException::new);
-        return new UsuarioAutenticadoResponseDTO(usuario.getId(), usuario.getCorreo(), usuario.getRol());
+        return new UsuarioAutenticadoResponseDTO(usuario.getId(), usuario.getCorreo(), usuario.getNombre(), usuario.getApellido(), usuario.getRol());
     }
 
     @Override

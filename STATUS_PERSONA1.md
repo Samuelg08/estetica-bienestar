@@ -15,6 +15,7 @@ Críticas: `#05 #60 #61 #62 #63 #64 #65 #71 #73 #74 #75 #76 #77 #78 #79 #80 #81 
 | #71 | Hecho en PR #68 | `HttpMessageNotReadableException` responde un mensaje genérico de formato inválido. |
 | #76 | Backend listo | `PasswordPolicy`: mayúscula, minúscula y número, sin espacios. |
 | #74 | Hecho | `GET /api/providers`, `/api/providers/{id}`, `/api/services` y `/api/catalog/**` ahora son solo para `CLIENTE` (antes también `PROVEEDOR`). Test nuevo: proveedor recibe 403. |
+| #81 | Backend listo | Login y `/api/auth/me` devuelven `nombre` y `apellido`. `JwtConfig` rechaza tokens sin `sub`. Eliminados `IUsuarioRepository` y `Rol.java` (sin uso) y el `PUT /api/providers/profile/{id}` duplicado (el frontend usa `PUT /api/providers/profile`). |
 | #77 | Backend listo | Correo con dominio y punto (`prueba@localhost` se rechaza) en registro, login y recuperación. |
 
 ## Decisiones tomadas

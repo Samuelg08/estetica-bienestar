@@ -115,5 +115,7 @@ function esUsuarioAutenticado(value: unknown): value is UsuarioAutenticado {
         && 'correo' in value
         && typeof value.correo === 'string'
         && 'rol' in value
-        && (value.rol === 'CLIENTE' || value.rol === 'PROVEEDOR');
+        && (value.rol === 'CLIENTE' || value.rol === 'PROVEEDOR')
+        && (!('nombre' in value) || value.nombre === null || typeof value.nombre === 'string')
+        && (!('apellido' in value) || value.apellido === null || typeof value.apellido === 'string');
 }

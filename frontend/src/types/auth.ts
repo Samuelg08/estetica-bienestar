@@ -3,6 +3,8 @@ export type RolUsuario = 'CLIENTE' | 'PROVEEDOR';
 export interface UsuarioAutenticado {
     id: string;
     correo: string;
+    nombre: string | null;
+    apellido: string | null;
     rol: RolUsuario;
 }
 

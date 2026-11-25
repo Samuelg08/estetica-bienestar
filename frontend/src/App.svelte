@@ -313,7 +313,7 @@
     guardarToken(auth.accessToken);
     sesion = {
       accessToken: auth.accessToken,
-      usuario: { id: auth.id, correo: auth.correo, rol: auth.rol }
+      usuario: { id: auth.id, correo: auth.correo, nombre: auth.nombre ?? null, apellido: auth.apellido ?? null, rol: auth.rol }
     };
     if (auth.rol === 'PROVEEDOR') {
       vista = 'perfil';
@@ -592,7 +592,7 @@
             <div>
               <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#8060FF]">Sesión activa • HU-02</span>
               <h2 class="text-lg font-extrabold text-[#F7F5FC] tracking-tight mt-0.5">
-                Hola, {sesion.usuario.correo}
+                Hola, {sesion.usuario.nombre?.trim() || sesion.usuario.correo}
               </h2>
             </div>
             <p class="text-[#A5A1B3] text-xs leading-relaxed">

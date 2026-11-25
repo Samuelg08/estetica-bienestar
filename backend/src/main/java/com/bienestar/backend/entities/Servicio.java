@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import lombok.Builder;
 import lombok.Getter;
@@ -13,7 +14,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "servicios")
+@Table(name = "servicios", uniqueConstraints = @UniqueConstraint(name = "uk_servicios_proveedor_nombre", columnNames = {"PROVEEDORES_USUARIO_id", "nombre"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -23,7 +24,7 @@ public class Servicio {
     @Column(name = "id", length = 36, nullable = false)
     private String id;
 
-    @Column(name = "nombre", length = 30, nullable = false)
+    @Column(name = "nombre", length = 80, nullable = false)
     private String nombre;
 
     @Column(name = "categoria", length = 50, nullable = false)

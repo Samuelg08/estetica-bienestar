@@ -9,7 +9,7 @@ import java.util.Optional;
 
 @Repository
 public interface MultimediaRepository extends JpaRepository<Multimedia, String> {
-    List<Multimedia> findByServicioIdOrderByNombreAsc(String servicioId);
+    List<Multimedia> findByServicioIdOrderByOrdenAscNombreAsc(String servicioId);
 
     boolean existsByServicioIdAndUrl(String servicioId, String url);
 

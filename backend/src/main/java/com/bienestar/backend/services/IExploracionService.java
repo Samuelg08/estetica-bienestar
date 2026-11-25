@@ -11,5 +11,9 @@ public interface IExploracionService {
     List<ProveedorDisponibleResponseDTO> listarProveedoresDisponibles();
     List<ServicioExploracionResponseDTO> buscarServicios(String nombre, String categoria);
     DetalleProveedorPublicoDTO obtenerPerfilProveedor(String proveedorId);
-    DetalleServicioPublicoDTO obtenerDetalleServicio(String servicioId);
+    DetalleServicioPublicoDTO obtenerDetalleServicio(String servicioId, String clienteId);
+
+    default DetalleServicioPublicoDTO obtenerDetalleServicio(String servicioId) {
+        return obtenerDetalleServicio(servicioId, null);
+    }
 }

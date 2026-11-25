@@ -6,6 +6,7 @@
         SesionNoAutenticadaError
     } from '../services/catalog';
     import type { DetalleServicioPublico } from '../types/catalog';
+    import { esArchivoVideoDirecto, esUrlHttpSegura } from '../lib/multimedia';
     import { transicionEntradaVista, transicionPanelLateral, transicionSuave } from '../lib/motion';
 
     let {
@@ -82,13 +83,6 @@
         videosConError = { ...videosConError, [id]: true };
     }
 
-    function esUrlHttpSegura(url: string): boolean {
-        return /^https?:\/\//i.test(url.trim());
-    }
-
-    function esArchivoVideoDirecto(url: string): boolean {
-        return /\.(mp4|webm|ogg|m4v|mov)(?:[?#].*)?$/i.test(url.trim());
-    }
 
     function manejarTecla(event: KeyboardEvent): void {
         if (modo === 'panel' && event.key === 'Escape') {

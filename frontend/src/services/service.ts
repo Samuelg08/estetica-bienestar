@@ -166,3 +166,15 @@ export function agregarMultimedia(servicioId: string, multimedia: MultimediaRequ
 export function eliminarMultimedia(servicioId: string, multimediaId: string, token: string): Promise<void> {
     return solicitarContenido(`${contenidoUrl(servicioId, 'multimedia')}/${encodeURIComponent(multimediaId)}`, token, 'DELETE');
 }
+
+export function actualizarInsumo(servicioId: string, insumoId: string, insumo: InsumoRequest, token: string): Promise<InsumoResponse> {
+    return solicitarContenido(`${contenidoUrl(servicioId, 'insumos')}/${encodeURIComponent(insumoId)}`, token, 'PUT', insumo);
+}
+
+export function actualizarMultimedia(servicioId: string, multimediaId: string, multimedia: MultimediaRequest, token: string): Promise<MultimediaResponse> {
+    return solicitarContenido(`${contenidoUrl(servicioId, 'multimedia')}/${encodeURIComponent(multimediaId)}`, token, 'PUT', multimedia);
+}
+
+export function reordenarMultimedia(servicioId: string, ids: string[], token: string): Promise<MultimediaResponse[]> {
+    return solicitarContenido(`${contenidoUrl(servicioId, 'multimedia')}/orden`, token, 'PUT', { ids });
+}

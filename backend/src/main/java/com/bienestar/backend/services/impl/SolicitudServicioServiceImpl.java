@@ -503,6 +503,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (!"Pendiente".equals(estadoActual) && !esEstadoSugerido(estadoActual)) {
             throw new EstadoSolicitudInvalidoException("Solo se pueden aceptar solicitudes en estado 'Pendiente' o 'Sugerida'. Estado actual: " + estadoActual);
         }
+        validarServicioSigueActivo(solicitud);
 
         LocalDateTime inicioReserva;
         boolean esContrapropuesta = false;
@@ -680,6 +681,7 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
         if (!"Pendiente".equals(solicitud.getEstado())) {
             throw new EstadoSolicitudInvalidoException("Solo se pueden realizar contrapropuestas a solicitudes en estado 'Pendiente'. Estado actual: " + solicitud.getEstado());
         }
+        validarServicioSigueActivo(solicitud);
 
         if (!solicitud.getProveedorId().equals(usuarioAutenticadoId)) {
             throw new AccesoDenegadoException("Solo el proveedor puede realizar una contrapropuesta");
@@ -902,6 +904,15 @@ public class SolicitudServicioServiceImpl implements ISolicitudServicioService {
             case 7 -> "D";
             default -> throw new IllegalArgumentException("Día de la semana no válido: " + dayOfWeekValue);
         };
+    }
+
+    private void validarServicioSigueActivo(SolicitudServicio solicitud) {
+        servicioRepository.findById(solicitud.getServicioId())
+                .filter(servicio -> !"ACTIVO".equalsIgnoreCase(servicio.getEstado()) && !"A".equalsIgnoreCase(servicio.getEstado()))
+                .ifPresent(servicio -> {
+                    throw new EstadoSolicitudInvalidoException("El servicio \"" + servicio.getNombre()
+                            + "\" está inactivo: no se puede aceptar ni proponer otro horario. Puedes rechazar la solicitud.");
+                });
     }
 
     private List<String> obtenerZonasOrientativasProveedor(String proveedorId, Proveedor proveedor) {

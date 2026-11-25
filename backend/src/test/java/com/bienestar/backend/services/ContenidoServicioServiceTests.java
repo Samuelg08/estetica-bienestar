@@ -1,5 +1,6 @@
 package com.bienestar.backend.services;
-
+import com.bienestar.backend.exceptions.ValidacionNegocioException;
+import com.bienestar.backend.exceptions.ConflictoNegocioException;
 import com.bienestar.backend.dto.InsumoRequestDTO;
 import com.bienestar.backend.dto.InsumoResponseDTO;
 import com.bienestar.backend.dto.MultimediaRequestDTO;
@@ -118,7 +119,7 @@ class ContenidoServicioServiceTests {
     @Test
     void listarMultimediaRetornaListaOrdenadaCuandoServicioEsPropio() {
         when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
-        when(multimediaRepository.findByServicioIdOrderByNombreAsc("serv-100")).thenReturn(List.of(
+        when(multimediaRepository.findByServicioIdOrderByOrdenAscNombreAsc("serv-100")).thenReturn(List.of(
                 Multimedia.builder().id("med-1").nombre("Cabina").url("https://cdn.aura.com/cabina.jpg").tipo("F").servicioId("serv-100").build()
         ));
 
@@ -157,7 +158,7 @@ class ContenidoServicioServiceTests {
 
         MultimediaRequestDTO request = new MultimediaRequestDTO("Foto", "ftp://servidor/archivo.jpg", "F");
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ValidacionNegocioException.class, () ->
                 servicio.agregarMultimedia("serv-100", request, "prov-1"));
     }
 
@@ -167,7 +168,7 @@ class ContenidoServicioServiceTests {
 
         MultimediaRequestDTO request = new MultimediaRequestDTO("Foto", "ruta/relativa/sin/protocolo", "F");
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ValidacionNegocioException.class, () ->
                 servicio.agregarMultimedia("serv-100", request, "prov-1"));
     }
 
@@ -236,10 +237,11 @@ class ContenidoServicioServiceTests {
     @Test
     void agregarInsumoRechazaNombreDuplicadoEnElServicio() {
         when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
-        when(insumoRepository.existsByServicioIdAndNombreIgnoreCase("serv-100", "Aceite corporal")).thenReturn(true);
+        when(insumoRepository.findByServicioIdOrderByNombreAsc("serv-100")).thenReturn(List.of(
+                Insumo.builder().id("ins-1").nombre("Aceite corporal").servicioId("serv-100").build()));
 
-        assertThrows(IllegalArgumentException.class, () ->
-                servicio.agregarInsumo("serv-100", new InsumoRequestDTO(" Aceite corporal "), "prov-1"));
+        assertThrows(ConflictoNegocioException.class, () ->
+                servicio.agregarInsumo("serv-100", new InsumoRequestDTO(" aceite   CORPORAL "), "prov-1"));
 
         verify(insumoRepository, never()).save(any(Insumo.class));
     }
@@ -247,10 +249,11 @@ class ContenidoServicioServiceTests {
     @Test
     void agregarMultimediaRechazaUrlDuplicadaEnElServicio() {
         when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
-        when(multimediaRepository.existsByServicioIdAndUrl("serv-100", "https://cdn.aura.com/foto.jpg")).thenReturn(true);
+        when(multimediaRepository.findByServicioIdOrderByOrdenAscNombreAsc("serv-100")).thenReturn(List.of(
+                Multimedia.builder().id("mul-1").nombre("Foto").url("https://cdn.aura.com/foto.jpg").tipo("F").servicioId("serv-100").build()));
 
-        assertThrows(IllegalArgumentException.class, () ->
-                servicio.agregarMultimedia("serv-100", new MultimediaRequestDTO("Foto", "https://cdn.aura.com/foto.jpg", "F"), "prov-1"));
+        assertThrows(ConflictoNegocioException.class, () ->
+                servicio.agregarMultimedia("serv-100", new MultimediaRequestDTO("Foto", "HTTPS://CDN.AURA.COM/foto.jpg?v=1", "F"), "prov-1"));
 
         verify(multimediaRepository, never()).save(any(Multimedia.class));
     }
@@ -259,9 +262,61 @@ class ContenidoServicioServiceTests {
     void agregarMultimediaRechazaExtensionQueNoCorrespondeAlTipo() {
         when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(ValidacionNegocioException.class, () ->
                 servicio.agregarMultimedia("serv-100", new MultimediaRequestDTO("Foto", "https://cdn.aura.com/video.mp4", "F"), "prov-1"));
 
         verify(multimediaRepository, never()).save(any(Multimedia.class));
+    }
+
+    @Test
+    void rechazaInsumosConTerminosMedicosYRespetaElMaximoPorServicio() {
+        when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
+
+        assertThrows(ValidacionNegocioException.class, () ->
+                servicio.agregarInsumo("serv-100", new InsumoRequestDTO("Toxina botulínica"), "prov-1"));
+
+        List<Insumo> lleno = java.util.stream.IntStream.range(0, 30)
+                .mapToObj(i -> Insumo.builder().id("ins-" + i).nombre("Insumo " + i).servicioId("serv-100").build())
+                .toList();
+        when(insumoRepository.findByServicioIdOrderByNombreAsc("serv-100")).thenReturn(lleno);
+        assertThrows(ValidacionNegocioException.class, () ->
+                servicio.agregarInsumo("serv-100", new InsumoRequestDTO("Aceite nuevo"), "prov-1"));
+        verify(insumoRepository, never()).save(any(Insumo.class));
+    }
+
+    @Test
+    void rechazaUrlsSinHttpsYAceptaFormatosDeVideoAlineadosConElReproductor() {
+        when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
+        when(multimediaRepository.save(any(Multimedia.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertThrows(ValidacionNegocioException.class, () ->
+                servicio.agregarMultimedia("serv-100", new MultimediaRequestDTO("Foto", "http://cdn.aura.com/foto.jpg", "F"), "prov-1"));
+
+        MultimediaResponseDTO video = servicio.agregarMultimedia("serv-100",
+                new MultimediaRequestDTO("Video demo", "https://CDN.Aura.com/Demo.MOV", "V"), "prov-1");
+        assertEquals("https://cdn.aura.com/Demo.MOV", video.url());
+    }
+
+    @Test
+    void editaInsumoYReordenaMultimedia() {
+        when(servicioRepository.findById("serv-100")).thenReturn(Optional.of(servicioPropio));
+        Insumo insumo = Insumo.builder().id("ins-1").nombre("Aciete").servicioId("serv-100").build();
+        when(insumoRepository.findByIdAndServicioId("ins-1", "serv-100")).thenReturn(Optional.of(insumo));
+        when(insumoRepository.findByServicioIdOrderByNombreAsc("serv-100")).thenReturn(List.of(insumo));
+        when(insumoRepository.save(any(Insumo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals("Aceite esencial", servicio.actualizarInsumo("serv-100", "ins-1", new InsumoRequestDTO("Aceite  esencial"), "prov-1").nombre());
+
+        Multimedia video = Multimedia.builder().id("mul-video").nombre("Video").url("https://cdn.aura.com/v.mp4").tipo("V").servicioId("serv-100").orden(0).build();
+        Multimedia foto = Multimedia.builder().id("mul-foto").nombre("Foto").url("https://cdn.aura.com/f.jpg").tipo("F").servicioId("serv-100").orden(1).build();
+        when(multimediaRepository.findByServicioIdOrderByOrdenAscNombreAsc("serv-100")).thenReturn(List.of(video, foto));
+
+        List<MultimediaResponseDTO> orden = servicio.reordenarMultimedia("serv-100",
+                new com.bienestar.backend.dto.ReordenarMultimediaRequestDTO(List.of("mul-foto", "mul-video")), "prov-1");
+        assertEquals("mul-foto", orden.get(0).id());
+        assertEquals(1, video.getOrden());
+
+        assertThrows(ValidacionNegocioException.class, () -> servicio.reordenarMultimedia("serv-100",
+                new com.bienestar.backend.dto.ReordenarMultimediaRequestDTO(List.of("mul-foto")), "prov-1"));
     }
 }

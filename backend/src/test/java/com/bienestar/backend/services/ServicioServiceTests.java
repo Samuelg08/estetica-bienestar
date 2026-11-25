@@ -1,5 +1,12 @@
 package com.bienestar.backend.services;
-
+import com.bienestar.backend.exceptions.ValidacionNegocioException;
+import com.bienestar.backend.exceptions.ConflictoNegocioException;
+import com.bienestar.backend.repositories.PerfilProveedorRepository;
+import com.bienestar.backend.repositories.DisponibilidadRepository;
+import com.bienestar.backend.entities.ZonaAtencion;
+import com.bienestar.backend.entities.Proveedor;
+import com.bienestar.backend.entities.PerfilProveedor;
+import com.bienestar.backend.entities.Disponibilidad;
 import com.bienestar.backend.dto.CambioEstadoServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioRequestDTO;
 import com.bienestar.backend.dto.ServicioResponseDTO;
@@ -13,10 +20,11 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,7 +45,7 @@ class ServicioServiceTests {
         ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
         when(proveedorRepository.existsById("proveedor-001")).thenReturn(true);
         when(repository.save(any(Servicio.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
         ServicioRequestDTO request = requestValido();
 
         ServicioResponseDTO response = service.registrarServicio(request, "proveedor-001");
@@ -61,7 +69,7 @@ class ServicioServiceTests {
         ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
         ServicioRequestDTO request = requestValido();
         request.setProveedorId("proveedor-002");
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
 
         assertThrows(ServicioAjenoException.class,
                 () -> service.registrarServicio(request, "proveedor-001"));
@@ -90,7 +98,97 @@ class ServicioServiceTests {
         request.setEstado("ACTIVO");
         request.setPrecio(new BigDecimal("95000.001"));
         assertTrue(validator.validate(request).stream()
-                .anyMatch(violation -> violation.getPropertyPath().toString().equals("precio")));
+                .anyMatch(violation -> violation.getPropertyPath().toString().equals("precioSinCentavos")));
+    }
+
+    @Test
+    void rechazaPreciosIrrealesDuracionesNoMultiplosDe30NombresSinLetrasYDescripcionVacia() {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+        ServicioRequestDTO request = requestValido();
+        request.setPrecio(new BigDecimal("0.01"));
+        request.setDuracionMinutos(45);
+        request.setNombre(".");
+        request.setDescripcion(null);
+
+        Set<String> campos = new HashSet<>();
+        validator.validate(request).forEach(violation -> campos.add(violation.getPropertyPath().toString()));
+        assertTrue(campos.containsAll(Set.of("precio", "duracionMinutosMultiploDe30", "nombre", "descripcion")));
+
+        request = requestValido();
+        request.setDuracionMinutos(1500);
+        assertTrue(validator.validate(request).stream()
+                .anyMatch(violation -> violation.getPropertyPath().toString().equals("duracionMinutos")));
+
+        request = requestValido();
+        request.setNombre("  Limpieza   facial profunda hidratante  ");
+        assertEquals("Limpieza facial profunda hidratante", request.getNombre());
+        assertTrue(validator.validate(request).isEmpty());
+    }
+
+    @Test
+    void rechazaProcedimientosMedicosEnNombreODescripcion() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        when(proveedorRepository.existsById("proveedor-001")).thenReturn(true);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
+        ServicioRequestDTO request = requestValido();
+        request.setNombre("Aplicación de Bótox");
+        request.setDescripcion("Inyección intravenosa de vitaminas");
+
+        ValidacionNegocioException error = assertThrows(ValidacionNegocioException.class,
+                () -> service.registrarServicio(request, "proveedor-001"));
+
+        assertTrue(error.getErrores().containsKey("nombre"));
+        assertTrue(error.getErrores().containsKey("descripcion"));
+        verify(repository, never()).save(any(Servicio.class));
+    }
+
+    @Test
+    void rechazaNombreRepetidoEnElCatalogoDelMismoProveedor() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        when(proveedorRepository.existsById("proveedor-001")).thenReturn(true);
+        Servicio existente = servicioExistente("serv-1", "proveedor-001", "ACTIVO");
+        existente.setNombre("MASAJE  relajánte");
+        when(repository.findByProveedorId("proveedor-001")).thenReturn(List.of(existente));
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
+
+        assertThrows(ConflictoNegocioException.class, () -> service.registrarServicio(requestValido(), "proveedor-001"));
+        verify(repository, never()).save(any(Servicio.class));
+    }
+
+    @Test
+    void noPermitePublicarActivoSinPerfilZonasNiHorarios() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        PerfilProveedorRepository perfilRepository = mock(PerfilProveedorRepository.class);
+        DisponibilidadRepository disponibilidadRepository = mock(DisponibilidadRepository.class);
+        when(proveedorRepository.existsById("proveedor-001")).thenReturn(true);
+        when(proveedorRepository.findById("proveedor-001")).thenReturn(Optional.of(Proveedor.builder().usuarioId("proveedor-001").build()));
+        when(perfilRepository.findById("proveedor-001")).thenReturn(Optional.empty());
+        when(disponibilidadRepository.findByProveedorIdAndTipo("proveedor-001", "D")).thenReturn(List.of());
+        when(repository.save(any(Servicio.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository, perfilRepository, disponibilidadRepository);
+
+        ValidacionNegocioException error = assertThrows(ValidacionNegocioException.class,
+                () -> service.registrarServicio(requestValido(), "proveedor-001"));
+        assertTrue(error.getErrores().get("estado").contains("título profesional"));
+        assertTrue(error.getErrores().get("estado").contains("zonas de atención"));
+        assertTrue(error.getErrores().get("estado").contains("horario"));
+
+        ServicioRequestDTO inactivo = requestValido();
+        inactivo.setEstado("INACTIVO");
+        assertEquals("INACTIVO", service.registrarServicio(inactivo, "proveedor-001").getEstado());
+    }
+
+    @Test
+    void normalizaEstadosLegadosAlResponder() {
+        ServicioRepository repository = mock(ServicioRepository.class);
+        ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
+        when(repository.findById("serv-1")).thenReturn(Optional.of(servicioExistente("serv-1", "proveedor-001", "A")));
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
+
+        assertEquals("ACTIVO", service.consultarServicioPropio("serv-1", "proveedor-001").getEstado());
     }
 
     @Test
@@ -105,7 +203,7 @@ class ServicioServiceTests {
         when(repository.findById("servicio-001")).thenReturn(Optional.of(existente));
         when(repository.findByProveedorId("proveedor-001")).thenReturn(List.of(existente, inactivo));
 
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
 
         ServicioResponseDTO consultado = service.consultarServicioPropio("servicio-001", "proveedor-001");
         assertEquals("servicio-001", consultado.getId());
@@ -127,7 +225,7 @@ class ServicioServiceTests {
         when(repository.findById("servicio-001")).thenReturn(Optional.of(existente));
         when(repository.save(any(Servicio.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
         ServicioRequestDTO actualizacion = ServicioRequestDTO.builder()
                 .nombre("  Facial Hidratante  ")
                 .categoria("Cuidado Facial")
@@ -158,7 +256,7 @@ class ServicioServiceTests {
         when(repository.findById("servicio-001")).thenReturn(Optional.of(existente));
         when(repository.save(any(Servicio.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
 
         ServicioResponseDTO desactivado = service.cambiarEstadoServicio(
                 "servicio-001",
@@ -185,7 +283,7 @@ class ServicioServiceTests {
 
         when(repository.findById("servicio-ajeno")).thenReturn(Optional.of(ajeno));
 
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
         ServicioRequestDTO intentoEdicion = ServicioRequestDTO.builder()
                 .nombre("Servicio Modificado")
                 .categoria("Depilación")
@@ -215,7 +313,7 @@ class ServicioServiceTests {
     void deniegaRegistroDeServicioCuandoProveedorIdEnPayloadPerteneceAOtroProveedor() {
         ServicioRepository repository = mock(ServicioRepository.class);
         ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
 
         ServicioRequestDTO request = requestValido();
         request.setNombre("Prueba E4");
@@ -234,7 +332,7 @@ class ServicioServiceTests {
         when(proveedorRepository.existsById("proveedor-001")).thenReturn(true);
         when(repository.save(any(Servicio.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
         ServicioRequestDTO request = requestValido();
         request.setProveedorId("proveedor-001");
 
@@ -248,7 +346,7 @@ class ServicioServiceTests {
     void deniegaActualizacionDeServicioCuandoProveedorIdEnPayloadPerteneceAOtroProveedor() {
         ServicioRepository repository = mock(ServicioRepository.class);
         ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
 
         ServicioRequestDTO actualizacion = requestValido();
         actualizacion.setProveedorId("proveedor-ajeno");
@@ -263,7 +361,7 @@ class ServicioServiceTests {
     void deniegaCambioDeEstadoCuandoProveedorIdEnPayloadPerteneceAOtroProveedor() {
         ServicioRepository repository = mock(ServicioRepository.class);
         ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
 
         CambioEstadoServicioRequestDTO cambio = CambioEstadoServicioRequestDTO.builder()
                 .estado("INACTIVO")
@@ -282,7 +380,7 @@ class ServicioServiceTests {
         ProveedorRepository proveedorRepository = mock(ProveedorRepository.class);
         when(repository.findById("inexistente")).thenReturn(Optional.empty());
 
-        IServicioService service = new ServicioServiceImpl(repository, proveedorRepository);
+        IServicioService service = servicioConPerfilCompleto(repository, proveedorRepository);
 
         assertThrows(EntityNotFoundException.class,
                 () -> service.consultarServicioPropio("inexistente", "proveedor-001"));
@@ -304,6 +402,21 @@ class ServicioServiceTests {
         assertTrue(validator.validate(CambioEstadoServicioRequestDTO.builder().estado("INACTIVO").build()).isEmpty());
         assertFalse(validator.validate(CambioEstadoServicioRequestDTO.builder().estado("").build()).isEmpty());
         assertFalse(validator.validate(CambioEstadoServicioRequestDTO.builder().estado("PAUSADO").build()).isEmpty());
+    }
+
+    private IServicioService servicioConPerfilCompleto(ServicioRepository repository, ProveedorRepository proveedorRepository) {
+        PerfilProveedorRepository perfilRepository = mock(PerfilProveedorRepository.class);
+        DisponibilidadRepository disponibilidadRepository = mock(DisponibilidadRepository.class);
+        Proveedor proveedor = Proveedor.builder().usuarioId("proveedor-001").tituloProfesional("Masajista").build();
+        when(proveedorRepository.findById(any())).thenReturn(Optional.of(proveedor));
+        PerfilProveedor perfil = PerfilProveedor.builder()
+                .proveedorId("proveedor-001")
+                .zonasAtencion(new HashSet<>(Set.of(new ZonaAtencion("zona-1", "Comuna 1"))))
+                .build();
+        when(perfilRepository.findById(any())).thenReturn(Optional.of(perfil));
+        when(disponibilidadRepository.findByProveedorIdAndTipo(any(), any())).thenReturn(List.of(
+                Disponibilidad.builder().id("disp-1").tipo("D").proveedorId("proveedor-001").build()));
+        return new ServicioServiceImpl(repository, proveedorRepository, perfilRepository, disponibilidadRepository);
     }
 
     private ServicioRequestDTO requestValido() {

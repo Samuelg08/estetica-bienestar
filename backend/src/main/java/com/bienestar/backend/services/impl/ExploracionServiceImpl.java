@@ -15,6 +15,7 @@ import com.bienestar.backend.repositories.MultimediaRepository;
 import com.bienestar.backend.repositories.PerfilProveedorRepository;
 import com.bienestar.backend.repositories.ProveedorRepository;
 import com.bienestar.backend.repositories.ServicioRepository;
+import com.bienestar.backend.repositories.SolicitudServicioRepository;
 import com.bienestar.backend.services.IExploracionService;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
@@ -35,14 +36,17 @@ public class ExploracionServiceImpl implements IExploracionService {
     private final PerfilProveedorRepository perfilProveedorRepository;
     private final MultimediaRepository multimediaRepository;
     private final InsumoRepository insumoRepository;
+    private final SolicitudServicioRepository solicitudServicioRepository;
 
     public ExploracionServiceImpl(
             ServicioRepository servicioRepository,
             ProveedorRepository proveedorRepository,
             PerfilProveedorRepository perfilProveedorRepository,
             MultimediaRepository multimediaRepository,
-            InsumoRepository insumoRepository
+            InsumoRepository insumoRepository,
+            SolicitudServicioRepository solicitudServicioRepository
     ) {
+        this.solicitudServicioRepository = solicitudServicioRepository;
         this.servicioRepository = servicioRepository;
         this.proveedorRepository = proveedorRepository;
         this.perfilProveedorRepository = perfilProveedorRepository;
@@ -146,13 +150,13 @@ public class ExploracionServiceImpl implements IExploracionService {
 
     @Override
     @Transactional(readOnly = true)
-    public DetalleServicioPublicoDTO obtenerDetalleServicio(String servicioId) {
+    public DetalleServicioPublicoDTO obtenerDetalleServicio(String servicioId, String clienteId) {
         String idLimpio = normalizar(servicioId);
         if (idLimpio == null) {
             throw new EntityNotFoundException("El servicio solicitado no fue encontrado.");
         }
         Servicio servicio = servicioRepository.findById(idLimpio)
-                .filter(this::esServicioActivo)
+                .filter(encontrado -> esServicioActivo(encontrado) || clienteTieneSolicitud(clienteId, encontrado.getId()))
                 .orElseThrow(() -> new EntityNotFoundException("El servicio solicitado no fue encontrado."));
         Proveedor proveedor = proveedorRepository.findById(servicio.getProveedorId())
                 .orElseThrow(() -> new EntityNotFoundException("El proveedor solicitado no fue encontrado."));
@@ -161,7 +165,7 @@ public class ExploracionServiceImpl implements IExploracionService {
         List<String> zonas = resolverZonasProveedor(perfil, proveedor);
         String descripcionProf = resolverDescripcionProfesional(perfil);
 
-        List<MultimediaResponseDTO> multimedia = multimediaRepository.findByServicioIdOrderByNombreAsc(servicio.getId()).stream()
+        List<MultimediaResponseDTO> multimedia = multimediaRepository.findByServicioIdOrderByOrdenAscNombreAsc(servicio.getId()).stream()
                 .map(m -> new MultimediaResponseDTO(m.getId(), m.getNombre(), m.getUrl(), m.getTipo()))
                 .toList();
 
@@ -188,6 +192,10 @@ public class ExploracionServiceImpl implements IExploracionService {
                 multimedia,
                 insumos
         );
+    }
+
+    private boolean clienteTieneSolicitud(String clienteId, String servicioId) {
+        return clienteId != null && solicitudServicioRepository.existsByClienteIdAndServicioId(clienteId, servicioId);
     }
 
     private boolean esServicioActivo(Servicio servicio) {

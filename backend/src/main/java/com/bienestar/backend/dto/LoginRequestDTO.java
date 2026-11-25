@@ -7,11 +7,12 @@ import jakarta.validation.constraints.Size;
 public class LoginRequestDTO {
 
     @NotBlank(message = "El correo electrónico es obligatorio")
-    @Email(message = "El formato del correo electrónico no es válido")
+    @Email(regexp = ValidationPatterns.CORREO, message = ValidationPatterns.CORREO_MESSAGE)
     @Size(max = 100, message = "El correo electrónico no puede exceder 100 caracteres")
     private String correo;
 
     @NotBlank(message = "La contraseña es obligatoria")
+    @Size(max = 70, message = "La contraseña no puede exceder 70 caracteres")
     private String contrasena;
 
     public String getCorreo() {

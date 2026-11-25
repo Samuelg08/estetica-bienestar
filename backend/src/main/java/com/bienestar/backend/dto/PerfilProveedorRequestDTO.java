@@ -20,19 +20,21 @@ public class PerfilProveedorRequestDTO {
 
     @NotBlank(message = "Los nombres son obligatorios")
     @Size(max = 50, message = "Los nombres no pueden superar 50 caracteres")
+    @Pattern(regexp = ValidationPatterns.NOMBRE, message = ValidationPatterns.NOMBRE_MESSAGE)
     private String nombres;
 
     @NotBlank(message = "Los apellidos son obligatorios")
     @Size(max = 50, message = "Los apellidos no pueden superar 50 caracteres")
+    @Pattern(regexp = ValidationPatterns.NOMBRE, message = ValidationPatterns.NOMBRE_MESSAGE)
     private String apellidos;
 
     @NotBlank(message = "El teléfono es obligatorio")
-    @Pattern(regexp = "^[0-9+()\\s-]{7,20}$",
-            message = "El teléfono debe tener entre 7 y 20 caracteres y solo puede incluir números, +, espacios, paréntesis y guiones")
+    @Pattern(regexp = ValidationPatterns.TELEFONO, message = ValidationPatterns.TELEFONO_MESSAGE)
     private String telefono;
 
     @NotBlank(message = "El título profesional es obligatorio")
     @Size(max = 120, message = "El título profesional no puede superar 120 caracteres")
+    @Pattern(regexp = ValidationPatterns.TEXTO_CON_LETRAS, message = ValidationPatterns.TEXTO_CON_LETRAS_MESSAGE)
     private String tituloProfesional;
 
     @NotNull(message = "Los años de experiencia son obligatorios")

@@ -138,14 +138,15 @@ public class UsuarioServiceImpl implements IUsuarioService {
             errores.put("apellido", "El apellido es obligatorio");
         }
 
+        if (esVacio(request.getTelefono())) {
+            errores.put("telefono", "El teléfono es obligatorio");
+        }
+
         if (request.getRol() == RolUsuario.CLIENTE) {
             if (esVacio(request.getDireccionPrincipal())) {
                 errores.put("direccionPrincipal", "La dirección principal es obligatoria para clientes");
             }
         } else if (request.getRol() == RolUsuario.PROVEEDOR) {
-            if (esVacio(request.getTelefono())) {
-                errores.put("telefono", "El teléfono es obligatorio para proveedores");
-            }
             if (request.getZonasAtencionIds() == null || request.getZonasAtencionIds().isEmpty()) {
                 errores.put("zonasAtencionIds", "Selecciona al menos una zona de atención");
             } else {

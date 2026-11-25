@@ -7,6 +7,6 @@ import lombok.Data;
 @Data
 public class SolicitudRecuperacionDTO {
     @NotBlank(message = "El correo electrónico es obligatorio")
-    @Email(message = "El formato del correo electrónico no es válido") 
+    @Email(regexp = ValidationPatterns.CORREO, message = ValidationPatterns.CORREO_MESSAGE)
     private String correo;
 }
